@@ -49,3 +49,23 @@ describe('event age appropriateness', () => {
     expect(dir.isTemplateEligible(child5, toddler, 2005)).toBe(true);
   });
 });
+
+describe('infant and preschool event realism', () => {
+  it('age 2 never gets toothache or school reunion events', () => {
+    const dir = new EventDirector();
+    const base = createNewLife({ lifeSeed: 'baby_check', birthYearCE: 2000 });
+    const age2 = {
+      ...base,
+      meta: { ...base.meta, calendarYearCE: 2002 },
+      people: {
+        ...base.people,
+        [base.protagonistId]: { ...base.people[base.protagonistId]!, age: 2, lifeStage: 'infant' as const },
+      },
+    };
+    const eligibleAt2 = APPROVED_EVENT_CATALOG.filter((t) => dir.isTemplateEligible(age2, t, 2002));
+    expect(eligibleAt2.length).toBeGreaterThanOrEqual(20);
+    for (const t of eligibleAt2) {
+      expect(t.titleTH + t.narrativeTH).not.toMatch(/ปวดฟัน|โรงเรียนเดิม|เพื่อนเก่า|สอบปลายภาค/);
+    }
+  });
+});

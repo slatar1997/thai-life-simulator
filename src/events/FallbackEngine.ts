@@ -325,7 +325,112 @@ export class FallbackEngine {
     const roll = rng.nextInt('event', state.meta.calendarYearCE, `proc_tpl_${slotIndex}`, 0, 2);
     const instanceId = `ev_proc_${state.meta.calendarYearCE}_${slotIndex}`;
 
-    if (roll === 0 && livingNpc) {
+    if (prot.age <= 2) {
+      return EventInstanceSchema.parse({
+        id: instanceId,
+        version: 1,
+        status: 'proposed',
+        startDate: { year: state.meta.calendarYearCE, subMonth: state.meta.subMonth },
+        endDate: null,
+        ownerId: prot.id,
+        templateId: 'proc_infant_day',
+        source: 'procedural_fallback',
+        yearCE: state.meta.calendarYearCE,
+        subMonth: state.meta.subMonth,
+        titleTH: `วันอบอุ่นของวัยทารกใน${provinceName}`,
+        narrativeTH: `ครอบครัวดูแลและเล่นกับคุณอย่างใกล้ชิดที่บ้านใน${provinceName}`,
+        rarity: 'common',
+        choices: [
+          {
+            id: 'play_toys',
+            labelTH: 'เล่นของเล่นและส่งเสียงหัวเราะ',
+            isDisabled: false,
+            timePointsCost: 0,
+            outcomes: [
+              {
+                id: 'infant_ok',
+                tier: 'success',
+                weight: 100,
+                narrativeTH: 'คุณยิ้มกว้างและมีพัฒนาการที่สดใส',
+                effects: [{ domain: 'stat', op: 'add_stat', targetId: 'happiness', amount: 4 }],
+              },
+            ],
+          },
+          {
+            id: 'nap_calm',
+            labelTH: 'นอนหลับพักผ่อนสบายๆ',
+            isDisabled: false,
+            timePointsCost: 0,
+            outcomes: [
+              {
+                id: 'infant_nap',
+                tier: 'success',
+                weight: 100,
+                narrativeTH: 'คุณหลับเต็มอิ่มและร่างกายแข็งแรงขึ้น',
+                effects: [{ domain: 'stat', op: 'add_stat', targetId: 'health', amount: 3 }],
+              },
+            ],
+          },
+        ],
+        rngRecordIds: [],
+      });
+    }
+
+    if (prot.age <= 5) {
+      return EventInstanceSchema.parse({
+        id: instanceId,
+        version: 1,
+        status: 'proposed',
+        startDate: { year: state.meta.calendarYearCE, subMonth: state.meta.subMonth },
+        endDate: null,
+        ownerId: prot.id,
+        templateId: 'proc_preschool_day',
+        source: 'procedural_fallback',
+        yearCE: state.meta.calendarYearCE,
+        subMonth: state.meta.subMonth,
+        titleTH: `วันสนุกของวัยอนุบาลใน${provinceName}`,
+        narrativeTH: `วันนี้บรรยากาศใน${provinceName} สดใส คุณมีเวลาเล่นสนุกและเรียนรู้สิ่งรอบตัว`,
+        rarity: 'common',
+        choices: [
+          {
+            id: 'draw_blocks',
+            labelTH: 'ระบายสีและเล่นต่อบล็อกไม้',
+            isDisabled: false,
+            timePointsCost: 0,
+            outcomes: [
+              {
+                id: 'toddler_learn',
+                tier: 'success',
+                weight: 100,
+                narrativeTH: 'คุณสนุกกับจินตนาการและเรียนรู้ได้ไวขึ้น',
+                effects: [
+                  { domain: 'stat', op: 'add_stat', targetId: 'smarts', amount: 2 },
+                  { domain: 'stat', op: 'add_stat', targetId: 'happiness', amount: 3 },
+                ],
+              },
+            ],
+          },
+          {
+            id: 'play_family',
+            labelTH: 'วิ่งเล่นหน้าบ้านกับครอบครัว',
+            isDisabled: false,
+            timePointsCost: 0,
+            outcomes: [
+              {
+                id: 'toddler_play',
+                tier: 'success',
+                weight: 100,
+                narrativeTH: 'คุณหัวเราะร่าเริงและแข็งแรงขึ้น',
+                effects: [{ domain: 'stat', op: 'add_stat', targetId: 'health', amount: 3 }],
+              },
+            ],
+          },
+        ],
+        rngRecordIds: [],
+      });
+    }
+
+    if (roll === 0 && livingNpc && prot.age >= 12) {
       return EventInstanceSchema.parse({
         id: instanceId,
         version: 1,

@@ -3,7 +3,6 @@ import type { EventInstance } from '../domain/index.ts';
 interface EventModalProps {
   event: EventInstance;
   cashTHB: number;
-  timePointsRemaining: number;
   onChoose: (choiceId: string) => void;
 }
 
@@ -15,7 +14,7 @@ const RARITY_BADGE: Record<EventInstance['rarity'], { label: string; cls: string
   legendary: { label: 'ตำนาน', cls: 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-200' },
 };
 
-export function EventModal({ event, cashTHB, timePointsRemaining, onChoose }: EventModalProps) {
+export function EventModal({ event, cashTHB, onChoose }: EventModalProps) {
   const badge = RARITY_BADGE[event.rarity];
   return (
     <div
@@ -38,15 +37,10 @@ export function EventModal({ event, cashTHB, timePointsRemaining, onChoose }: Ev
         <div className="space-y-2.5">
           {event.choices.map((choice) => {
             const lackCash = (choice.minCashTHB ?? 0) > cashTHB;
-            const lackTime = choice.timePointsCost > timePointsRemaining;
-            const disabled = choice.isDisabled || lackCash || lackTime;
+            const disabled = choice.isDisabled || lackCash;
             const reason =
               choice.disabledReasonTH ??
-              (lackCash
-                ? `ต้องใช้เงิน ฿${(choice.minCashTHB ?? 0).toLocaleString()}`
-                : lackTime
-                  ? `ต้องใช้เวลา ${choice.timePointsCost} AP`
-                  : undefined);
+              (lackCash ? `ต้องใช้เงิน ฿${(choice.minCashTHB ?? 0).toLocaleString()}` : undefined);
             return (
               <button
                 key={choice.id}
@@ -57,10 +51,11 @@ export function EventModal({ event, cashTHB, timePointsRemaining, onChoose }: Ev
               >
                 <div className="flex items-center justify-between gap-2">
                   <span>{choice.labelTH}</span>
-                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-                    {choice.timePointsCost > 0 ? `${choice.timePointsCost} AP ` : ''}
-                    {choice.minCashTHB ? `฿${choice.minCashTHB.toLocaleString()}` : ''}
-                  </span>
+                  {choice.minCashTHB ? (
+                    <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                      ฿{choice.minCashTHB.toLocaleString()}
+                    </span>
+                  ) : null}
                 </div>
                 {reason && <div className="mt-1 text-xs text-rose-600 dark:text-rose-400">{reason}</div>}
               </button>

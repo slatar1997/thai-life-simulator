@@ -56,7 +56,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
       ['craft', 'พับกระดาษ', 'คุณพับเรือและนกกระดาษกับคุณยาย'],
       ['fish', 'ตกปลาในบ่อ', 'ญาติพาไปตกปลาในบ่อใกล้บ้าน'],
       ['market', 'เล่นขายของ', 'คุณและเพื่อนตั้งร้านขายของจำลองหน้าบ้าน'],
-      ['song', 'ร้องเพลงเด็ก', 'คุณร้องเพลงเด็กกับเพื่อนในห้องเรียนอนุบาล'],
+      ['tag', 'วิ่งไล่จับ', 'คุณและเพื่อนบ้านวิ่งไล่จับกันสนุกสนานในสนามตอนเย็น'],
     ],
     choices: [
       { id: 'play_all', label: 'เล่นอย่างเต็มที่', cost: 1, pOk: 85, ok: ['คุณหัวเราะสนุกกับ{t}ทั้งวัน', { h: 6, fi: 3, st: -3 }], bad: ['เล่นแรงไปหน่อยจนเข่าถลอก', { h: 1, hl: -2 }] },
@@ -65,7 +65,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'school_friendship', category: 'relationship', stages: ['child', 'teen'], minAge: 7, tone: 'neutral_mixed', rarity: 'common', weight: 12,
+    id: 'school_friendship', category: 'relationship', stages: ['child', 'teen'], minAge: 8, tone: 'neutral_mixed', rarity: 'common', weight: 12,
     intro: 'เรื่องราวระหว่างเพื่อนในโรงเรียน',
     variants: [
       ['new_seat', 'ย้ายที่นั่งใหม่', 'ครูจัดที่นั่งใหม่และคุณได้นั่งใกล้คนที่ไม่สนิท'],
@@ -77,7 +77,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
       ['newcomer', 'เพื่อนใหม่ย้ายมา', 'มีนักเรียนใหม่ย้ายมาและยังไม่มีเพื่อน'],
       ['birthday', 'งานวันเกิดเพื่อน', 'เพื่อนเชิญไปงานวันเกิดแต่คุณยังไม่ได้เตรียมของขวัญ'],
       ['game', 'เกมในโรงเรียน', 'เพื่อนๆ ชวนเล่นเกมกลางสนามตอนพักเที่ยง'],
-      ['reunion', 'เพื่อนเก่าทัก', 'เพื่อนจากโรงเรียนเดิมทักมาหาอีกครั้ง'],
+      ['play_recess', 'ชวนเล่นพักเที่ยง', 'เพื่อนร่วมห้องชวนคุณไปเล่นด้วยกันช่วงพักเที่ยง'],
     ],
     choices: [
       { id: 'open_heart', label: 'พูดคุยกันอย่างตรงไปตรงมา', cost: 1, pOk: 75, ok: ['{t}จบลงด้วยดีและมิตรภาพแน่นแฟ้นขึ้น', { h: 5, co: 2, ls: 2 }], bad: ['อีกฝ่ายยังไม่พร้อมฟังและบรรยากาศอึดอัด', { h: -2, st: 3 }] },
@@ -317,7 +317,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'child_minor_illness', category: 'health', stages: ['infant', 'child'], minAge: 1, tone: 'negative', rarity: 'common', weight: 12, cooldown: 1,
+    id: 'child_minor_illness', category: 'health', stages: ['child'], minAge: 5, tone: 'negative', rarity: 'common', weight: 12, cooldown: 1,
     intro: 'คุณไม่ค่อยสบาย',
     variants: [
       ['cold', 'เป็นหวัด', 'คุณมีน้ำมูกไหลและไอตอนกลางคืน'],
@@ -342,7 +342,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     id: 'toddler_milestone', category: 'family', stages: ['child'], minAge: 3, maxAge: 5, tone: 'positive', rarity: 'common', weight: 15,
     intro: 'ก้าวสำคัญในวัยอนุบาลและปฐมวัยของคุณ',
     variants: [
-      ['first_steps', 'หัดเดินและทรงตัว', 'คุณกำลังฝึกเดินและวิ่งเล่นรอบบ้านอย่างคล่องแคล่ว'],
+      ['tricycle', 'ปั่นจักรยานสามล้อ', 'คุณฝึกปั่นจักรยานสามล้อในสนามหน้าบ้านอย่างสนุกสนาน'],
       ['kindergarten', 'ไปโรงเรียนอนุบาลวันแรก', 'คุณตื่นเต้นกับการใส่ชุดนักเรียนอนุบาลและเจอเพื่อนใหม่'],
       ['crayon', 'ระบายสีด้วยสีเทียน', 'คุณหยิบสีเทียนมาระบายรูปสัตว์และบ้านในสมุด'],
       ['share_toy', 'แบ่งของเล่นให้เพื่อน', 'เพื่อนบ้านมาเล่นที่บ้านและมองของเล่นชิ้นโปรดของคุณ'],
@@ -399,6 +399,27 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     choices: [
       { id: 'giggle', label: 'หัวเราะอารมณ์ดีและโบกมือไปมา', pOk: 95, ok: ['ทุกคนในบ้านยิ้มตามกับ{t}', { h: 5, ls: 2, hl: 1 }], bad: ['ง่วงนอนจนผล็อยหลับไปก่อน', { en: 3 }] },
       { id: 'cuddle', label: 'อ้อนขอให้ผู้ใหญ่อุ้ม', pOk: 100, ok: ['ความอบอุ่นทำให้คุณรู้สึกปลอดภัย', { h: 4, st: -2 }], bad: ['-', {}] },
+    ],
+  },
+
+  {
+    id: 'infant_minor_care', category: 'health', stages: ['infant'], minAge: 0, maxAge: 2, tone: 'neutral_mixed', rarity: 'common', weight: 10, cooldown: 1,
+    intro: 'ช่วงดูแลสุขภาพเล็กๆ น้อยๆ ในวัยทารก',
+    variants: [
+      ['post_vaccine', 'มีไข้หลังฉีดวัคซีน', 'คุณตัวอุ่นๆ และงอแงเล็กน้อยหลังไปรับวัคซีนตามนัด'],
+      ['diaper_rash', 'ผื่นผ้าอ้อม', 'อากาศร้อนชื้นทำให้ผิวระคายเคืองและไม่สบายตัว'],
+      ['stuffy_nose', 'คัดจมูกตอนกลางคืน', 'อากาศเปลี่ยนทำให้คุณหายใจฟึดฟัดและหลับไม่สนิท'],
+      ['tummy_gas', 'ท้องอืดงอแง', 'หลังดื่มนมคุณรู้สึกแน่นท้องและร้องไห้งอแง'],
+      ['teething_gum', 'คันเหงือกตอนฟันน้ำนมขึ้น', 'เหงือกบวมเล็กน้อยเพราะฟันน้ำนมกำลังจะงอก'],
+      ['night_wake', 'ตื่นกลางดึกบ่อย', 'คุณสะดุ้งตื่นกลางดึกและร้องหาพ่อแม่'],
+      ['heat_rash', 'ผดร้อนฤดูร้อน', 'อากาศอบอ้าวทำให้มีผดแดงเล็กๆ ขึ้นตามคอและหลัง'],
+      ['sniffles', 'น้ำมูกไหลเล็กน้อย', 'อากาศเย็นตอนเช้าทำให้คุณมีน้ำมูกใสๆ'],
+      ['fussy_milk', 'งอแงไม่ยอมดื่มนม', 'วันนี้คุณดูเบื่ออาหารและไม่ยอมดูดนมง่ายๆ'],
+      ['dust_sneeze', 'จามจากฝุ่นอากาศ', 'ฝุ่นในบ้านทำให้คุณจามติดกันหลายครั้ง'],
+    ],
+    choices: [
+      { id: 'pediatrician', label: 'พ่อแม่พาไปให้กุมารแพทย์ตรวจดูอาการ', pOk: 92, ok: ['คุณหมอช่วยดูแลเรื่อง{t}จนคุณหลับสบาย', { hl: 4, st: -2 }], bad: ['ร้องไห้ตอนเจอหมอเล็กน้อยแต่หายดีไว', { hl: 2, h: -1 }] },
+      { id: 'home_care', label: 'พ่อแม่เช็ดตัวและดูแลใกล้ชิดที่บ้าน', pOk: 80, ok: ['อาการค่อยๆ ดีขึ้นในอ้อมกอดของพ่อแม่', { hl: 2, h: 2 }], bad: ['งอแงทั้งคืนแต่เช้าวันต่อมาก็ดีขึ้น', { hl: -1, en: -2 }] },
     ],
   },
 ];

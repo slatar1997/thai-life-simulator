@@ -27,6 +27,7 @@ export class EventDirector {
     if (!tpl.allowedLifeStages.includes(prot.lifeStage)) return false;
     if (tpl.minAge !== undefined && prot.age < tpl.minAge) return false;
     if (tpl.maxAge !== undefined && prot.age > tpl.maxAge) return false;
+    if (tpl.category === 'education' && prot.age < 18 && state.education.enrolledProgramIds.length === 0) return false;
     if (tpl.requiresFantasyMode && !state.meta.fantasyEnabled) return false;
     if (tpl.requiresOutdoorMode && !state.meta.outdoorEnabled) return false;
     if (tpl.effectiveStartYear !== undefined && yearCE < tpl.effectiveStartYear) return false;

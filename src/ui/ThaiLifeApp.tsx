@@ -237,7 +237,6 @@ export function ThaiLifeApp() {
               </div>
               <div className="text-right">
                 <div className="text-sm font-extrabold text-emerald-300">฿{state.finance.cashTHB.toLocaleString()}</div>
-                <div className="text-[10px] text-rose-100">เหลือ {state.meta.remainingTimePoints} AP</div>
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
@@ -400,7 +399,6 @@ export function ThaiLifeApp() {
           <EventModal
             event={activeEvent}
             cashTHB={state.finance.cashTHB}
-            timePointsRemaining={state.meta.remainingTimePoints}
             onChoose={handleChoose}
           />
         )}

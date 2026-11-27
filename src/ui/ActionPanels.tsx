@@ -136,7 +136,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
 
   const prot = state.people[state.protagonistId];
   const age = prot?.age ?? 0;
-  const ap = state.meta.remainingTimePoints;
 
   if (tab === 'life') {
     const entries = [...state.dynasty.lifeLog].reverse().slice(0, 60);
@@ -184,61 +183,55 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             {state.education.enrolledProgramIds.length > 0 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'school' })}
                 className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
               >
-                หาเพื่อนโรงเรียน (1 AP)
+                หาเพื่อนโรงเรียน
               </button>
             )}
             {age >= 6 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'social' })}
                 className="rounded-lg bg-teal-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
               >
-                หาเพื่อนใหม่ (1 AP)
+                หาเพื่อนใหม่
               </button>
             )}
             {age >= 15 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'workplace' })}
                 className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
               >
-                สร้างคอนเนกชัน (1 AP)
+                สร้างคอนเนกชัน
               </button>
             )}
             {age >= 15 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'meet_romantic_partner', 1, {})}
                 className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
               >
-                หาคนรัก (1 AP)
+                หาคนรัก
               </button>
             )}
             {age >= 10 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'adopt_pet', 1, { species: 'cat', nameTH: 'ส้ม' })}
                 className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
               >
-                รับเลี้ยงสัตว์ (1 AP)
+                รับเลี้ยงสัตว์
               </button>
             )}
             {age >= 18 && (
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'move_out_household', 1, { housingType: 'rented_room' })}
                 className="rounded-lg bg-slate-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
               >
-                ย้ายออกแยกบ้าน (1 AP)
+                ย้ายออกแยกบ้าน
               </button>
             )}
           </div>
@@ -277,16 +270,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               {age >= 20 && age <= 45 && (
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('family', 'conceive_pregnancy', 1, { coParentPersonId: spouse.id })}
                   className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
                 >
-                  วางแผนมีบุตร (1 AP)
+                  วางแผนมีบุตร
                 </button>
               )}
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'divorce_spouse', 1, { partnerId: spouse.id })}
                 className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
               >
@@ -302,7 +293,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 key={pet.id}
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('family', 'care_pet', 1, { petId: pet.id })}
                 className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
               >
@@ -339,38 +329,34 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      disabled={ap < 1}
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'talk_chat', targetPersonId: other.id })
                       }
                       className="rounded bg-teal-600 px-2.5 py-1 text-xs text-white hover:bg-teal-700 disabled:opacity-40"
                     >
-                      พูดคุย (1 AP)
+                      พูดคุย
                     </button>
                     <button
                       type="button"
-                      disabled={ap < 1}
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'spend_time', targetPersonId: other.id })
                       }
                       className="rounded bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
                     >
-                      {age >= 15 ? 'ใช้เวลาร่วมกัน (฿200 · 1 AP)' : 'ใช้เวลาร่วมกัน (1 AP)'}
+                      {age >= 15 ? 'ใช้เวลาร่วมกัน (฿200)' : 'ใช้เวลาร่วมกัน'}
                     </button>
                     <button
                       type="button"
-                      disabled={ap < 1}
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'ask_advice', targetPersonId: other.id })
                       }
                       className="rounded bg-indigo-600 px-2.5 py-1 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
                     >
-                      ขอคำปรึกษา (1 AP)
+                      ขอคำปรึกษา
                     </button>
                     {(prot?.guardianIds.includes(other.id) || prot?.biologicalParentIds.includes(other.id)) && (
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('family', 'interpersonal', 1, {
                             interpersonalAction: 'ask_money',
@@ -386,7 +372,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {state.finance.cashTHB >= 300 && (
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('family', 'interpersonal', 1, {
                             interpersonalAction: 'give_gift',
@@ -405,81 +390,74 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       ((age < 18 && other.age < 18) || (age >= 18 && other.age >= 18)) && (
                         <button
                           type="button"
-                          disabled={ap < 1}
                           onClick={() => onAction('family', 'flirt_person', 1, { targetPersonId: other.id })}
                           className="rounded bg-pink-500 px-2.5 py-1 text-xs text-white hover:bg-pink-600 disabled:opacity-40"
                         >
-                          💕 {rel.relationCategory === 'romantic' ? 'จีบ/ชวนเดต (1 AP)' : 'จีบ (1 AP)'}
+                          💕 {rel.relationCategory === 'romantic' ? 'จีบ/ชวนเดต' : 'จีบ'}
                         </button>
                       )}
                     {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'talking' && (
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'dating' })
                         }
                         className="rounded bg-pink-600 px-2.5 py-1 text-xs text-white hover:bg-pink-700 disabled:opacity-40"
                       >
-                        ขอคบเป็นแฟน (1 AP)
+                        ขอคบเป็นแฟน
                       </button>
                     )}
                     {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'dating' && (
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'exclusive' })
                         }
                         className="rounded bg-pink-700 px-2.5 py-1 text-xs text-white hover:bg-pink-800 disabled:opacity-40"
                       >
-                        คบจริงจัง (1 AP)
+                        คบจริงจัง
                       </button>
                     )}
                     {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'exclusive' && age >= 18 && (
                       <>
                         <button
                           type="button"
-                          disabled={ap < 1}
                           onClick={() =>
                             onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'cohabiting' })
                           }
                           className="rounded bg-purple-600 px-2.5 py-1 text-xs text-white hover:bg-purple-700 disabled:opacity-40"
                         >
-                          ชวนอยู่ด้วยกัน (1 AP)
+                          ชวนอยู่ด้วยกัน
                         </button>
                         <button
                           type="button"
-                          disabled={ap < 1}
                           onClick={() =>
                             onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
                           }
                           className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
                         >
-                          ขอหมั้น (1 AP)
+                          ขอหมั้น
                         </button>
                       </>
                     )}
                     {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'cohabiting' && age >= 18 && (
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
                         }
                         className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
                       >
-                        ขอหมั้น (1 AP)
+                        ขอหมั้น
                       </button>
                     )}
                     {rel.relationCategory === 'romantic' && age >= 18 && prot?.spouseId !== other.id && (
                       <button
                         type="button"
-                        disabled={ap < 2}
                         onClick={() => onAction('family', 'marry_partner', 2, { partnerId: other.id })}
                         className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
                       >
-                        💍 แต่งงาน (2 AP)
+                        💍 แต่งงาน
                       </button>
                     )}
                   </div>
@@ -552,40 +530,35 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'study_hard' })}
                   className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                 >
-                  ตั้งใจเรียน (1 AP)
+                  ตั้งใจเรียน
                 </button>
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'read_books' })}
                   className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
                 >
-                  อ่านหนังสือ (1 AP)
+                  อ่านหนังสือ
                 </button>
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'do_homework' })}
                   className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
                 >
-                  ทำการบ้าน (1 AP)
+                  ทำการบ้าน
                 </button>
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'take_exam' })}
                   className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
-                  สอบวัดผล (1 AP)
+                  สอบวัดผล
                 </button>
                 {state.finance.cashTHB >= 1500 && (
                   <button
                     type="button"
-                    disabled={ap < 1}
                     onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'tutor_cram' })}
                     className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-700 disabled:opacity-40"
                   >
@@ -615,7 +588,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     <button
                       key={prog.id}
                       type="button"
-                      disabled={ap < 1}
                       onClick={() =>
                         onAction('education', 'enroll_program', 1, {
                           programId: prog.id,
@@ -649,11 +621,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 </select>
                 <button
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('education', 'practice_skill', 1, { skillCode: selectedSkill })}
                   className="rounded-lg bg-slate-700 px-3 py-1 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
                 >
-                  ฝึกทักษะ (1 AP)
+                  ฝึกทักษะ
                 </button>
               </div>
             )}
@@ -681,12 +652,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               state.career.conscriptionStatus === 'deferred_student') && (
               <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40">
                 <div className="mb-1.5 font-bold text-amber-900 dark:text-amber-200">
-                  เกณฑ์ทหาร (อายุ {age} ปี · 1 AP)
+                  เกณฑ์ทหาร (อายุ {age} ปี)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    disabled={ap < 1}
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'lottery_draw' })}
                     className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700 disabled:opacity-40"
                   >
@@ -694,7 +664,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   </button>
                   <button
                     type="button"
-                    disabled={ap < 1}
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'voluntary_enlistment' })}
                     className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
                   >
@@ -702,7 +671,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   </button>
                   <button
                     type="button"
-                    disabled={ap < 1}
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'student_or_rotc_deferment' })}
                     className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
                   >
@@ -730,15 +698,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        disabled={ap < 2}
                         onClick={() => onAction('career', 'work_hard', 2, { contractId: c.id })}
                         className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                       >
-                        ทำงานเต็มที่ (2 AP)
+                        ทำงานเต็มที่
                       </button>
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() => onAction('career', 'request_raise', 1, { contractId: c.id })}
                         className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
                       >
@@ -823,11 +789,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <button
                           key={pt.id}
                           type="button"
-                          disabled={ap < pt.timePointsCost}
                           onClick={() => onAction('career', 'start_part_time', pt.timePointsCost, { partTimeJobId: pt.id })}
                           className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                         >
-                          {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน · {pt.timePointsCost} AP)
+                          {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน)
                         </button>
                       ))}
                   </div>
@@ -844,7 +809,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           <button
                             key={v.id}
                             type="button"
-                            disabled={ap < 1}
                             onClick={() => onAction('career', 'apply_vacancy', 1, { vacancyId: v.id })}
                             className="rounded-lg bg-teal-600 px-3 py-2 text-left text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
                           >
@@ -861,11 +825,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
 
                 {age >= 15 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">เส้นทางอาชีพพิเศษ (1 AP):</div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">เส้นทางอาชีพพิเศษ:</div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('specialCareers', 'publish_creator_content', 1, {
                             platformNameTH: 'YouTube/TikTok',
@@ -878,7 +841,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       </button>
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() =>
                           onAction('specialCareers', 'release_music_project', 1, {
                             titleTH: 'ซิงเกิลแรก',
@@ -891,7 +853,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       </button>
                       <button
                         type="button"
-                        disabled={ap < 1}
                         onClick={() => onAction('specialCareers', 'train_athlete', 1, { regime: 'balanced' })}
                         className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
                       >
@@ -900,7 +861,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       {age >= 18 && (
                         <button
                           type="button"
-                          disabled={ap < 1}
                           onClick={() =>
                             onAction('specialCareers', 'create_freelance_quote', 1, { serviceId: 'FL-01' })
                           }
@@ -912,7 +872,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       {age >= 25 && (
                         <button
                           type="button"
-                          disabled={ap < 2}
                           onClick={() =>
                             onAction('specialCareers', 'run_political_election', 2, {
                               officeTier: 'local_politician',
@@ -920,7 +879,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           }
                           className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
                         >
-                          🏛️ ลงเลือกตั้งท้องถิ่น (฿50,000 · 2 AP)
+                          🏛️ ลงเลือกตั้งท้องถิ่น (฿50,000)
                         </button>
                       )}
                     </div>
@@ -936,13 +895,12 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             </span>
                             <button
                               type="button"
-                              disabled={ap < 1}
                               onClick={() =>
                                 onAction('specialCareers', 'deliver_freelance_project', 1, { projectId: wp.id })
                               }
                               className="rounded bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-700 disabled:opacity-40"
                             >
-                              ส่งงานฟรีแลนซ์ (1 AP)
+                              ส่งงานฟรีแลนซ์
                             </button>
                           </div>
                         ))}
@@ -1041,7 +999,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             <>
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('finance', 'obtain_driver_license', 1, { licenseCode: 'LIC_CAR' })}
                 className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
               >
@@ -1065,11 +1022,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               )}
               <button
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onAction('legacy', 'write_will', 1, buildWillPayload())}
                 className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
               >
-                เขียนพินัยกรรม (1 AP)
+                เขียนพินัยกรรม
               </button>
             </>
           )}
@@ -1083,7 +1039,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 <button
                   key={v.id}
                   type="button"
-                  disabled={ap < 1}
                   onClick={() =>
                     onAction('finance', 'buy_vehicle', 1, {
                       templateId: v.id,
@@ -1102,7 +1057,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 <button
                   key={h.id}
                   type="button"
-                  disabled={ap < 1}
                   onClick={() =>
                     onAction('finance', 'buy_real_estate', 1, {
                       templateId: h.id,
@@ -1135,7 +1089,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     <span>{a.nameTH} (฿{a.currentMarketValueTHB.toLocaleString()})</span>
                     <button
                       type="button"
-                      disabled={ap < 1}
                       onClick={() => onAction('finance', 'sell_asset', 1, { assetId: a.id })}
                       className="rounded bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700 disabled:opacity-40"
                     >
@@ -1181,19 +1134,19 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 30000 || age < 18 || ap < 2}
+              disabled={state.finance.cashTHB < 30000 || age < 18}
               onClick={() => onAction('ventures', 'found_business', 2, { nameTH: 'ร้านอาหารไทย' })}
               className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
             >
-              เปิดกิจการ (฿30,000 · 2 AP)
+              เปิดกิจการ (฿30,000)
             </button>
             <button
               type="button"
-              disabled={state.finance.cashTHB < 25000 || age < 18 || ap < 2}
+              disabled={state.finance.cashTHB < 25000 || age < 18}
               onClick={() => onAction('ventures', 'buy_farm_plot', 2, {})}
               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
             >
-              ซื้อแปลงเกษตร (฿25,000 · 2 AP)
+              ซื้อแปลงเกษตร (฿25,000)
             </button>
           </div>
           <div className="mt-2 text-xs text-slate-600 dark:text-slate-400">
@@ -1208,7 +1161,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 500 || age < 18 || ap < 1}
+              disabled={state.finance.cashTHB < 500 || age < 18}
               onClick={() => onAction('law', 'sue', 1, {})}
               className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
             >
@@ -1216,7 +1169,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             </button>
             <button
               type="button"
-              disabled={activeCases.length === 0 || state.finance.cashTHB < 2000 || age < 18 || ap < 1}
+              disabled={activeCases.length === 0 || state.finance.cashTHB < 2000 || age < 18}
               onClick={() => onAction('law', 'defend', 1, {})}
               className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
             >
@@ -1226,13 +1179,12 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกมโต้ตอบ (9 ประเภท · 1 AP)</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกมโต้ตอบ (9 ประเภท)</h3>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {ALL_MINIGAME_TYPES.map((mg) => (
               <button
                 key={mg.id}
                 type="button"
-                disabled={ap < 1}
                 onClick={() => onOpenMinigame(mg.id, mg.nameTH)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs hover:bg-rose-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-rose-950"
               >
@@ -1272,15 +1224,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         <div className="grid gap-1.5 sm:grid-cols-2">
           {eligibleActivities.map((act) => {
             const costCash = act.gates.minCashTHB ?? 0;
-            const costAp = act.gates.timePointsCost ?? 1;
-            const disabled = ap < costAp || state.finance.cashTHB < costCash;
+                        const disabled = state.finance.cashTHB < costCash;
             return (
               <button
                 key={act.id}
                 type="button"
                 disabled={disabled}
                 onClick={() =>
-                  onAction('education', 'perform_activity', costAp, {
+                  onAction('education', 'perform_activity', 0, {
                     activityId: act.id,
                     guardianConsented: true,
                     playerConsented: true,
@@ -1290,7 +1241,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               >
                 <div className="font-semibold text-slate-900 dark:text-white">{act.nameTH}</div>
                 <div className="text-[11px] text-slate-500">
-                  {costAp} AP{costCash > 0 ? ` · ฿${costCash.toLocaleString()}` : ' · ฟรี'}
+                  {costCash > 0 ? `฿${costCash.toLocaleString()}` : 'ฟรี'}
                 </div>
               </button>
             );
@@ -1319,36 +1270,32 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            disabled={ap < 1}
             onClick={() => onAction('health', 'medical_checkup', 1, { hospitalTier })}
             className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
           >
-            ตรวจสุขภาพ (1 AP)
+            ตรวจสุขภาพ
           </button>
           <button
             type="button"
-            disabled={ap < 1}
             onClick={() => onAction('health', 'mental_health_therapy', 1, {})}
             className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
           >
-            บำบัดสุขภาพจิต (1 AP)
+            บำบัดสุขภาพจิต
           </button>
           <button
             type="button"
-            disabled={ap < 1}
             onClick={() => onAction('education', 'perform_activity', 1, { activityId: exerciseActivityId, guardianConsented: true, playerConsented: true })}
             className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
           >
-            {age >= 12 ? 'ออกกำลังกาย (1 AP)' : 'เล่นสนุก/ออกกำลัง (1 AP)'}
+            {age >= 12 ? 'ออกกำลังกาย' : 'เล่นสนุก/ออกกำลัง'}
           </button>
           {age >= 18 && (
             <button
               type="button"
-              disabled={ap < 1}
               onClick={() => onAction('education', 'perform_activity', 1, { activityId: 'act_adult_rest_relax', playerConsented: true })}
               className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
             >
-              พักผ่อนคลายเครียด (1 AP)
+              พักผ่อนคลายเครียด
             </button>
           )}
         </div>
@@ -1360,11 +1307,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 <button
                   key={c.id}
                   type="button"
-                  disabled={ap < 1}
                   onClick={() => onAction('health', 'start_treatment', 1, { conditionId: c.id, hospitalTier })}
                   className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
                 >
-                  รักษา {c.nameTH} (1 AP)
+                  รักษา {c.nameTH}
                 </button>
               ))}
             </div>
@@ -1390,7 +1336,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           <button
             type="button"
             disabled={
-              ap < 1 ||
               age < 18 ||
               state.finance.cashTHB < 12000 ||
               selectedProvince === state.world.currentLocationId
@@ -1398,26 +1343,24 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             onClick={() => onAction('world', 'world:relocate_province', 1, { targetProvinceId: selectedProvince })}
             className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
           >
-            ย้ายจังหวัด (฿12,000 · 1 AP)
+            ย้ายจังหวัด (฿12,000)
           </button>
         </div>
         {age >= 18 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             <button
               type="button"
-              disabled={ap < 1}
               onClick={() => onAction('world', 'world:travel_domestic', 1, { destinationLocationId: 'TH-50' })}
               className="rounded-lg bg-amber-600 px-2.5 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
             >
-              ✈️ เที่ยวเชียงใหม่ (1 AP)
+              ✈️ เที่ยวเชียงใหม่
             </button>
             <button
               type="button"
-              disabled={ap < 2}
               onClick={() => onAction('world', 'world:travel_abroad', 2, { destinationLocationId: 'JP-TYO' })}
               className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
             >
-              🌏 เที่ยวญี่ปุ่น (2 AP)
+              🌏 เที่ยวญี่ปุ่น
             </button>
           </div>
         )}

@@ -1,6 +1,6 @@
 import type { ActionExecutionResult, EventInstance, GameState, PlayerActionRequest } from '../domain/index.ts';
 import { careerModule } from '../engine/career/index.ts';
-import { createNewLife, SimulationModuleRegistry, spendTimePoints, TurnProcessor, type CreateNewLifeOptions, type TurnOptions, type TurnResult } from '../engine/core/index.ts';
+import { createNewLife, SimulationModuleRegistry, TurnProcessor, type CreateNewLifeOptions, type TurnOptions, type TurnResult } from '../engine/core/index.ts';
 import { EducationModule } from '../engine/education/index.ts';
 import { FamilyModule } from '../engine/family/index.ts';
 import { FinanceModule } from '../engine/finance/index.ts';
@@ -109,26 +109,29 @@ export class GameController {
     state: GameState,
     moduleId: string,
     actionId: string,
-    timePointsCost = 0,
+    _timePointsCost = 0,
     payload: Record<string, unknown> = {},
   ): ActionExecutionResult {
     const mod = this.processor.getRegistry().getOrderedModules().find((m) => m.id === moduleId);
     if (!mod?.executePlayerAction) {
       return { ok: false, state, errorCode: 'MODULE_NOT_FOUND', messageTH: `ไม่พบโมดูล ${moduleId}` };
     }
-    if (timePointsCost > 0 && state.meta.remainingTimePoints < timePointsCost) {
-      return { ok: false, state, errorCode: 'INSUFFICIENT_TIME_POINTS', messageTH: `แต้มเวลาไม่เพียงพอ (ต้องการ ${timePointsCost} AP)` };
-    }
+    const freeState: GameState = {
+      ...state,
+      meta: { ...state.meta, remainingTimePoints: 12 },
+    };
     const res = mod.executePlayerAction(
-      state,
-      { domain: moduleId as PlayerActionRequest['domain'], actionId, timePointsCost, payload },
+      freeState,
+      { domain: moduleId as PlayerActionRequest['domain'], actionId, timePointsCost: 0, payload },
       { yearCE: state.meta.calendarYearCE, subMonth: state.meta.subMonth, turnId: `act_${Date.now()}`, ruleSetId: state.world.ruleSetId },
     );
-    if (res.ok && timePointsCost > 0 && res.state.meta.remainingTimePoints === state.meta.remainingTimePoints) {
-      const tp = spendTimePoints(res.state, timePointsCost);
-      if (tp.ok) return { ...res, state: tp.state };
-    }
-    return res;
+    return {
+      ...res,
+      state: {
+        ...res.state,
+        meta: { ...res.state.meta, remainingTimePoints: 12 },
+      },
+    };
   }
 
   private wrap(r: TurnResult): StepResult {
