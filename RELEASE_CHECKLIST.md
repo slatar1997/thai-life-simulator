@@ -2,7 +2,7 @@
 
 - **Document Version**: `1.0.0-precode`
 - **Authoritative Sources**: `/home/antigravity/upload/Thai_Life_Simulator_Master_GDD_v3.0.txt` (Sections `01–135`) + `/home/antigravity/upload/BUILD_INSTRUCTIONS (1).md` (v2)
-- **Current Milestone**: `M1 Complete (F01–F07) — M2–M7 Pending`
+- **Current Milestone**: `M1–M6 Complete (F01–F29) — M7 Ready`
 - **Current Gate Decision**: `NO-GO` (34/964 mandatory pre-release rows TESTED; M2–M7 pending)
 
 ## Live Machine-Counted Summary
