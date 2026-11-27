@@ -21,7 +21,7 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
   { id: 'family', label: 'ครอบครัว', icon: '👪' },
   { id: 'career', label: 'เรียน/อาชีพ', icon: '💼' },
   { id: 'finance', label: 'การเงิน', icon: '💰' },
-  { id: 'health', label: 'สุขภาพ/เมือง', icon: '🏥' },
+  { id: 'health', label: 'กิจกรรม/สุขภาพ', icon: '🎯' },
   { id: 'ventures', label: 'ธุรกิจ/มินิเกม', icon: '🎮' },
 ];
 

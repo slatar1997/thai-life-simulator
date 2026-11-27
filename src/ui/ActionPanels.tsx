@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { GameState, MinigameType } from '../domain/index.ts';
+import { ACTIVITIES_CATALOG } from '../data/activities/index.ts';
 import { HOUSING_CATALOG, INSURANCE_CATALOG, VEHICLE_CATALOG } from '../data/assets/index.ts';
 import { getOccupationById, PART_TIME_JOBS } from '../data/careers/index.ts';
 import { EDUCATION_PROGRAM_BY_ID, EDUCATION_PROGRAMS_CATALOG } from '../data/education/index.ts';
@@ -14,6 +15,15 @@ interface ActionPanelsProps {
   onAction: (moduleId: string, actionId: string, cost: number, payload?: Record<string, unknown>) => void;
   onOpenMinigame: (minigameId: MinigameType, nameTH: string) => void;
 }
+
+const ROMANTIC_STAGE_TH: Record<string, string> = {
+  talking: 'คนคุย',
+  dating: 'คบหาดูใจ',
+  exclusive: 'แฟนจริงจัง',
+  cohabiting: 'อยู่ด้วยกัน',
+  engaged: 'คู่หมั้น',
+  married: 'คู่สมรส',
+};
 
 const RELATION_TH: Record<string, string> = {
   family: 'ครอบครัว',
@@ -250,7 +260,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {other.firstNameTH} {other.lastNameTH} {!other.isAlive ? '(ล่วงลับ)' : `(${other.age} ปี)`}
                   </span>
                   <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">
-                    {RELATION_TH[rel.relationCategory] ?? rel.relationCategory}
+                    {RELATION_TH[rel.relationCategory] ?? rel.relationCategory}{rel.romanticAxes?.stage ? ` (${ROMANTIC_STAGE_TH[rel.romanticAxes.stage] ?? rel.romanticAxes.stage})` : ''}
                   </span>
                 </div>
                 <div className="mt-1.5 flex gap-3 text-xs text-slate-600 dark:text-slate-400">
@@ -306,6 +316,19 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         ให้ของขวัญ (฿300)
                       </button>
                     )}
+                    {rel.relationCategory !== 'family' &&
+                      age >= 15 &&
+                      other.age >= 15 &&
+                      ((age < 18 && other.age < 18) || (age >= 18 && other.age >= 18)) && (
+                        <button
+                          type="button"
+                          disabled={ap < 1}
+                          onClick={() => onAction('family', 'flirt_person', 1, { targetPersonId: other.id })}
+                          className="rounded bg-pink-500 px-2.5 py-1 text-xs text-white hover:bg-pink-600 disabled:opacity-40"
+                        >
+                          💕 {rel.relationCategory === 'romantic' ? 'จีบ/ชวนเดต (1 AP)' : 'จีบ (1 AP)'}
+                        </button>
+                      )}
                     {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'talking' && (
                       <button
                         type="button"
@@ -318,6 +341,54 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         ขอคบเป็นแฟน (1 AP)
                       </button>
                     )}
+                    {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'dating' && (
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() =>
+                          onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'exclusive' })
+                        }
+                        className="rounded bg-pink-700 px-2.5 py-1 text-xs text-white hover:bg-pink-800 disabled:opacity-40"
+                      >
+                        คบจริงจัง (1 AP)
+                      </button>
+                    )}
+                    {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'exclusive' && age >= 18 && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={ap < 1}
+                          onClick={() =>
+                            onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'cohabiting' })
+                          }
+                          className="rounded bg-purple-600 px-2.5 py-1 text-xs text-white hover:bg-purple-700 disabled:opacity-40"
+                        >
+                          ชวนอยู่ด้วยกัน (1 AP)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ap < 1}
+                          onClick={() =>
+                            onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
+                          }
+                          className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
+                        >
+                          ขอหมั้น (1 AP)
+                        </button>
+                      </>
+                    )}
+                    {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'cohabiting' && age >= 18 && (
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() =>
+                          onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
+                        }
+                        className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
+                      >
+                        ขอหมั้น (1 AP)
+                      </button>
+                    )}
                     {rel.relationCategory === 'romantic' && age >= 18 && prot?.spouseId !== other.id && (
                       <button
                         type="button"
@@ -325,7 +396,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         onClick={() => onAction('family', 'marry_partner', 2, { partnerId: other.id })}
                         className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
                       >
-                        แต่งงาน (2 AP)
+                        💍 แต่งงาน (2 AP)
                       </button>
                     )}
                   </div>
@@ -960,9 +1031,42 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   }
 
   const conditions = Object.values(state.health.conditions).filter((c) => c.status !== 'cured');
+  const eligibleActivities = ACTIVITIES_CATALOG.filter(
+    (a) => age >= a.gates.minAge && (a.gates.maxAge == null || age <= a.gates.maxAge),
+  );
   const exerciseActivityId = age >= 18 ? 'act_adult_exercise_fitness' : age >= 6 ? 'act_child_play_friends' : 'act_infant_play_toys';
   return (
     <div className="space-y-4">
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="font-bold text-rose-700 dark:text-rose-300">🎯 กิจกรรมและงานอดิเรกตามช่วงวัย ({eligibleActivities.length})</div>
+        <div className="grid gap-1.5 sm:grid-cols-2">
+          {eligibleActivities.map((act) => {
+            const costCash = act.gates.minCashTHB ?? 0;
+            const costAp = act.gates.timePointsCost ?? 1;
+            const disabled = ap < costAp || state.finance.cashTHB < costCash;
+            return (
+              <button
+                key={act.id}
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  onAction('education', 'perform_activity', costAp, {
+                    activityId: act.id,
+                    guardianConsented: true,
+                    playerConsented: true,
+                  })
+                }
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left text-xs transition hover:bg-rose-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-rose-950"
+              >
+                <div className="font-semibold text-slate-900 dark:text-white">{act.nameTH}</div>
+                <div className="text-[11px] text-slate-500">
+                  {costAp} AP{costCash > 0 ? ` · ฿${costCash.toLocaleString()}` : ' · ฟรี'}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div>
           <div className="font-semibold">สุขภาพจิต: {state.health.mentalHealthScore}%</div>

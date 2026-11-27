@@ -878,3 +878,98 @@ export function makeFriendOrConnection(
     },
   };
 }
+
+export function flirtWithPerson(
+  state: GameState,
+  targetPersonId: string,
+): { ok: boolean; state: GameState; messageTH: string } {
+  const prot = state.people[state.protagonistId];
+  const target = state.people[targetPersonId];
+  if (!prot || !prot.isAlive || !target || !target.isAlive) {
+    return { ok: false, state, messageTH: 'ไม่พบบุคคลที่ต้องการจีบ' };
+  }
+  if (prot.age < 15 || target.age < 15) {
+    return { ok: false, state, messageTH: 'ต้องมีอายุ 15 ปีขึ้นไปจึงจะจีบได้' };
+  }
+  if ((prot.age < 18 && target.age >= 18) || (prot.age >= 18 && target.age < 18)) {
+    return { ok: false, state, messageTH: 'ไม่สามารถจีบข้ามช่วงวัยผู้เยาว์กับผู้ใหญ่ได้' };
+  }
+  const relEntry = Object.values(state.relationships).find(
+    (r) =>
+      (r.personAId === prot.id && r.personBId === target.id) ||
+      (r.personBId === prot.id && r.personAId === target.id),
+  );
+  if (!relEntry) {
+    return { ok: false, state, messageTH: 'ยังไม่ได้รู้จักกับบุคคลนี้' };
+  }
+  if (relEntry.relationCategory === 'family') {
+    return { ok: false, state, messageTH: 'ไม่สามารถจีบสมาชิกในครอบครัวได้' };
+  }
+
+  const yearCE = state.meta.calendarYearCE;
+  const alreadyRomantic = relEntry.relationCategory === 'romantic' && relEntry.romanticAxes;
+  const nextRel: Relationship = alreadyRomantic
+    ? {
+        ...relEntry,
+        closeness: clampStat(relEntry.closeness + 8),
+        trust: clampStat(relEntry.trust + 5),
+        lastContactYearCE: yearCE,
+        romanticAxes: {
+          ...relEntry.romanticAxes!,
+          attachment: clampStat(relEntry.romanticAxes!.attachment + 10),
+          trust: clampStat(relEntry.romanticAxes!.trust + 5),
+        },
+      }
+    : {
+        ...relEntry,
+        relationCategory: 'romantic',
+        roleAtoB: 'talking_stage',
+        roleBtoA: 'talking_stage',
+        closeness: clampStat(relEntry.closeness + 10),
+        lastContactYearCE: yearCE,
+        romanticAxes: {
+          trust: clampStat(relEntry.trust),
+          attachment: clampStat(relEntry.closeness + 10),
+          conflict: relEntry.conflict,
+          sharedGoals: 55,
+          stage: 'talking',
+        },
+      };
+
+  const msg = alreadyRomantic
+    ? `หยอดคำหวานและออกเดตกับ ${target.firstNameTH} ความสัมพันธ์หวานชื่นขึ้น!`
+    : `จีบ ${target.firstNameTH} สำเร็จ! เริ่มสถานะคนคุยกันแล้ว`;
+
+  return {
+    ok: true,
+    messageTH: msg,
+    state: {
+      ...state,
+      people: {
+        ...state.people,
+        [prot.id]: {
+          ...prot,
+          stats: { ...prot.stats, happiness: clampStat(prot.stats.happiness + 4) },
+        },
+      },
+      relationships: {
+        ...state.relationships,
+        [relEntry.id]: nextRel,
+      },
+      dynasty: {
+        ...state.dynasty,
+        lifeLog: [
+          ...state.dynasty.lifeLog,
+          {
+            id: `log_flirt_${target.id}_${yearCE}_${state.dynasty.lifeLog.length + 1}`,
+            yearCE,
+            subMonth: state.meta.subMonth,
+            age: prot.age,
+            category: 'relationship',
+            textTH: msg,
+          },
+        ],
+      },
+    },
+  };
+}

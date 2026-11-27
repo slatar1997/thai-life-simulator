@@ -28,6 +28,7 @@ import {
   attendCouplesCounseling,
   divorceSpouse,
   marryPartner,
+  flirtWithPerson,
   makeFriendOrConnection,
   meetRomanticPartner,
   processMonthlySpousalAndChildSupport,
@@ -86,6 +87,11 @@ export class FamilyModule implements SimulationModule {
           monthlyRentTHB: payload.monthlyRentTHB !== undefined ? Number(payload.monthlyRentTHB) : undefined,
           maxPetsAllowed: payload.maxPetsAllowed !== undefined ? Number(payload.maxPetsAllowed) : undefined,
         });
+        return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };
+      }
+
+      case 'flirt_person': {
+        const res = flirtWithPerson(workingState, String(payload.targetPersonId ?? ''));
         return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };
       }
 
