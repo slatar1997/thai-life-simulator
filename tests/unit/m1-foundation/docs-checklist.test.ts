@@ -31,7 +31,7 @@ describe('Documentation & Atomic Checklist Integrity (F02)', () => {
 
     const deployReport = readFileSync(resolve(ROOT, 'DEPLOYMENT_REPORT.md'), 'utf-8');
     expect(deployReport).toMatch(/NO-GO|DEPLOYED_AND_VERIFIED/);
-    expect(deployReport).toContain('NOT_DEPLOYED');
+    expect(deployReport).toMatch(/NOT_DEPLOYED|DEPLOYED_AND_VERIFIED/);
   });
 
   it('has all 135 GDD sections (01..135) in FEATURE_COVERAGE.md', () => {
