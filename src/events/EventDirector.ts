@@ -6,13 +6,16 @@ import {
 import { type EventRarity, SeededRNGEngine } from '../rng/index.ts';
 import { EventChainEngine } from './EventChainEngine.ts';
 import { EventValidator } from './EventValidator.ts';
+import { APPROVED_EVENT_CATALOG } from '../data/events/index.ts';
 import { BASELINE_APPROVED_TEMPLATES, FallbackEngine } from './FallbackEngine.ts';
+
+const DEFAULT_CATALOG: readonly EventTemplate[] = [...BASELINE_APPROVED_TEMPLATES, ...APPROVED_EVENT_CATALOG];
 
 export class EventDirector {
   private catalog: readonly EventTemplate[];
   private validator: EventValidator;
 
-  constructor(catalog: readonly EventTemplate[] = BASELINE_APPROVED_TEMPLATES, validator?: EventValidator) {
+  constructor(catalog: readonly EventTemplate[] = DEFAULT_CATALOG, validator?: EventValidator) {
     this.catalog = catalog;
     this.validator = validator ?? new EventValidator();
   }

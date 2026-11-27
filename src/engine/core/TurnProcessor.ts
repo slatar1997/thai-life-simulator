@@ -162,7 +162,7 @@ export interface TurnResult {
   ok: boolean;
   state: GameState;
   status: 'completed' | 'awaiting_event_choice' | 'awaiting_ai' | 'life_ended' | 'rejected';
-  errorCode?: 'TURN_LOCKED' | 'PENDING_EVENT' | 'PROTAGONIST_DECEASED' | 'EVENT_NOT_FOUND' | 'CHOICE_NOT_FOUND';
+  errorCode?: 'TURN_LOCKED' | 'PENDING_EVENT' | 'PROTAGONIST_DECEASED' | 'EVENT_NOT_FOUND' | 'CHOICE_NOT_FOUND' | 'EFFECT_REJECTED';
   activeEvent?: EventInstance | null;
 }
 
@@ -170,6 +170,14 @@ export interface TurnOptions {
   buildAnnualEvents?: (state: GameState, ctx: TurnContext) => EventInstance[];
   revalidateQueuedEvent?: (state: GameState, event: EventInstance) => boolean;
   offlineFallbackForAi?: (state: GameState, lock: TurnLockState) => EventInstance;
+  /**
+   * Applies chosen-outcome effects through the full ActionEffectRegistry/ConsequenceEngine
+   * (ledger, skills, health, delayed consequences). Falls back to baseline stat-only effects.
+   */
+  applyOutcomeEffects?: (
+    state: GameState,
+    params: { eventInstanceId: string; choiceId: string; effects: readonly EffectDescriptor[]; source: EventInstance['source'] },
+  ) => { ok: boolean; state: GameState; messageTH?: string };
 }
 
 function applyBaselineEffect(state: GameState, eff: EffectDescriptor): GameState {
@@ -538,8 +546,21 @@ export class TurnProcessor {
     const chosenOutcome = outcomeRes.selected ?? choice.outcomes[0]!;
 
     let nextState = state;
-    for (const eff of chosenOutcome.effects) {
-      nextState = applyBaselineEffect(nextState, eff);
+    if (options?.applyOutcomeEffects) {
+      const applied = options.applyOutcomeEffects(state, {
+        eventInstanceId,
+        choiceId,
+        effects: chosenOutcome.effects,
+        source: ev.source,
+      });
+      if (!applied.ok) {
+        return { ok: false, state, status: 'rejected', errorCode: 'EFFECT_REJECTED' };
+      }
+      nextState = applied.state;
+    } else {
+      for (const eff of chosenOutcome.effects) {
+        nextState = applyBaselineEffect(nextState, eff);
+      }
     }
 
     const serialized = rng.serialize(10, nextState.meta.calendarYearCE);
@@ -559,7 +580,9 @@ export class TurnProcessor {
           ...nextState.events.instances,
           [completedEv.id]: completedEv,
         },
-        appliedTransactionIds: [...nextState.events.appliedTransactionIds, transactionId],
+        appliedTransactionIds: nextState.events.appliedTransactionIds.includes(transactionId)
+          ? nextState.events.appliedTransactionIds
+          : [...nextState.events.appliedTransactionIds, transactionId],
         rngRecords: serialized.records,
         rngCursors: serialized.streamCursors,
       },

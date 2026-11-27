@@ -364,9 +364,27 @@ export function processAnnualHealthProgression(state: GameState, yearCE: number)
   const nextConditions = { ...nextState.health.conditions };
   let totalHealthDrain = 0;
 
-  // 1. Existing conditions progression (latent -> symptomatic, chronic recurrence, drain)
+  // 1. Existing conditions progression (acute recovery, latent -> symptomatic, chronic recurrence, drain)
   for (const cond of Object.values(nextConditions)) {
     if (cond.status === 'cured') continue;
+    const condTmpl = DISEASE_BY_CODE.get(cond.conditionCode);
+    if (condTmpl && !condTmpl.isChronic && cond.startDate.year < yearCE) {
+      const recoveryProb = cond.activeTreatmentId ? 0.95 : 0.72;
+      const { success: recovered } = rng.rollProbability(
+        'health',
+        yearCE,
+        `acute_recover_${cond.conditionCode}_${cond.startDate.year}`,
+        recoveryProb,
+      );
+      if (recovered) {
+        nextConditions[cond.id] = {
+          ...cond,
+          status: 'cured',
+          endDate: { year: yearCE, subMonth: 12 },
+        };
+        continue;
+      }
+    }
 
     if (cond.status === 'latent_undiagnosed') {
       const { success: becomesSymptomatic } = rng.rollProbability(

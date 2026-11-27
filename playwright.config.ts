@@ -30,7 +30,7 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER
     ? undefined
     : {
-        command: `VITE_BASE_PATH=${BASE_PATH} npm run build && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+        command: `VITE_BASE_PATH=${BASE_PATH} npm run build && VITE_BASE_PATH=${BASE_PATH} npx vite preview --base ${BASE_PATH} --host 127.0.0.1 --port ${PORT} --strictPort`,
         url: BASE_URL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
