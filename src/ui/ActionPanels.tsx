@@ -170,16 +170,16 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           <h3 className="font-bold text-rose-700 dark:text-rose-300">บันทึกชีวิต (Life Log)</h3>
           <span className="text-xs text-slate-500">ทั้งหมด {state.dynasty.lifeLog.length} เหตุการณ์</span>
         </div>
-        <div className="max-h-80 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="space-y-2 text-sm">
           {entries.length === 0 ? (
             <p className="text-slate-500">ยังไม่มีบันทึกเหตุการณ์ กด "+1 ปี" เพื่อเริ่มใช้ชีวิต</p>
           ) : (
             entries.map((e) => (
-              <div key={e.id} className="border-b border-slate-200/70 pb-1.5 last:border-0 dark:border-slate-800">
-                <span className="mr-2 font-mono text-xs text-rose-700 dark:text-rose-400">
-                  [พ.ศ. {e.yearCE + 543} · อายุ {e.age}]
-                </span>
-                <span className="text-slate-800 dark:text-slate-200">{e.textTH}</span>
+              <div key={e.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                <div className="mb-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                  อายุ {e.age} ปี · พ.ศ. {e.yearCE + 543}
+                </div>
+                <div className="text-slate-800 dark:text-slate-100">{e.textTH}</div>
               </div>
             ))
           )}

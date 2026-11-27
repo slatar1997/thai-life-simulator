@@ -216,74 +216,44 @@ export function ThaiLifeApp() {
     { icon: '✨', label: 'เสน่ห์', val: prot?.stats.looks ?? 0, bar: 'bg-pink-500' },
   ];
 
+  const sheetTab = TABS.find((t) => t.id === tab);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pill = 'rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40';
+
   return (
     <div className={dark ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-200 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:py-4">
-        <div className="mx-auto flex min-h-screen max-w-xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900 sm:min-h-[calc(100vh-2rem)] sm:rounded-3xl sm:border sm:border-slate-300 dark:sm:border-slate-800">
-          <header className="bg-gradient-to-r from-rose-700 via-red-700 to-rose-800 px-4 py-3 text-white shadow">
+      <div className="flex h-[100dvh] w-full items-center justify-center bg-slate-200 text-slate-900 transition-colors dark:bg-black dark:text-slate-100">
+        <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 md:h-[95dvh] md:rounded-3xl md:border md:border-slate-300 dark:md:border-slate-800">
+          <header className="z-10 shrink-0 bg-gradient-to-r from-red-600 via-rose-600 to-red-700 px-3.5 pb-2.5 pt-3 text-white shadow-md dark:from-rose-950 dark:via-red-950 dark:to-slate-900">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/60 bg-white/15 text-2xl shadow-inner">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/20 text-2xl shadow-inner">
                   {avatarEmoji}
                 </div>
-                <div>
-                  <h1 className="text-base font-bold leading-tight">
-                    {prot?.firstNameTH} {prot?.lastNameTH}
+                <div className="min-w-0">
+                  <h1 className="truncate text-sm font-bold">
+                    {prot?.firstNameTH} {prot?.lastNameTH} 🇹🇭
                   </h1>
-                  <p className="text-[11px] text-rose-100">
+                  <p className="truncate text-[11px] text-white/90">
                     พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {locationNameTH}
                   </p>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-sm font-extrabold text-emerald-300">฿{state.finance.cashTHB.toLocaleString()}</div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <div className="flex gap-1">
+                  <button type="button" aria-label="สลับโหมดมืด/สว่าง" onClick={() => setDark((d) => !d)} className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs hover:bg-white/25">
+                    {dark ? '☀️' : '🌙'}
+                  </button>
+                  <button type="button" aria-label="เมนู" onClick={() => setMenuOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs hover:bg-white/25">
+                    ☰
+                  </button>
+                </div>
+                <div className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-bold text-emerald-300">฿{state.finance.cashTHB.toLocaleString()}</div>
               </div>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
-              <select
-                aria-label="เลือกสล็อตเซฟ"
-                value={slotId}
-                onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
-                className="rounded-full bg-black/25 px-2 py-0.5 text-[11px] text-white"
-              >
-                <option value="slot1" className="text-slate-900">Slot 1</option>
-                <option value="slot2" className="text-slate-900">Slot 2</option>
-                <option value="slot3" className="text-slate-900">Slot 3</option>
-              </select>
-              <button type="button" onClick={handleSave} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                บันทึก
-              </button>
-              <button type="button" onClick={handleLoad} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                โหลด
-              </button>
-              <button type="button" onClick={handleExportJson} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                ส่งออก JSON
-              </button>
-              <button
-                type="button"
-                onClick={() => importInputRef.current?.click()}
-                className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40"
-              >
-                นำเข้า JSON
-              </button>
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".json,application/json"
-                aria-label="นำเข้าไฟล์เซฟ JSON"
-                onChange={handleImportJsonFile}
-                className="hidden"
-              />
-              <button type="button" onClick={() => setDark((d) => !d)} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                {dark ? 'สว่าง' : 'มืด'}
-              </button>
-              <button type="button" onClick={() => setShowNewLife(true)} className="rounded-full bg-amber-400 px-2.5 py-0.5 font-semibold text-slate-900 hover:bg-amber-300">
-                ชีวิตใหม่
-              </button>
             </div>
           </header>
 
-          <main className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5 dark:bg-slate-950">
+          <main className="flex-1 space-y-3 overflow-y-auto scroll-smooth px-3.5 py-3">
             {notice && (
               <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
                 <span>{notice}</span>
@@ -318,44 +288,31 @@ export function ThaiLifeApp() {
                       สืบทอดตระกูลเป็น {h.firstNameTH} ({h.age} ปี)
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => setShowNewLife(true)}
-                    className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                  >
+                  <button type="button" onClick={() => setShowNewLife(true)} className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700">
                     เริ่มต้นชีวิตใหม่
                   </button>
                 </div>
               </section>
             )}
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <ActionPanels
-                tab={tab}
-                state={state}
-                onAction={handleAction}
-                onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })}
-              />
-            </section>
+            <ActionPanels tab="life" state={state} onAction={handleAction} onOpenMinigame={() => undefined} />
           </main>
 
-          <section className="border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+          <section className="z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+            <div className="space-y-1.5">
               {stats.map((s) => (
-                <div key={s.label}>
-                  <div className="mb-0.5 flex items-center justify-between text-[11px] font-semibold">
-                    <span>
-                      {s.icon} {s.label}
-                    </span>
-                    <span className="font-mono">{s.val}%</span>
+                <div key={s.label} className="flex items-center gap-2 text-xs">
+                  <span className="w-24 shrink-0 font-medium text-slate-600 dark:text-slate-300">
+                    {s.icon} {s.label}
+                  </span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                    <div className={`h-full rounded-full transition-all duration-300 ${s.bar}`} style={{ width: `${s.val}%` }} />
                   </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div className={`h-full rounded-full transition-all ${s.bar}`} style={{ width: `${s.val}%` }} />
-                  </div>
+                  <span className="w-9 text-right text-[11px] font-semibold tabular-nums">{s.val}%</span>
                 </div>
               ))}
             </div>
-            <div className="mt-2 flex flex-wrap justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+            <div className="mt-1.5 flex flex-wrap justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
               <span>เครียด {prot?.secondaryStats.stress ?? 0}%</span>
               <span>พลัง {prot?.secondaryStats.energy ?? 0}%</span>
               <span>ฟิต {prot?.secondaryStats.fitness ?? 0}%</span>
@@ -364,35 +321,103 @@ export function ThaiLifeApp() {
             </div>
           </section>
 
-          <footer className="border-t border-slate-200 bg-slate-100 px-2 py-2 dark:border-slate-800 dark:bg-slate-950">
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                disabled={!isAlive || Boolean(activeEvent) || Boolean(pendingEdu)}
-                onClick={handleNextYear}
-                className="w-full max-w-xs rounded-full bg-gradient-to-b from-emerald-500 to-emerald-600 px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:from-emerald-400 hover:to-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:from-slate-400 disabled:to-slate-500"
-              >
-                +1 ปี (อายุถัดไป)
-              </button>
-              <nav className="grid w-full grid-cols-6 gap-1">
-                {TABS.map((t) => (
+          <nav className="relative z-20 grid shrink-0 grid-cols-6 items-end border-t border-slate-200 bg-slate-100 px-1 pb-2 pt-1.5 dark:border-slate-800 dark:bg-slate-900">
+            {[TABS[2], TABS[3], null, TABS[1], TABS[4], TABS[5]].map((t, i) =>
+              t ? (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className="flex flex-col items-center py-1 text-[10px] font-medium text-slate-600 transition hover:text-rose-600 dark:text-slate-300"
+                >
+                  <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-slate-800">
+                    {t.icon}
+                  </span>
+                  <span className="max-w-full truncate">{t.label}</span>
+                </button>
+              ) : (
+                <div key={`age-${i}`} className="-mt-6 flex flex-col items-center">
                   <button
-                    key={t.id}
                     type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`flex flex-col items-center rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
-                      tab === t.id
-                        ? 'bg-rose-600 text-white shadow'
-                        : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                    }`}
+                    disabled={!isAlive || Boolean(activeEvent) || Boolean(pendingEdu)}
+                    onClick={handleNextYear}
+                    aria-label="+1 ปี (อายุถัดไป)"
+                    className="flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-slate-100 bg-gradient-to-b from-emerald-400 to-emerald-600 font-bold text-white shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition active:scale-90 disabled:cursor-not-allowed disabled:from-slate-400 disabled:to-slate-500 disabled:shadow-none dark:border-slate-900"
                   >
-                    <span aria-hidden="true" className="text-sm leading-none">{t.icon}</span>
-                    <span className="mt-1 max-w-full truncate">{t.label}</span>
+                    <span className="text-xl font-extrabold leading-none">+1</span>
+                    <span className="mt-0.5 text-[11px] leading-tight">ปี</span>
                   </button>
-                ))}
-              </nav>
+                  <span className="mt-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">+1 ปี (อายุถัดไป)</span>
+                </div>
+              ),
+            )}
+          </nav>
+
+          {tab !== 'life' && sheetTab && (
+            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/50" onClick={() => setTab('life')}>
+              <div role="dialog" aria-label={sheetTab.label} onClick={(e) => e.stopPropagation()} className="flex max-h-[88%] flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900">
+                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+                  <h2 className="text-sm font-bold">
+                    {sheetTab.icon} {sheetTab.label}
+                  </h2>
+                  <button type="button" aria-label="ปิด" onClick={() => setTab('life')} className="rounded-full bg-slate-200 px-3 py-0.5 text-sm font-bold dark:bg-slate-700">
+                    ✕
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3.5">
+                  <ActionPanels tab={tab} state={state} onAction={handleAction} onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })} />
+                </div>
+              </div>
             </div>
-          </footer>
+          )}
+
+          {menuOpen && (
+            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/50" onClick={() => setMenuOpen(false)}>
+              <div role="dialog" aria-label="เมนู" onClick={(e) => e.stopPropagation()} className="rounded-t-3xl bg-white p-4 shadow-2xl dark:bg-slate-900">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-bold">☰ เมนู / บันทึกเกม</h2>
+                  <button type="button" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)} className="rounded-full bg-slate-200 px-3 py-0.5 text-sm font-bold dark:bg-slate-700">
+                    ✕
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white">
+                  <select
+                    aria-label="เลือกสล็อตเซฟ"
+                    value={slotId}
+                    onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
+                    className="rounded-full bg-slate-700 px-2 py-1 text-xs text-white"
+                  >
+                    <option value="slot1">Slot 1</option>
+                    <option value="slot2">Slot 2</option>
+                    <option value="slot3">Slot 3</option>
+                  </select>
+                  <button type="button" onClick={handleSave} className={`${pill} bg-slate-700 px-3 py-1`}>
+                    บันทึก
+                  </button>
+                  <button type="button" onClick={handleLoad} className={`${pill} bg-slate-700 px-3 py-1`}>
+                    โหลด
+                  </button>
+                  <button type="button" onClick={handleExportJson} className={`${pill} bg-slate-700 px-3 py-1`}>
+                    ส่งออก JSON
+                  </button>
+                  <button type="button" onClick={() => importInputRef.current?.click()} className={`${pill} bg-slate-700 px-3 py-1`}>
+                    นำเข้า JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowNewLife(true);
+                    }}
+                    className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-slate-900 hover:bg-amber-300"
+                  >
+                    ชีวิตใหม่
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          <input ref={importInputRef} type="file" accept=".json,application/json" aria-label="นำเข้าไฟล์เซฟ JSON" onChange={handleImportJsonFile} className="hidden" />
         </div>
 
         {activeEvent && (
