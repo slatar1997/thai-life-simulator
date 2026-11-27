@@ -1,0 +1,32 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environment & secrets (zero client/repo secrets)
+.env
+.env.*
+*.pem
+*.key
+
+# Swarm / agent / private workspace artifacts (never publish)
+.agents/
+.gemini/
+upload/
+
+# Player saves, exports & simulation temp logs
+*.save.json
+player-saves/
+logs/
+*.log
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Archives (ZIP creation strictly prohibited)
+*.zip
+*.tar.gz
