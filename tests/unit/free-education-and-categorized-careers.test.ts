@@ -258,3 +258,85 @@ describe('family background occupations', () => {
     expect(found).toBe(true);
   });
 });
+
+describe('bank-first deduction, medical age 30, transfer extension, and master popup', () => {
+  it('deducts from bank account before cash and splits across bank + cash cleanly', async () => {
+    const { deductBankFirst } = await import('../../src/engine/finance/index.ts');
+    const s = createNewLife({ lifeSeed: 'bank_first_1', birthYearCE: 2000 });
+    const funded = { ...s, finance: { ...s.finance, bankBalanceTHB: 1000, cashTHB: 800 } };
+    const r1 = deductBankFirst(funded, {
+      transactionId: 'tx_bf_1',
+      yearCE: 2020,
+      subMonth: 1,
+      category: 'cost_of_living',
+      amountTHB: 600,
+      descriptionTH: 'ทดสอบหักบัญชีก่อน',
+    });
+    expect(r1.ok).toBe(true);
+    expect(r1.state.finance.bankBalanceTHB).toBe(400);
+    expect(r1.state.finance.cashTHB).toBe(800);
+
+    const r2 = deductBankFirst(r1.state, {
+      transactionId: 'tx_bf_2',
+      yearCE: 2020,
+      subMonth: 2,
+      category: 'cost_of_living',
+      amountTHB: 700,
+      descriptionTH: 'ทดสอบหักบัญชีแล้วต่อเงินสด',
+    });
+    expect(r2.ok).toBe(true);
+    expect(r2.state.finance.bankBalanceTHB).toBe(0);
+    expect(r2.state.finance.cashTHB).toBe(500);
+  });
+
+  it('allows medical majors up to age 30 and extends cutoff on major transfer', async () => {
+    const { getEducationReturnBlockTH, getPendingEducationMilestone } = await import('../../src/engine/education/index.ts');
+    const s = createNewLife({ lifeSeed: 'med_30', birthYearCE: 2000 });
+    const pid = s.protagonistId;
+    const at29 = {
+      ...s,
+      education: { ...s.education, enrolledProgramIds: [] },
+      people: { ...s.people, [pid]: { ...s.people[pid]!, age: 29 } },
+    };
+    expect(getEducationReturnBlockTH(at29, { level: 'bachelor', majorId: 'medicine' })).toBeNull();
+    expect(getEducationReturnBlockTH(at29, { level: 'bachelor', majorId: 'business_admin' })).not.toBeNull();
+
+    const transferredAt26 = {
+      ...s,
+      world: { ...s.world, flags: { ...s.world.flags, educationTransferCount: 1 } },
+      education: { ...s.education, enrolledProgramIds: [] },
+      people: { ...s.people, [pid]: { ...s.people[pid]!, age: 26 } },
+    };
+    expect(getEducationReturnBlockTH(transferredAt26, { level: 'bachelor', majorId: 'business_admin' })).toBeNull();
+
+    const gradBachelor = {
+      ...s,
+      people: { ...s.people, [pid]: { ...s.people[pid]!, age: 22 } },
+      education: {
+        ...s.education,
+        enrolledProgramIds: [],
+        credentials: {
+          cred_b: {
+            id: 'cred_b',
+            version: 1,
+            status: 'active' as const,
+            startDate: { year: 2022, subMonth: 1 },
+            endDate: null,
+            ownerId: pid,
+            holderPersonId: pid,
+            credentialType: 'academic_degree' as const,
+            code: 'DEG_BACHELOR_CS',
+            nameTH: 'ปริญญาตรี',
+            issuingInstitutionTH: 'มหาวิทยาลัย',
+            educationLevel: 'bachelor' as const,
+            majorId: 'computer_science' as const,
+            loggedPracticeOrFlightHours: 0,
+          },
+        },
+      },
+    };
+    const prompt = getPendingEducationMilestone(gradBachelor, new Set());
+    expect(prompt?.milestoneId).toBe('graduate_master');
+    expect(prompt?.options.length).toBeGreaterThanOrEqual(40);
+  });
+});

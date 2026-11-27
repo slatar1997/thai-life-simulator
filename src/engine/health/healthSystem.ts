@@ -73,7 +73,7 @@ export function performMedicalCheckup(
   let nextState = state;
 
   if (baseFee > 0) {
-    const scope = nextState.finance.cashTHB >= baseFee ? 'personal_cash' : 'bank_deposit';
+    const scope = nextState.finance.bankBalanceTHB >= baseFee ? 'bank_deposit' : 'personal_cash';
     const led = postLedgerTransaction(nextState, {
       transactionId: `checkup_${nextState.meta.calendarYearCE}_${nextState.finance.ledger.length + 1}`,
       yearCE: nextState.meta.calendarYearCE,
@@ -161,7 +161,7 @@ export function startOrRunTreatment(
 
   let nextState = state;
   if (outOfPocket > 0) {
-    const scope = nextState.finance.cashTHB >= outOfPocket ? 'personal_cash' : 'bank_deposit';
+    const scope = nextState.finance.bankBalanceTHB >= outOfPocket ? 'bank_deposit' : 'personal_cash';
     const led = postLedgerTransaction(nextState, {
       transactionId: `treat_${cond.id}_${nextState.meta.calendarYearCE}_${nextState.finance.ledger.length + 1}`,
       yearCE: nextState.meta.calendarYearCE,
@@ -278,12 +278,13 @@ export function attendMentalHealthTherapy(
 
   const fee = 1200;
   let nextState = state;
-  if (state.finance.cashTHB >= fee) {
+  if (state.finance.bankBalanceTHB >= fee || state.finance.cashTHB >= fee) {
+    const scope = state.finance.bankBalanceTHB >= fee ? 'bank_deposit' : 'personal_cash';
     const led = postLedgerTransaction(state, {
       transactionId: `therapy_${state.meta.calendarYearCE}_${state.finance.ledger.length + 1}`,
       yearCE: state.meta.calendarYearCE,
       subMonth: state.meta.subMonth,
-      accountScope: 'personal_cash',
+      accountScope: scope,
       direction: 'outflow',
       category: 'health',
       amountTHB: fee,

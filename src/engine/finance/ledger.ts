@@ -134,6 +134,69 @@ export function postLedgerTransaction(
   };
 }
 
+
+/**
+ * หักเงินจากบัญชีธนาคาร (bank_deposit) ก่อน หากไม่พอจึงหักส่วนที่เหลือจากเงินสด (personal_cash)
+ */
+export function deductBankFirst(
+  state: GameState,
+  params: Omit<PostLedgerParams, 'accountScope' | 'direction'>,
+): PostLedgerResult {
+  const amount = roundTHB(params.amountTHB);
+  if (!Number.isFinite(amount) || amount < 0) {
+    return { ok: false, state, errorCode: 'INVALID_AMOUNT' };
+  }
+  if (amount === 0) {
+    return { ok: true, state };
+  }
+  const availBank = Math.max(0, state.finance.bankBalanceTHB);
+  const availCash = Math.max(0, state.finance.cashTHB);
+  if (roundTHB(availBank + availCash) < amount && !params.allowNegativeBalance) {
+    return { ok: false, state, errorCode: 'INSUFFICIENT_FUNDS' };
+  }
+
+  if (availBank >= amount) {
+    return postLedgerTransaction(state, {
+      ...params,
+      accountScope: 'bank_deposit',
+      direction: 'outflow',
+      amountTHB: amount,
+    });
+  }
+
+  let nextState = state;
+  let lastEntry: LedgerEntry | undefined;
+  if (availBank > 0) {
+    const bankRes = postLedgerTransaction(nextState, {
+      ...params,
+      transactionId: `${params.transactionId}_bank`,
+      accountScope: 'bank_deposit',
+      direction: 'outflow',
+      amountTHB: availBank,
+      descriptionTH: `${params.descriptionTH} (หักบัญชีธนาคาร)`,
+    });
+    if (!bankRes.ok) return bankRes;
+    nextState = bankRes.state;
+    lastEntry = bankRes.entry;
+  }
+
+  const cashPart = roundTHB(amount - availBank);
+  if (cashPart > 0) {
+    const cashRes = postLedgerTransaction(nextState, {
+      ...params,
+      transactionId: availBank > 0 ? `${params.transactionId}_cash` : params.transactionId,
+      accountScope: 'personal_cash',
+      direction: 'outflow',
+      amountTHB: cashPart,
+    });
+    if (!cashRes.ok) return cashRes;
+    nextState = cashRes.state;
+    lastEntry = cashRes.entry;
+  }
+
+  return { ok: true, state: nextState, entry: lastEntry };
+}
+
 export function transferBetweenAccounts(
   state: GameState,
   params: {
@@ -261,8 +324,10 @@ export function computeMonthlyCOL(state: GameState, lifestyleOverride?: Lifestyl
     }
   }
 
-  // Minors living with guardians have their COL covered by guardians
-  if (protagonist.age < 18 && hh && !hh.headPersonIds.includes(protagonist.id)) {
+  // Minors or students still living with guardians (not household head) have basic COL covered by family
+  const livingWithGuardians = Boolean(hh && !hh.headPersonIds.includes(protagonist.id));
+  const isStudying = state.education.enrolledProgramIds.length > 0;
+  if (livingWithGuardians && (protagonist.age < 18 || isStudying)) {
     return 0;
   }
 

@@ -25,6 +25,7 @@ import {
 } from './assetsAndVehicles.ts';
 import {
   computeMonthlyCOL,
+  deductBankFirst,
   postLedgerTransaction,
   transferBetweenAccounts,
 } from './ledger.ts';
@@ -61,33 +62,19 @@ export class FinanceModule implements SimulationModule {
       }
     }
 
-    // 2. Monthly Cost of Living (adult / household head)
+    // 2. Monthly Cost of Living (adult / household head) — หักจากบัญชีก่อนแล้วค่อยหักเงินสด
     const monthlyCOL = computeMonthlyCOL(nextState);
     if (monthlyCOL > 0) {
-      if (nextState.finance.cashTHB >= monthlyCOL) {
-        const res = postLedgerTransaction(nextState, {
-          transactionId: `col_${ctx.yearCE}_${month}`,
-          yearCE: ctx.yearCE,
-          subMonth: month,
-          accountScope: 'personal_cash',
-          direction: 'outflow',
-          category: 'cost_of_living',
-          amountTHB: monthlyCOL,
-          descriptionTH: 'ค่าครองชีพรายเดือน',
-        });
-        if (res.ok) nextState = res.state;
-      } else if (nextState.finance.bankBalanceTHB >= monthlyCOL) {
-        const res = postLedgerTransaction(nextState, {
-          transactionId: `col_${ctx.yearCE}_${month}`,
-          yearCE: ctx.yearCE,
-          subMonth: month,
-          accountScope: 'bank_deposit',
-          direction: 'outflow',
-          category: 'cost_of_living',
-          amountTHB: monthlyCOL,
-          descriptionTH: 'ค่าครองชีพรายเดือน (หักบัญชีธนาคาร)',
-        });
-        if (res.ok) nextState = res.state;
+      const res = deductBankFirst(nextState, {
+        transactionId: `col_${ctx.yearCE}_${month}`,
+        yearCE: ctx.yearCE,
+        subMonth: month,
+        category: 'cost_of_living',
+        amountTHB: monthlyCOL,
+        descriptionTH: 'ค่าครองชีพรายเดือน',
+      });
+      if (res.ok) {
+        nextState = res.state;
       } else {
         // Auto-downgrade to frugal if unable to afford current tier
         const hh = protagonist.householdId ? nextState.households[protagonist.householdId] : undefined;
@@ -107,20 +94,15 @@ export class FinanceModule implements SimulationModule {
     const hh = protagonist.householdId ? nextState.households[protagonist.householdId] : undefined;
     if (hh && hh.headPersonIds.includes(protagonist.id) && hh.activeRentMonthlyTHB > 0) {
       const rent = hh.activeRentMonthlyTHB;
-      const scope = nextState.finance.cashTHB >= rent ? 'personal_cash' : nextState.finance.bankBalanceTHB >= rent ? 'bank_deposit' : null;
-      if (scope) {
-        const res = postLedgerTransaction(nextState, {
-          transactionId: `rent_${hh.id}_${ctx.yearCE}_${month}`,
-          yearCE: ctx.yearCE,
-          subMonth: month,
-          accountScope: scope,
-          direction: 'outflow',
-          category: 'housing_rent',
-          amountTHB: rent,
-          descriptionTH: 'ค่าเช่าที่อยู่อาศัยรายเดือน',
-        });
-        if (res.ok) nextState = res.state;
-      }
+      const res = deductBankFirst(nextState, {
+        transactionId: `rent_${hh.id}_${ctx.yearCE}_${month}`,
+        yearCE: ctx.yearCE,
+        subMonth: month,
+        category: 'housing_rent',
+        amountTHB: rent,
+        descriptionTH: 'ค่าเช่าที่อยู่อาศัยรายเดือน',
+      });
+      if (res.ok) nextState = res.state;
     }
 
     // 4. Rental Income from owned properties rented out

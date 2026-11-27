@@ -52,7 +52,7 @@ export function practiceSkill(
 
   let nextState = state;
   if (costTHB > 0) {
-    const scope = nextState.finance.cashTHB >= costTHB ? 'personal_cash' : 'bank_deposit';
+    const scope = nextState.finance.bankBalanceTHB >= costTHB ? 'bank_deposit' : 'personal_cash';
     const led = postLedgerTransaction(nextState, {
       transactionId: `skill_train_${skillCode}_${nextState.meta.calendarYearCE}_${nextState.finance.ledger.length + 1}`,
       yearCE: nextState.meta.calendarYearCE,
@@ -269,7 +269,7 @@ export function executeActivity(
 
   let nextState = state;
   if (activity.gates.minCashTHB > 0) {
-    const scope = nextState.finance.cashTHB >= activity.gates.minCashTHB ? 'personal_cash' : 'bank_deposit';
+    const scope = nextState.finance.bankBalanceTHB >= activity.gates.minCashTHB ? 'bank_deposit' : 'personal_cash';
     const led = postLedgerTransaction(nextState, {
       transactionId: `act_${activity.id}_${nextState.meta.calendarYearCE}_${nextState.finance.ledger.length + 1}`,
       yearCE: nextState.meta.calendarYearCE,

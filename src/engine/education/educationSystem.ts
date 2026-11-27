@@ -99,28 +99,76 @@ export function computeTermPerformanceAndGPA(params: {
   };
 }
 
-/** อายุขั้นต่ำที่ปิดการกลับไปเรียนใหม่ (ยกเว้นกำลังเรียน ป.โท/ป.เอก อยู่) */
+/** อายุขั้นต่ำที่ปิดการกลับไปเรียนใหม่ (ยกเว้นกำลังเรียน ป.โท/ป.เอก อยู่ หรือเข้าเกณฑ์ขยายเวลา) */
 export const EDUCATION_RETURN_AGE_LIMIT = 25;
+/** สายการแพทย์/สาธารณสุข เรียนต่อได้ถึงอายุ 30 ปี */
+export const EDUCATION_MEDICAL_AGE_LIMIT = 30;
+
+const MEDICAL_MAJORS = new Set<string>([
+  'medicine',
+  'dentistry',
+  'pharmacy',
+  'veterinary_medicine',
+  'nursing',
+  'public_health',
+  'allied_health',
+]);
 
 /**
- * ตั้งแต่อายุ 25 ปีขึ้นไป ไม่สามารถลงทะเบียนเรียนใหม่ได้
- * ยกเว้นกำลังเรียนระดับ ป.โท/ป.เอก อยู่ (ย้าย/เปลี่ยนสาขาได้) หรือเพิ่งจบ ป.โทภายใน 1 ปีและต่อ ป.เอก
+ * ตรวจสอบเกณฑ์อายุการกลับไปเรียน:
+ * - ปกติปิดรับที่อายุ 25 ปีขึ้นไป
+ * - สายการแพทย์/สาธารณสุข ขยายได้ถึงอายุ 30 ปี
+ * - กรณีย้ายคณะ/เปลี่ยนสาขา เลื่อนเกณฑ์เพิ่ม +2 ปีต่อครั้ง (สูงสุด +6 ปี)
+ * - กรณีเพิ่งเรียนจบไม่เกิน 2 ปี (จบช้า) สามารถสมัครเรียนต่อระดับถัดไปได้
+ * - กำลังเรียน ป.โท/ป.เอก อยู่ สามารถเรียนต่อหรือเปลี่ยนสาขาได้เสมอ
  */
-export function getEducationReturnBlockTH(state: GameState, target?: { level: EducationLevel }): string | null {
+export function getEducationReturnBlockTH(
+  state: GameState,
+  target?: { level: EducationLevel; majorId?: string | null },
+): string | null {
   const prot = state.people[state.protagonistId];
-  if (!prot || prot.age < EDUCATION_RETURN_AGE_LIMIT) return null;
+  if (!prot) return null;
+
   const inGraduate = state.education.enrolledProgramIds.some((id) => {
     const lvl = EDUCATION_PROGRAM_BY_ID.get(id)?.level;
     return lvl === 'master' || lvl === 'doctorate';
   });
   if (inGraduate) return null;
-  if (target?.level === 'doctorate') {
-    const recentMaster = Object.values(state.education.credentials).some(
-      (c) => c.status === 'active' && c.educationLevel === 'master' && c.startDate.year >= state.meta.calendarYearCE - 1,
+
+  const isMedicalTarget = Boolean(target?.majorId && MEDICAL_MAJORS.has(target.majorId));
+  const hasMedicalBackground =
+    state.education.enrolledProgramIds.some((id) => {
+      const m = EDUCATION_PROGRAM_BY_ID.get(id)?.majorId;
+      return Boolean(m && MEDICAL_MAJORS.has(m));
+    }) ||
+    Object.values(state.education.credentials).some(
+      (c) => c.status === 'active' && c.majorId && MEDICAL_MAJORS.has(c.majorId),
     );
-    if (recentMaster) return null;
+
+  const transferCount = typeof state.world.flags.educationTransferCount === 'number'
+    ? state.world.flags.educationTransferCount
+    : 0;
+  const transferExtension = Math.min(6, transferCount * 2);
+
+  const baseLimit = isMedicalTarget || hasMedicalBackground
+    ? EDUCATION_MEDICAL_AGE_LIMIT + 1
+    : EDUCATION_RETURN_AGE_LIMIT;
+  const effectiveLimit = baseLimit + transferExtension;
+
+  if (prot.age < effectiveLimit) return null;
+
+  // กรณีเพิ่งจบการศึกษาระดับก่อนหน้าภายใน 2 ปี (เช่น จบช้า) ให้ต่อระดับถัดไปได้
+  if (target?.level === 'bachelor' || target?.level === 'master' || target?.level === 'doctorate') {
+    const recentGrad = Object.values(state.education.credentials).some(
+      (c) =>
+        c.status === 'active' &&
+        c.credentialType === 'academic_degree' &&
+        c.startDate.year >= state.meta.calendarYearCE - 2,
+    );
+    if (recentGrad) return null;
   }
-  return `อายุ ${EDUCATION_RETURN_AGE_LIMIT} ปีขึ้นไปไม่สามารถกลับไปเรียนได้อีก (ยกเว้นกำลังเรียนต่อ ป.โท/ป.เอก อยู่)`;
+
+  return `อายุ ${effectiveLimit} ปีขึ้นไปไม่สามารถกลับไปเรียนได้อีก (สายการแพทย์เรียนได้ถึง 30 ปี · ย้ายคณะขยายเกณฑ์ได้ · หรือกำลังเรียน ป.โท/ป.เอก อยู่)`;
 }
 
 export function enrollInProgram(
@@ -322,7 +370,7 @@ export function enrollInProgram(
         };
       }
     } else {
-      const scope = nextState.finance.cashTHB >= tuitionDue ? 'personal_cash' : 'bank_deposit';
+      const scope = nextState.finance.bankBalanceTHB >= tuitionDue ? 'bank_deposit' : 'personal_cash';
       const led = postLedgerTransaction(nextState, {
         transactionId: `tuition_${programId}_${currentTermKey}`,
         yearCE,
@@ -350,6 +398,19 @@ export function enrollInProgram(
   const undergradTier = new Set(['vocational_diploma_pws', 'bachelor']);
   let nextEnrolled = [...nextState.education.enrolledProgramIds];
   if (options.isTransfer) {
+    const prevTransfers = typeof nextState.world.flags.educationTransferCount === 'number'
+      ? nextState.world.flags.educationTransferCount
+      : 0;
+    nextState = {
+      ...nextState,
+      world: {
+        ...nextState.world,
+        flags: {
+          ...nextState.world.flags,
+          educationTransferCount: prevTransfers + 1,
+        },
+      },
+    };
     nextEnrolled = nextEnrolled.filter((id) => {
       const prev = EDUCATION_PROGRAM_BY_ID.get(id);
       if (!prev) return false;
@@ -755,7 +816,7 @@ export interface EducationMilestoneOption {
 }
 
 export interface EducationMilestonePrompt {
-  milestoneId: 'preschool' | 'primary' | 'lower_secondary' | 'upper_secondary' | 'higher_education';
+  milestoneId: 'preschool' | 'primary' | 'lower_secondary' | 'upper_secondary' | 'higher_education' | 'graduate_master';
   titleTH: string;
   subtitleTH: string;
   allowSkip: boolean;
@@ -927,6 +988,26 @@ export function getPendingEducationMilestone(
       allowSkip: true,
       skipLabelTH: 'ไม่เรียนต่อ — ออกหางานประจำทำเลย',
       options: higherOptions,
+    };
+  }
+
+  if (
+    completed.has('bachelor') &&
+    !completed.has('master') &&
+    !dismissedIds.has('graduate_master') &&
+    !getEducationReturnBlockTH(state, { level: 'master' })
+  ) {
+    const masterOptions = ALL_EDUCATION_PROGRAMS.filter((p) => p.level === 'master')
+      .map((p) => buildMilestoneOptionFromProgram(p.id))
+      .filter((o): o is EducationMilestoneOption => Boolean(o));
+
+    return {
+      milestoneId: 'graduate_master',
+      titleTH: '🎓 เรียนจบ ป.ตรี แล้ว! ต้องการเรียนต่อ ป.โท หรือไม่?',
+      subtitleTH: 'เลือกสาขาปริญญาโทได้เลยตอนนี้ก่อนอายุเกินเกณฑ์ หรือข้ามไปทำงานก่อนก็ได้',
+      allowSkip: true,
+      skipLabelTH: 'ยังไม่เรียนต่อ (ทำงานก่อน)',
+      options: masterOptions,
     };
   }
 
