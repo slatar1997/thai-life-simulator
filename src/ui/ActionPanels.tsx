@@ -1,6 +1,8 @@
 import type { GameState } from '../domain/index.ts';
-import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
+import { getOccupationById, PART_TIME_JOBS } from '../data/careers/index.ts';
+import { EDUCATION_PROGRAM_BY_ID, EDUCATION_PROGRAMS_CATALOG } from '../data/education/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
+import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
 
 export type TabId = 'life' | 'family' | 'career' | 'finance' | 'health' | 'ventures';
 
@@ -18,6 +20,30 @@ const RELATION_TH: Record<string, string> = {
   workplace: 'ที่ทำงาน',
 };
 
+const APP_STAGE_TH: Record<string, string> = {
+  submitted: 'ยื่นใบสมัครแล้ว',
+  screening: 'รอคัดกรองเอกสาร',
+  interview: 'นัดสัมภาษณ์',
+  skill_test: 'ทดสอบทักษะ',
+  offer_received: 'ได้รับข้อเสนองาน!',
+  exam_called: 'เรียกสอบคัดเลือก',
+  pending_result: 'รอประกาศผล',
+  accepted: 'ตอบรับงานแล้ว',
+  rejected: 'ไม่ผ่านคัดเลือก',
+  withdrawn: 'ถอนใบสมัคร',
+};
+
+const ACHIEVEMENT_TH: Record<string, string> = {
+  achievement_starter: 'ก้าวแรกของชีวิต',
+  achievement_coming_of_age: 'บรรลุนิติภาวะ (18 ปี)',
+  achievement_senior_citizen: 'ผู้สูงวัยทรงคุณค่า (60 ปี)',
+  achievement_scholar: 'นักปราชญ์ (สติปัญญา 85+)',
+  achievement_famous: 'คนดังระดับประเทศ',
+  achievement_millionaire: 'เศรษฐีเงินล้าน',
+  achievement_entrepreneur: 'เจ้าของกิจการ',
+  achievement_dynasty_heir: 'ผู้สืบทอดตระกูล',
+};
+
 export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
   const prot = state.people[state.protagonistId];
   const age = prot?.age ?? 0;
@@ -28,7 +54,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-teal-800 dark:text-teal-300">บันทึกชีวิต (Life Log)</h3>
+          <h3 className="font-bold text-rose-700 dark:text-rose-300">บันทึกชีวิต (Life Log)</h3>
           <span className="text-xs text-slate-500">ทั้งหมด {state.dynasty.lifeLog.length} เหตุการณ์</span>
         </div>
         <div className="max-h-80 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
@@ -37,7 +63,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
           ) : (
             entries.map((e) => (
               <div key={e.id} className="border-b border-slate-200/70 pb-1.5 last:border-0 dark:border-slate-800">
-                <span className="mr-2 font-mono text-xs text-teal-700 dark:text-teal-400">
+                <span className="mr-2 font-mono text-xs text-rose-700 dark:text-rose-400">
                   [พ.ศ. {e.yearCE + 543} · อายุ {e.age}]
                 </span>
                 <span className="text-slate-800 dark:text-slate-200">{e.textTH}</span>
@@ -56,7 +82,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-teal-800 dark:text-teal-300">ครอบครัวและความสัมพันธ์ ({rels.length})</h3>
+          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัวและความสัมพันธ์ ({rels.length})</h3>
           <div className="flex flex-wrap gap-1.5">
             {age >= 18 && (
               <button
@@ -80,7 +106,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             )}
           </div>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           {rels.map((rel) => {
             const otherId = rel.personAId === state.protagonistId ? rel.personBId : rel.personAId;
             const other = state.people[otherId];
@@ -108,7 +134,9 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                     <button
                       type="button"
                       disabled={ap < 1}
-                      onClick={() => onAction('family', 'interpersonal', 1, { relationshipId: rel.id, subAction: 'talk_chat' })}
+                      onClick={() =>
+                        onAction('family', 'interpersonal', 1, { interpersonalAction: 'talk_chat', targetPersonId: other.id })
+                      }
                       className="rounded bg-teal-600 px-2.5 py-1 text-xs text-white hover:bg-teal-700 disabled:opacity-40"
                     >
                       พูดคุย (1 AP)
@@ -116,7 +144,9 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                     <button
                       type="button"
                       disabled={ap < 1}
-                      onClick={() => onAction('family', 'interpersonal', 1, { relationshipId: rel.id, subAction: 'spend_time' })}
+                      onClick={() =>
+                        onAction('family', 'interpersonal', 1, { interpersonalAction: 'spend_time', targetPersonId: other.id })
+                      }
                       className="rounded bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
                     >
                       ใช้เวลาร่วมกัน (1 AP)
@@ -125,7 +155,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                       <button
                         type="button"
                         disabled={ap < 2}
-                        onClick={() => onAction('family', 'marry_partner', 2, { relationshipId: rel.id })}
+                        onClick={() => onAction('family', 'marry_partner', 2, { partnerId: other.id })}
                         className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
                       >
                         แต่งงาน (2 AP)
@@ -142,37 +172,116 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
   }
 
   if (tab === 'career') {
-    const activeContracts = Object.values(state.career.contracts).filter((c) => c.status === 'active');
-    const vacancies = Object.values(state.career.vacancies).slice(0, 6);
+    const enrolledPrograms = state.education.enrolledProgramIds
+      .map((id) => EDUCATION_PROGRAM_BY_ID.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const isEnrolled = enrolledPrograms.length > 0;
+    const completedLevels = new Set(
+      Object.values(state.education.credentials)
+        .filter((c) => c.status === 'active' && c.educationLevel)
+        .map((c) => c.educationLevel!),
+    );
+    const enrollablePrograms = !isEnrolled && age >= 15
+      ? EDUCATION_PROGRAMS_CATALOG.filter(
+          (p) =>
+            age >= p.minAge &&
+            !completedLevels.has(p.level) &&
+            p.prerequisiteLevels.every((req) => completedLevels.has(req)),
+        ).slice(0, 6)
+      : [];
+
+    const activeContracts = Object.values(state.career.contracts).filter(
+      (c) => c.status === 'active' || c.status === 'probation',
+    );
+    const activeApps = Object.values(state.career.applications).filter(
+      (a) => a.status !== 'rejected' && a.status !== 'withdrawn',
+    );
+    const vacancies = Object.values(state.career.vacancies)
+      .filter((v) => v.status === 'open')
+      .slice(0, 8);
     const skills = Object.values(state.skills);
+
     return (
       <div className="space-y-4">
         <div>
-          <h3 className="mb-2 font-bold text-teal-800 dark:text-teal-300">การศึกษา</h3>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">การศึกษา</h3>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
             <div>
-              <div>เกรดเฉลี่ย (GPA): {state.education.currentGPA !== null ? state.education.currentGPA.toFixed(2) : 'ไม่ได้เรียนอยู่'}</div>
-              <div className="text-xs text-slate-500">วุฒิการศึกษา: {state.education.credentialIds.length} รายการ</div>
+              <div className="font-semibold">
+                {isEnrolled
+                  ? enrolledPrograms.map((p) => p.nameTH).join(', ')
+                  : age < 3
+                    ? 'ยังไม่ถึงวัยเข้าเรียน (เริ่มอนุบาลอายุ 3 ปี)'
+                    : 'ไม่ได้ลงทะเบียนเรียนในขณะนี้'}
+              </div>
+              <div className="text-xs text-slate-500">
+                เกรดเฉลี่ย (GPA): {state.education.currentGPA !== null ? state.education.currentGPA.toFixed(2) : '-'} · วุฒิการศึกษา:{' '}
+                {state.education.credentialIds.length} รายการ
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                disabled={ap < 1}
-                onClick={() => onAction('education', 'school_action', 1, { actionType: 'study_hard' })}
-                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
-              >
-                ตั้งใจเรียน (1 AP)
-              </button>
-              <button
-                type="button"
-                disabled={ap < 1}
-                onClick={() => onAction('education', 'practice_skill', 1, { skillCode: 'communication' })}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
-              >
-                ฝึกทักษะสื่อสาร (1 AP)
-              </button>
-            </div>
+
+            {isEnrolled && (
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'study_hard' })}
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+                >
+                  ตั้งใจเรียน (1 AP)
+                </button>
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'read_books' })}
+                  className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+                >
+                  อ่านหนังสือ (1 AP)
+                </button>
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'do_homework' })}
+                  className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                >
+                  ทำการบ้าน (1 AP)
+                </button>
+              </div>
+            )}
+
+            {enrollablePrograms.length > 0 && (
+              <div className="pt-1">
+                <div className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-400">สมัครเรียนต่อ:</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {enrollablePrograms.map((prog) => (
+                    <button
+                      key={prog.id}
+                      type="button"
+                      disabled={ap < 1}
+                      onClick={() => onAction('education', 'enroll_program', 1, { programId: prog.id })}
+                      className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                    >
+                      สมัคร {prog.nameTH}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {age >= 6 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('education', 'practice_skill', 1, { skillCode: 'communication' })}
+                  className="rounded-lg bg-slate-700 px-3 py-1 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
+                >
+                  ฝึกทักษะการสื่อสาร (1 AP)
+                </button>
+              </div>
+            )}
           </div>
+
           {skills.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {skills.map((s) => (
@@ -185,61 +294,131 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-teal-800 dark:text-teal-300">อาชีพและการทำงาน</h3>
-          {activeContracts.length > 0 ? (
-            <div className="space-y-2">
-              {activeContracts.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950"
-                >
-                  <div>
-                    <div className="font-semibold">{c.occupationId}</div>
-                    <div className="text-xs text-slate-500">
-                      เงินเดือน ฿{c.payRateTHB.toLocaleString()}/เดือน · ผลงาน {c.lastYearPerformance}%
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">อาชีพและการทำงาน</h3>
+
+          {activeContracts.length > 0 && (
+            <div className="mb-3 space-y-2">
+              {activeContracts.map((c) => {
+                const occName = getOccupationById(c.occupationId)?.nameTH ?? c.occupationId;
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/40"
+                  >
+                    <div>
+                      <div className="font-semibold">{occName}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400">
+                        รายได้ ฿{c.payRateTHB.toLocaleString()} · ผลงาน {c.lastYearPerformance}%
+                      </div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={ap < 2}
-                    onClick={() => onAction('career', 'work_normal', 2, { contractId: c.id, actionType: 'work_hard' })}
-                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
-                  >
-                    ตั้งใจทำงาน (2 AP)
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
-              <div className="mb-2 text-slate-600 dark:text-slate-400">
-                {age < 15 ? 'ยังอยู่ในวัยเรียน (เริ่มทำงานพาร์ตไทม์ได้ตั้งแต่อายุ 15 ปี)' : 'ยังไม่มีงานประจำ'}
-              </div>
-              {age >= 15 && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={ap < 2}
-                    onClick={() => onAction('career', 'start_part_time', 2, { partTimeType: 'cafe_barista' })}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
-                  >
-                    สมัครงานพาร์ตไทม์ร้านกาแฟ (2 AP)
-                  </button>
-                  {vacancies.map((v) => (
                     <button
-                      key={v.id}
                       type="button"
-                      disabled={ap < 1}
-                      onClick={() => onAction('career', 'apply_vacancy', 1, { vacancyId: v.id })}
-                      className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                      disabled={ap < 2}
+                      onClick={() => onAction('career', 'work_normal', 2, { contractId: c.id })}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                     >
-                      สมัคร {v.occupationId} (฿{v.offeredMonthlySalaryRangeTHB.min.toLocaleString()})
+                      ตั้งใจทำงาน (2 AP)
                     </button>
-                  ))}
-                </div>
-              )}
+                  </div>
+                );
+              })}
             </div>
           )}
+
+          {activeApps.length > 0 && (
+            <div className="mb-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs dark:border-amber-900 dark:bg-amber-950/30">
+              <div className="font-semibold text-amber-900 dark:text-amber-200">ใบสมัครงานที่กำลังดำเนินการ ({activeApps.length})</div>
+              {activeApps.map((app) => {
+                const occName = getOccupationById(app.occupationId)?.nameTH ?? app.occupationId;
+                return (
+                  <div key={app.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/60 pt-2 dark:border-amber-900/60">
+                    <div>
+                      <span className="font-semibold">{occName}</span> · {APP_STAGE_TH[app.status] ?? app.status}
+                    </div>
+                    <div className="flex gap-1.5">
+                      {app.status === 'offer_received' ? (
+                        <button
+                          type="button"
+                          onClick={() => onAction('career', 'accept_offer', 0, { applicationId: app.id })}
+                          className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
+                        >
+                          รับข้อเสนองาน
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onAction('career', 'advance_application', 0, { applicationId: app.id })}
+                          className="rounded bg-sky-600 px-2.5 py-1 text-white hover:bg-sky-700"
+                        >
+                          เข้าสัมภาษณ์/ติดตามผล
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onAction('career', 'withdraw_application', 0, { applicationId: app.id })}
+                        className="rounded bg-slate-500 px-2 py-1 text-white hover:bg-slate-600"
+                      >
+                        ยกเลิก
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+            {age < 15 ? (
+              <div className="text-slate-600 dark:text-slate-400">ยังอยู่ในวัยเรียน (เริ่มทำงานพาร์ตไทม์ได้ตั้งแต่อายุ 15 ปี)</div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <div className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">งานพาร์ตไทม์ (เริ่มได้ตั้งแต่อายุ 15 ปี):</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PART_TIME_JOBS.filter((pt) => age >= pt.minAge)
+                      .slice(0, 5)
+                      .map((pt) => (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          disabled={ap < pt.timePointsCost}
+                          onClick={() => onAction('career', 'start_part_time', pt.timePointsCost, { partTimeJobId: pt.id })}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+                        >
+                          {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน · {pt.timePointsCost} AP)
+                        </button>
+                      ))}
+                  </div>
+                </div>
+
+                {age >= 18 && vacancies.length > 0 && (
+                  <div>
+                    <div className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">ตำแหน่งงานประจำที่เปิดรับสมัคร:</div>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {vacancies.map((v) => {
+                        const occ = getOccupationById(v.occupationId);
+                        const occName = occ?.nameTH ?? v.occupationId;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            disabled={ap < 1}
+                            onClick={() => onAction('career', 'apply_vacancy', 1, { vacancyId: v.id })}
+                            className="rounded-lg bg-teal-600 px-3 py-2 text-left text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                          >
+                            <div className="truncate font-semibold">{occName}</div>
+                            <div className="text-[11px] text-teal-100">
+                              ฿{v.offeredMonthlySalaryRangeTHB.min.toLocaleString()}–฿{v.offeredMonthlySalaryRangeTHB.max.toLocaleString()}/เดือน
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -250,7 +429,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
     const recentLedger = [...state.finance.ledger].reverse().slice(0, 12);
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
             <div className="text-xs text-slate-500">เงินสด</div>
             <div className="font-bold text-emerald-600">฿{state.finance.cashTHB.toLocaleString()}</div>
@@ -314,11 +493,11 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
     return (
       <div className="space-y-4">
         <div>
-          <h3 className="mb-2 font-bold text-teal-800 dark:text-teal-300">ธุรกิจและการเกษตร</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">ธุรกิจและการเกษตร</h3>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 30000}
+              disabled={state.finance.cashTHB < 30000 || age < 18}
               onClick={() => onAction('ventures', 'found_business', 2, { nameTH: 'ร้านอาหารไทย' })}
               className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
             >
@@ -326,7 +505,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             </button>
             <button
               type="button"
-              disabled={state.finance.cashTHB < 25000}
+              disabled={state.finance.cashTHB < 25000 || age < 18}
               onClick={() => onAction('ventures', 'buy_farm_plot', 2, {})}
               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
             >
@@ -339,11 +518,11 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-teal-800 dark:text-teal-300">กฎหมายและศาล ({cases.length} คดี)</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">กฎหมายและศาล ({cases.length} คดี)</h3>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 500}
+              disabled={state.finance.cashTHB < 500 || age < 18}
               onClick={() => onAction('law', 'sue', 1, {})}
               className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
             >
@@ -351,7 +530,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             </button>
             <button
               type="button"
-              disabled={state.finance.cashTHB < 2000}
+              disabled={state.finance.cashTHB < 2000 || age < 18}
               onClick={() => onAction('law', 'defend', 1, {})}
               className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
             >
@@ -361,7 +540,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-teal-800 dark:text-teal-300">มินิเกม (9 ประเภท)</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกม (9 ประเภท)</h3>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {ALL_MINIGAME_TYPES.map((mg) => (
               <button
@@ -369,21 +548,23 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('meta', 'play_minigame', 1, { minigameId: mg.id, autoResolve: false })}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs hover:bg-teal-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-teal-950"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs hover:bg-rose-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-rose-950"
               >
                 <div className="font-semibold">{mg.nameTH}</div>
-                <div className="text-[11px] text-slate-500">สถิติ: {(state.world.flags.minigameBestScores as Record<string, number> | undefined)?.[mg.id] ?? 0}</div>
+                <div className="text-[11px] text-slate-500">
+                  สถิติ: {(state.world.flags.minigameBestScores as Record<string, number> | undefined)?.[mg.id] ?? 0}
+                </div>
               </button>
             ))}
           </div>
         </div>
 
         <div>
-          <h3 className="mb-1 font-bold text-teal-800 dark:text-teal-300">ความสำเร็จ ({achievements.length})</h3>
+          <h3 className="mb-1 font-bold text-rose-700 dark:text-rose-300">ความสำเร็จ ({achievements.length})</h3>
           <div className="flex flex-wrap gap-1.5">
             {achievements.map((a) => (
               <span key={a} className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                {a}
+                {ACHIEVEMENT_TH[a] ?? a}
               </span>
             ))}
           </div>
@@ -398,7 +579,9 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div>
           <div>สุขภาพจิต: {state.health.mentalHealthScore}%</div>
-          <div className="text-xs text-slate-500">โรค/อาการปัจจุบัน: {conditions.length === 0 ? 'แข็งแรงดี' : conditions.map((c) => c.nameTH).join(', ')}</div>
+          <div className="text-xs text-slate-500">
+            โรค/อาการปัจจุบัน: {conditions.length === 0 ? 'แข็งแรงดี' : conditions.map((c) => c.nameTH).join(', ')}
+          </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <button

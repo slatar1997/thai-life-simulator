@@ -44,7 +44,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'playground_moment', category: 'family', stages: ['infant', 'child'], minAge: 2, maxAge: 10, tone: 'positive', rarity: 'common', weight: 14,
+    id: 'playground_moment', category: 'family', stages: ['child'], minAge: 4, maxAge: 10, tone: 'positive', rarity: 'common', weight: 14,
     intro: 'ช่วงเวลาเล่นสนุกในวัยเด็ก',
     variants: [
       ['sand', 'ก่อปราสาททราย', 'คุณและเพื่อนบ้านสร้างปราสาทหลังใหญ่ในสนามเด็กเล่น'],
@@ -86,7 +86,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'school_bullying', category: 'education', stages: ['teen'], minAge: 12, tone: 'negative', rarity: 'uncommon', weight: 8, cooldown: 4,
+    id: 'school_bullying', category: 'education', stages: ['teen'], minAge: 13, tone: 'negative', rarity: 'uncommon', weight: 8, cooldown: 4,
     intro: 'คุณเจอเหตุการณ์ที่ทำให้ไม่สบายใจในโรงเรียน',
     variants: [
       ['nickname', 'ถูกตั้งฉายา', 'มีเพื่อนตั้งฉายาล้อเลียนคุณต่อหน้าคนอื่น'],
@@ -128,7 +128,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'family_dinner', category: 'family', stages: ['infant', 'child', 'teen'], tone: 'positive', rarity: 'common', weight: 14,
+    id: 'family_dinner', category: 'family', stages: ['child', 'teen'], minAge: 5, tone: 'positive', rarity: 'common', weight: 14,
     intro: 'ครอบครัวมีช่วงเวลาร่วมกัน',
     variants: [
       ['sunday', 'อาหารเย็นวันอาทิตย์', 'ทุกคนนั่งกินข้าวด้วยกันที่โต๊ะหน้าบ้าน'],
@@ -334,12 +334,12 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     choices: [
       { id: 'see_doctor', label: 'ไปพบแพทย์ทันที', cost: 1, pOk: 90, ok: ['แพทย์รักษา{t}ได้ตรงจุดและคุณหายเร็ว', { hl: 4, st: -2, '$': -200 }], bad: ['ต้องรอคิวนานและเหนื่อยพอสมควร', { hl: 2, en: -3, '$': -200 }] },
       { id: 'rest_home', label: 'พักผ่อนที่บ้านและดื่มน้ำมากๆ', pOk: 70, ok: ['ได้พักและอาการค่อยๆ ดีขึ้น', { hl: 2, st: -1 }], bad: ['อาการไม่ดีขึ้นและต้องไปหาหมอภายหลัง', { hl: -3, st: 3 }] },
-      { id: 'ignore', label: 'ฝืนไปโรงเรียนตามปกติ', pOk: 30, ok: ['อาการเบาและหายไปเอง', { hl: 1 }], bad: ['อาการหนักขึ้นและแพร่ให้เพื่อน', { hl: -6, st: 4, co: -1 }] },
+      { id: 'ignore', label: 'ดูอาการอยู่ที่บ้านก่อน', pOk: 30, ok: ['อาการเบาและหายไปเอง', { hl: 1 }], bad: ['อาการหนักขึ้นและแพร่ให้เพื่อน', { hl: -6, st: 4, co: -1 }] },
     ],
   },
 
   {
-    id: 'toddler_milestone', category: 'family', stages: ['infant', 'child'], minAge: 1, maxAge: 6, tone: 'positive', rarity: 'common', weight: 15,
+    id: 'toddler_milestone', category: 'family', stages: ['child'], minAge: 3, maxAge: 5, tone: 'positive', rarity: 'common', weight: 15,
     intro: 'ก้าวสำคัญในวัยอนุบาลและปฐมวัยของคุณ',
     variants: [
       ['first_steps', 'หัดเดินและทรงตัว', 'คุณกำลังฝึกเดินและวิ่งเล่นรอบบ้านอย่างคล่องแคล่ว'],
@@ -357,6 +357,48 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
       { id: 'curious', label: 'ลองทำด้วยความตื่นเต้น', cost: 1, pOk: 88, ok: ['คุณสนุกกับ{t}และเรียนรู้ได้ไว', { h: 5, sm: 3, ls: 2 }], bad: ['คุณงอแงเล็กน้อยแต่ก็ผ่านไปได้', { h: 1, st: 2 }] },
       { id: 'with_parent', label: 'ให้พ่อแม่ช่วยอยู่ใกล้ๆ', pOk: 95, ok: ['คุณรู้สึกปลอดภัยและอบอุ่นใจ', { h: 4, st: -2 }], bad: ['-', {}] },
       { id: 'shy', label: 'ขอดูเงียบๆ ก่อน', pOk: 90, ok: ['คุณค่อยๆ ปรับตัวตามจังหวะของตัวเอง', { sm: 1, st: -1 }], bad: ['-', {}] },
+    ],
+  },
+
+  {
+    id: 'infant_milestone', category: 'family', stages: ['infant'], minAge: 0, maxAge: 2, tone: 'positive', rarity: 'common', weight: 18,
+    intro: 'พัฒนาการน่ารักในวัยทารกของคุณ',
+    variants: [
+      ['first_smile', 'ยิ้มให้พ่อแม่ครั้งแรก', 'คุณส่งยิ้มกว้างและหัวเราะคิกคักเมื่อพ่อแม่เล่นจ๊ะเอ๋'],
+      ['crawl', 'หัดคลานรอบบ้าน', 'คุณเริ่มคลานสำรวจเบาะรองคลานและของเล่นสีสันสดใส'],
+      ['first_tooth', 'ฟันน้ำนมซี่แรกขึ้น', 'เหงือกเริ่มคันและฟันน้ำนมซี่เล็กๆ โผล่ขึ้นมาให้เห็น'],
+      ['first_word', 'เปล่งเสียงคำแรก', 'คุณพยายามออกเสียงเรียกพ่อกับแม่อย่างตั้งใจ'],
+      ['vaccine', 'ไปรับวัคซีนเด็กเล็ก', 'พ่อแม่พาไปคลินิกเด็กเพื่อรับวัคซีนตามเกณฑ์อายุ'],
+      ['stroller', 'นั่งรถเข็นชมสวน', 'อากาศตอนเช้าดีมากและพ่อแม่พาเข็นรถชมต้นไม้'],
+      ['rattle', 'เล่นของเล่นเขย่ามีเสียง', 'คุณชอบเขย่าของเล่นที่มีเสียงกรุ๊งกริ๊งไม่ยอมวาง'],
+      ['bath_time', 'อาบน้ำเล่นฟองสบู่', 'เวลาอาบน้ำอุ่นกับเป็ดยางกลายเป็นช่วงโปรดของวัน'],
+      ['lullaby', 'ฟังเพลงกล่อมเด็ก', 'คุณยายร้องเพลงกล่อมเบาๆ จนคุณตาปรือเคลิ้มหลับ'],
+      ['soft_food', 'หัดกินอาหารบดมื้อแรก', 'แม่ป้อนข้าวบดผสมฟักทองให้ลองชิมรสชาติใหม่'],
+    ],
+    choices: [
+      { id: 'happy_baby', label: 'เล่นสนุกและส่งเสียงหัวเราะ', pOk: 92, ok: ['คุณอารมณ์ดีกับ{t}และพัฒนาการสมวัย', { h: 5, hl: 2, sm: 2 }], bad: ['งอแงนิดหน่อยเพราะง่วงนอน', { h: 1, en: -2 }] },
+      { id: 'calm_baby', label: 'ซุกอ้อมกอดพ่อแม่อย่างอบอุ่น', pOk: 100, ok: ['คุณรู้สึกปลอดภัยและหลับสบาย', { h: 4, st: -2, hl: 1 }], bad: ['-', {}] },
+    ],
+  },
+
+  {
+    id: 'infant_family_bond', category: 'family', stages: ['infant'], minAge: 0, maxAge: 2, tone: 'positive', rarity: 'common', weight: 16,
+    intro: 'ช่วงเวลาอบอุ่นกับครอบครัวในวัยแบเบาะ',
+    variants: [
+      ['roll_over', 'พลิกตัวคว่ำได้เอง', 'คุณพยายามพลิกตัวบนเบาะจนสำเร็จและพ่อแม่ปรบมือดีใจ'],
+      ['cradle', 'นอนเปลญวนใต้ร่มไม้', 'คุณยายไกวเปลญวนเบาๆ พร้อมลมพัดเย็นสบาย'],
+      ['photo_day', 'ถ่ายรูปเก็บความทรงจำ', 'พ่อแม่จับคุณแต่งตัวน่ารักเพื่อถ่ายรูปลงอัลบั้ม'],
+      ['first_bday', 'เป่าเค้กวันเกิดวัยเตาะแตะ', 'ครอบครัวรวมตัวกันร้องเพลงวันเกิดให้คุณ'],
+      ['plushie', 'กอดตุ๊กตาผ้าตัวโปรด', 'คุณกอดตุ๊กตาผ้าไม่ยอมปล่อยเวลาง่วงนอน'],
+      ['splash_tub', 'ตีน้ำในกะละมัง', 'อากาศร้อนและพ่อแม่ให้คุณนั่งเล่นน้ำเย็นๆ ในกะละมัง'],
+      ['grandpa_hand', 'จับนิ้วคุณปู่คุณย่า', 'คุณกำนิ้วของคุณปู่แน่นและหัวเราะอารมณ์ดี'],
+      ['mobile_toy', 'มองโมบายหมุนเหนือเปล', 'โมบายรูปสัตว์สีสดใสหมุนช้าๆ ดึงดูดความสนใจของคุณ'],
+      ['peekaboo', 'เล่นจ๊ะเอ๋กับพี่น้อง', 'คนในบ้านผลัดกันเล่นจ๊ะเอ๋จนคุณหัวเราะไม่หยุด'],
+      ['story_voice', 'ฟังเสียงอ่านนิทานก่อนนอน', 'แม้ยังไม่เข้าใจทุกคำ แต่เสียงอ่อนโยนทำให้คุณหลับง่าย'],
+    ],
+    choices: [
+      { id: 'giggle', label: 'หัวเราะอารมณ์ดีและโบกมือไปมา', pOk: 95, ok: ['ทุกคนในบ้านยิ้มตามกับ{t}', { h: 5, ls: 2, hl: 1 }], bad: ['ง่วงนอนจนผล็อยหลับไปก่อน', { en: 3 }] },
+      { id: 'cuddle', label: 'อ้อนขอให้ผู้ใหญ่อุ้ม', pOk: 100, ok: ['ความอบอุ่นทำให้คุณรู้สึกปลอดภัย', { h: 4, st: -2 }], bad: ['-', {}] },
     ],
   },
 ];

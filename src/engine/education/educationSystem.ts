@@ -479,10 +479,69 @@ export function performSchoolAction(
   };
 }
 
+export function autoEnrollCompulsoryEducation(state: GameState): GameState {
+  const protagonist = state.people[state.protagonistId];
+  if (!protagonist || !protagonist.isAlive) return state;
+  if (state.education.enrolledProgramIds.length > 0) return state;
+  const completed = getCompletedEducationLevels(state);
+  let targetId: string | null = null;
+  if (protagonist.age >= 3 && protagonist.age <= 5 && !completed.has('preschool')) {
+    targetId = 'edu_preschool_public';
+  } else if (protagonist.age >= 6 && protagonist.age <= 11 && !completed.has('primary')) {
+    targetId = 'edu_primary_public';
+  } else if (protagonist.age >= 12 && protagonist.age <= 14 && !completed.has('lower_secondary')) {
+    targetId = 'edu_lower_sec_public';
+  }
+  if (!targetId) return state;
+  const program = EDUCATION_PROGRAM_BY_ID.get(targetId);
+  if (!program) return state;
+  const progressMap = { ...getEduProgressMap(state) };
+  progressMap[targetId] = {
+    programId: targetId,
+    enrolledYearCE: state.meta.calendarYearCE,
+    yearsCompleted: 0,
+    lastChargedTermKey: null,
+    courseworkScore: 65,
+    effortScore: 65,
+    attendanceScore: 90,
+    scholarshipRatio: 1,
+    useStudentLoan: false,
+    coOpCompleted: false,
+    thesisCompleted: false,
+    onLeave: false,
+  };
+  let nextState = setEduProgressMap(state, progressMap);
+  nextState = {
+    ...nextState,
+    education: {
+      ...nextState.education,
+      enrolledProgramIds: [targetId],
+      currentGPA: nextState.education.currentGPA ?? 3.0,
+    },
+    dynasty: {
+      ...nextState.dynasty,
+      lifeLog: [
+        ...nextState.dynasty.lifeLog,
+        {
+          id: `log_auto_edu_${targetId}_${state.meta.calendarYearCE}`,
+          yearCE: state.meta.calendarYearCE,
+          subMonth: state.meta.subMonth,
+          age: protagonist.age,
+          category: 'education',
+          textTH: `เข้าศึกษาต่อใน${program.nameTH}`,
+        },
+      ],
+    },
+  };
+  return nextState;
+}
+
 export function processAnnualEducationProgression(state: GameState, yearCE: number): GameState {
   const protagonist = state.people[state.protagonistId];
   if (!protagonist || !protagonist.isAlive) return state;
-  if (state.education.enrolledProgramIds.length === 0) return state;
+  if (state.education.enrolledProgramIds.length === 0) {
+    return autoEnrollCompulsoryEducation(state);
+  }
 
   let nextState = state;
   const progressMap = { ...getEduProgressMap(nextState) };
