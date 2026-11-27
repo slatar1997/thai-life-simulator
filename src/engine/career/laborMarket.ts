@@ -18,6 +18,7 @@ import {
   getOccupationById,
   getRankById,
   OCCUPATIONS,
+  OCCUPATIONS_BY_GROUP,
   PART_TIME_JOBS,
 } from '../../data/careers/index.ts';
 import { computeEligibleSubMonths, THAI_PROVINCE_BY_ID } from '../core/index.ts';
@@ -326,9 +327,110 @@ export function computeProRataContractPay(params: {
   };
 }
 
+function ensureEmployerForOccupation(
+  employers: Record<string, Employer>,
+  occ: Occupation,
+  locationId: string,
+  yearCE: number,
+  rng: ReturnType<typeof createCareerRng>,
+): Employer {
+  const employerId = `EMP-${occ.groupId}-${locationId}`;
+  const existing = employers[employerId];
+  if (existing) return existing;
+
+  const payModInt = rng.nextInt('world', yearCE, `emp-pay-${employerId}`, 85, 130);
+  const created: Employer = {
+    id: employerId,
+    version: 1,
+    status: 'active',
+    startDate: { year: yearCE, subMonth: 1 },
+    endDate: null,
+    ownerId: null,
+    nameTH: `องค์กรสายงาน${occ.groupNameTH} (${locationId})`,
+    orgType:
+      occ.civilServiceSubTrack === 'military'
+        ? 'military_force'
+        : occ.civilServiceSubTrack === 'police'
+          ? 'police_bureau'
+          : occ.civilServiceSubTrack
+            ? 'civil_ministry'
+            : occ.groupId === 'C10'
+              ? 'public_hospital'
+              : occ.groupId === 'C23'
+                ? 'pro_sports_club'
+                : occ.groupId === 'C22'
+                  ? 'entertainment_label_studio'
+                  : 'private_enterprise',
+    size: 'medium',
+    primaryGroupId: occ.groupId,
+    locationId,
+    supportsRemote: occ.workloadProfile.supportsRemoteWork,
+    culture: 'balanced',
+    employerPayMultiplier: payModInt / 100,
+    annualWageBudgetTHB: 10_000_000,
+    maxHeadcount: 50,
+    filledHeadcount: 35,
+    benefitsPackage: {
+      healthcareTier: 'social_security',
+      annualLeaveDays: 10,
+      targetBonusMonths: 1,
+      socialSecurity: true,
+      pensionType: occ.civilServiceSubTrack ? 'civil_service_pension_gratuity' : 'provident_fund',
+    },
+    stabilityScore: 75,
+    financialHealth: 'healthy',
+    dedicatedLedgerBalanceTHB: occ.groupId === 'C23' || occ.civilServiceSubTrack ? 5_000_000 : undefined,
+  };
+  employers[employerId] = created;
+  return created;
+}
+
+function buildVacancyRecord(params: {
+  vacancyId: string;
+  occ: Occupation;
+  rank: Rank;
+  employer: Employer;
+  locationId: string;
+  yearCE: number;
+  provMult: number;
+  rng: ReturnType<typeof createCareerRng>;
+}): Vacancy {
+  const { vacancyId, occ, rank, employer, locationId, yearCE, provMult, rng } = params;
+  const minSalary = roundTHB(occ.baseMonthlySalaryRangeTHB.min * rank.salaryMultiplier * provMult);
+  const maxSalary = roundTHB(occ.baseMonthlySalaryRangeTHB.max * rank.salaryMultiplier * provMult);
+  const thresholdRoll = rng.nextInt('world', yearCE, `vac-comp-${vacancyId}`, 0, 2);
+  const competitionThreshold = thresholdRoll === 0 ? 45 : thresholdRoll === 1 ? 60 : 75;
+
+  return {
+    id: vacancyId,
+    version: 1,
+    status: 'open',
+    startDate: { year: yearCE, subMonth: 1 },
+    endDate: { year: yearCE, subMonth: 12 },
+    ownerId: employer.id,
+    employerId: employer.id,
+    occupationId: occ.id,
+    rankId: rank.id,
+    locationId,
+    isRemoteAllowed: occ.workloadProfile.supportsRemoteWork,
+    contractKind: occ.allowedContractKinds[0] ?? 'full_time_permanent',
+    offeredMonthlySalaryRangeTHB: { min: minSalary, max: maxSalary },
+    weeklyHours: occ.workloadProfile.standardWeeklyHours,
+    riskLevel:
+      occ.workloadProfile.annualInjuryRisk >= 0.1
+        ? 'high'
+        : occ.workloadProfile.annualInjuryRisk >= 0.04
+          ? 'medium'
+          : 'low',
+    competitionThreshold,
+    openPositionsCount: 3,
+    simulatedApplicantCount: 15,
+  };
+}
+
 export function generateAnnualVacancies(
   state: GameState,
-  count = 24,
+  count = 87,
 ): GameState {
   const yearCE = state.meta.calendarYearCE;
   // Anti-spam guard: never regenerate if open vacancies for this year already exist
@@ -352,97 +454,47 @@ export function generateAnnualVacancies(
   const locationId = state.world.currentLocationId;
   const provMult = getProvinceMarketMultiplier(state);
 
-  for (let i = 0; i < count; i++) {
+  const selectedOccs: Occupation[] = [];
+  const allGroupIds = Object.keys(OCCUPATIONS_BY_GROUP) as CareerGroupId[];
+
+  // Guarantee at least 1 vacancy from every career group when count >= 29
+  if (count >= allGroupIds.length) {
+    for (const gid of allGroupIds) {
+      const list = OCCUPATIONS_BY_GROUP[gid];
+      if (!list || list.length === 0) continue;
+      const idx = rng.nextInt('world', yearCE, `vacancy-grp-${gid}-${yearCE}`, 0, list.length - 1);
+      const occ = list[idx];
+      if (occ) selectedOccs.push(occ);
+    }
+  }
+
+  // Fill remaining slots from the full 330-occupation catalog
+  while (selectedOccs.length < count) {
     const occIdx = rng.nextInt('world', yearCE, `vacancy-occ-${yearCE}`, 0, OCCUPATIONS.length - 1);
     const occ = OCCUPATIONS[occIdx];
-    if (!occ) continue;
+    if (occ) selectedOccs.push(occ);
+    else break;
+  }
 
+  for (let i = 0; i < selectedOccs.length; i++) {
+    const occ = selectedOccs[i]!;
     const entryRankId = occ.entryRankIds[0] ?? occ.rankIds[0];
     if (!entryRankId) continue;
     const rank = getRankById(entryRankId);
     if (!rank) continue;
 
-    const employerId = `EMP-${occ.groupId}-${locationId}`;
-    let employer = nextEmployers[employerId];
-    if (!employer) {
-      const payModInt = rng.nextInt('world', yearCE, `emp-pay-${employerId}`, 85, 130);
-      employer = {
-        id: employerId,
-        version: 1,
-        status: 'active',
-        startDate: { year: yearCE, subMonth: 1 },
-        endDate: null,
-        ownerId: null,
-        nameTH: `องค์กรสายงาน${occ.groupNameTH} (${locationId})`,
-        orgType:
-          occ.civilServiceSubTrack === 'military'
-            ? 'military_force'
-            : occ.civilServiceSubTrack === 'police'
-              ? 'police_bureau'
-              : occ.civilServiceSubTrack
-                ? 'civil_ministry'
-                : occ.groupId === 'C10'
-                  ? 'public_hospital'
-                  : occ.groupId === 'C23'
-                    ? 'pro_sports_club'
-                    : occ.groupId === 'C22'
-                      ? 'entertainment_label_studio'
-                      : 'private_enterprise',
-        size: 'medium',
-        primaryGroupId: occ.groupId,
-        locationId,
-        supportsRemote: occ.workloadProfile.supportsRemoteWork,
-        culture: 'balanced',
-        employerPayMultiplier: payModInt / 100,
-        annualWageBudgetTHB: 10_000_000,
-        maxHeadcount: 50,
-        filledHeadcount: 35,
-        benefitsPackage: {
-          healthcareTier: occ.civilServiceSubTrack ? 'social_security' : 'social_security',
-          annualLeaveDays: 10,
-          targetBonusMonths: 1,
-          socialSecurity: true,
-          pensionType: occ.civilServiceSubTrack ? 'civil_service_pension_gratuity' : 'provident_fund',
-        },
-        stabilityScore: 75,
-        financialHealth: 'healthy',
-        dedicatedLedgerBalanceTHB: occ.groupId === 'C23' || occ.civilServiceSubTrack ? 5_000_000 : undefined,
-      };
-      nextEmployers[employerId] = employer;
-    }
-
+    const employer = ensureEmployerForOccupation(nextEmployers, occ, locationId, yearCE, rng);
     const vacancyId = `VAC-${yearCE}-${i + 1}-${occ.id}`;
-    const minSalary = roundTHB(occ.baseMonthlySalaryRangeTHB.min * rank.salaryMultiplier * provMult);
-    const maxSalary = roundTHB(occ.baseMonthlySalaryRangeTHB.max * rank.salaryMultiplier * provMult);
-
-    const thresholdRoll = rng.nextInt('world', yearCE, `vac-comp-${vacancyId}`, 0, 2);
-    const competitionThreshold = thresholdRoll === 0 ? 45 : thresholdRoll === 1 ? 60 : 75;
-
-    nextVacancies[vacancyId] = {
-      id: vacancyId,
-      version: 1,
-      status: 'open',
-      startDate: { year: yearCE, subMonth: 1 },
-      endDate: { year: yearCE, subMonth: 12 },
-      ownerId: employer.id,
-      employerId: employer.id,
-      occupationId: occ.id,
-      rankId: rank.id,
+    nextVacancies[vacancyId] = buildVacancyRecord({
+      vacancyId,
+      occ,
+      rank,
+      employer,
       locationId,
-      isRemoteAllowed: occ.workloadProfile.supportsRemoteWork,
-      contractKind: occ.allowedContractKinds[0] ?? 'full_time_permanent',
-      offeredMonthlySalaryRangeTHB: { min: minSalary, max: maxSalary },
-      weeklyHours: occ.workloadProfile.standardWeeklyHours,
-      riskLevel:
-        occ.workloadProfile.annualInjuryRisk >= 0.1
-          ? 'high'
-          : occ.workloadProfile.annualInjuryRisk >= 0.04
-            ? 'medium'
-            : 'low',
-      competitionThreshold,
-      openPositionsCount: 3,
-      simulatedApplicantCount: 15,
-    };
+      yearCE,
+      provMult,
+      rng,
+    });
   }
 
   const nextState: GameState = {
@@ -455,6 +507,64 @@ export function generateAnnualVacancies(
   };
 
   return persistCareerRng(nextState, rng, yearCE);
+}
+
+export function applyToOccupation(
+  state: GameState,
+  occupationId: string,
+): { ok: boolean; state: GameState; application?: Application; errorCode?: string; messageTH?: string } {
+  const existingOpen = Object.values(state.career.vacancies).find(
+    (v) => v.status === 'open' && v.occupationId === occupationId,
+  );
+  if (existingOpen) {
+    return applyToVacancy(state, existingOpen.id);
+  }
+
+  const occ = getOccupationById(occupationId);
+  if (!occ) {
+    return { ok: false, state, errorCode: 'OCCUPATION_NOT_FOUND', messageTH: 'ไม่พบข้อมูลอาชีพที่เลือก' };
+  }
+  const entryRankId = occ.entryRankIds[0] ?? occ.rankIds[0];
+  const rank = entryRankId ? getRankById(entryRankId) : undefined;
+  if (!rank) {
+    return { ok: false, state, errorCode: 'RANK_NOT_FOUND', messageTH: 'ไม่พบตำแหน่งเริ่มต้นของอาชีพนี้' };
+  }
+
+  const yearCE = state.meta.calendarYearCE;
+  const locationId = state.world.currentLocationId;
+  const provMult = getProvinceMarketMultiplier(state);
+  const rng = createCareerRng(state);
+  const nextEmployers = { ...state.career.employers };
+  const employer = ensureEmployerForOccupation(nextEmployers, occ, locationId, yearCE, rng);
+  const vacancyId = `VAC-${yearCE}-DIR-${occ.id}`;
+  const vacancy = buildVacancyRecord({
+    vacancyId,
+    occ,
+    rank,
+    employer,
+    locationId,
+    yearCE,
+    provMult,
+    rng,
+  });
+
+  const stateWithVacancy = persistCareerRng(
+    {
+      ...state,
+      career: {
+        ...state.career,
+        employers: nextEmployers,
+        vacancies: {
+          ...state.career.vacancies,
+          [vacancyId]: vacancy,
+        },
+      },
+    },
+    rng,
+    yearCE,
+  );
+
+  return applyToVacancy(stateWithVacancy, vacancyId);
 }
 
 export function filterVacancies(

@@ -13,6 +13,7 @@ import { expireOutdatedLicenses, issueOrRenewLicense, logFlightHoursAndCheck } f
 import {
   acceptJobOffer,
   advanceApplicationStage,
+  applyToOccupation,
   applyToVacancy,
   generateAnnualVacancies,
   negotiateJobOffer,
@@ -94,6 +95,17 @@ export const careerModule: SimulationModule = {
     if (action.actionId === 'apply_vacancy') {
       const vacancyId = String(payload.vacancyId ?? '');
       const res = applyToVacancy(state, vacancyId);
+      return {
+        ok: res.ok,
+        state: res.state,
+        errorCode: res.errorCode,
+        messageTH: res.messageTH ?? 'ส่งใบสมัครงานเรียบร้อย',
+      };
+    }
+
+    if (action.actionId === 'apply_occupation') {
+      const occupationId = String(payload.occupationId ?? '');
+      const res = applyToOccupation(state, occupationId);
       return {
         ok: res.ok,
         state: res.state,

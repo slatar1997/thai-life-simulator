@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALL_EDUCATION_PROGRAMS,
+  BACHELOR_PROGRAMS,
+  GRADUATE_PROGRAMS,
+} from '../../src/data/education/index.ts';
+import { CAREER_GROUPS, OCCUPATIONS } from '../../src/data/careers/index.ts';
+import { createNewLife } from '../../src/engine/core/index.ts';
+import {
+  enrollInProgram,
+  getPendingEducationMilestone,
+} from '../../src/engine/education/index.ts';
+import { generateAnnualVacancies } from '../../src/engine/career/index.ts';
+import { GameController } from '../../src/game/GameController.ts';
+
+function withCredential(
+  state: ReturnType<typeof createNewLife>,
+  opts: {
+    age: number;
+    level: 'lower_secondary' | 'upper_secondary' | 'bachelor';
+    majorId?: 'science_math' | 'computer_science' | null;
+    cashTHB?: number;
+  },
+) {
+  return {
+    ...state,
+    meta: { ...state.meta, calendarYearCE: 2000 + opts.age },
+    people: {
+      ...state.people,
+      [state.protagonistId]: {
+        ...state.people[state.protagonistId]!,
+        age: opts.age,
+        lifeStage: opts.age >= 18 ? ('adult' as const) : ('teen' as const),
+        stats: { happiness: 70, health: 80, smarts: 45, looks: 60 },
+      },
+    },
+    finance: {
+      ...state.finance,
+      cashTHB: opts.cashTHB ?? 200_000,
+    },
+    education: {
+      ...state.education,
+      currentGPA: 2.1,
+      enrolledProgramIds: [],
+      credentials: {
+        ...state.education.credentials,
+        [`cred_${opts.level}`]: {
+          id: `cred_${opts.level}`,
+          version: 1,
+          status: 'active' as const,
+          startDate: { year: 2000 + opts.age, subMonth: 1 },
+          endDate: null,
+          ownerId: state.protagonistId,
+          holderPersonId: state.protagonistId,
+          credentialType: 'academic_degree' as const,
+          code: `CRED_${opts.level.toUpperCase()}`,
+          nameTH: opts.level,
+          issuingInstitutionTH: 'โรงเรียนรัฐ',
+          educationLevel: opts.level,
+          majorId: opts.majorId ?? null,
+          loggedPracticeOrFlightHours: 0,
+        },
+      },
+    },
+  };
+}
+
+describe('Free High School & University Choice + Categorized Careers', () => {
+  it('exposes all high school, PWC, and NFE tracks freely at age 15 and allows track transfer', () => {
+    const base = createNewLife({ lifeSeed: 'free-hs', birthYearCE: 2000 });
+    const teen = withCredential(base, { age: 15, level: 'lower_secondary' });
+
+    const prompt = getPendingEducationMilestone(teen, new Set());
+    expect(prompt?.milestoneId).toBe('upper_secondary');
+    expect(prompt?.options.length).toBeGreaterThanOrEqual(13);
+
+    const hasArtsMath = prompt?.options.some((o) => o.programId === 'edu_upper_sec_arts_math');
+    const hasSciComp = prompt?.options.some((o) => o.programId === 'edu_upper_sec_sci_comp');
+    const hasPwcIt = prompt?.options.some((o) => o.programId === 'edu_pwc_it');
+    expect(hasArtsMath).toBe(true);
+    expect(hasSciComp).toBe(true);
+    expect(hasPwcIt).toBe(true);
+
+    // Free enrollment even with modest GPA/smarts
+    const enrolled = enrollInProgram(teen, 'edu_upper_sec_sci_comp', { familySupport: true });
+    expect(enrolled.ok).toBe(true);
+    expect(enrolled.state.education.enrolledProgramIds).toContain('edu_upper_sec_sci_comp');
+
+    // Transfer from ม.ปลาย to ปวช. seamlessly without double charging
+    const cashAfter = enrolled.state.finance.cashTHB;
+    const transferred = enrollInProgram(enrolled.state, 'edu_pwc_it', {
+      isTransfer: true,
+      familySupport: true,
+    });
+    expect(transferred.ok).toBe(true);
+    expect(transferred.state.education.enrolledProgramIds).toEqual(['edu_pwc_it']);
+    expect(transferred.state.finance.cashTHB).toBe(cashAfter);
+  });
+
+  it('exposes all 22 bachelor majors + 4 PWS diplomas freely at age 18 and 8 graduate programs after bachelor', () => {
+    expect(BACHELOR_PROGRAMS.length).toBe(22);
+    expect(GRADUATE_PROGRAMS.length).toBe(8);
+    expect(ALL_EDUCATION_PROGRAMS.every((p) => p.status === 'approved')).toBe(true);
+
+    const base = createNewLife({ lifeSeed: 'free-uni', birthYearCE: 2000 });
+    const gradM6 = withCredential(base, { age: 18, level: 'upper_secondary', majorId: 'science_math' });
+
+    const prompt = getPendingEducationMilestone(gradM6, new Set());
+    expect(prompt?.milestoneId).toBe('higher_education');
+    expect(prompt?.options.length).toBe(26); // 22 bachelor + 4 PWS
+
+    // Freely enroll in Medicine, Dentistry, Pharmacy, or Veterinary even with modest stats/GPA
+    for (const progId of [
+      'edu_bachelor_medicine',
+      'edu_bachelor_dentistry',
+      'edu_bachelor_pharmacy',
+      'edu_bachelor_veterinary_medicine',
+    ]) {
+      const res = enrollInProgram(gradM6, progId, { useStudentLoan: true });
+      expect(res.ok, `Expected ${progId} to enroll freely: ${res.messageTH}`).toBe(true);
+    }
+
+    // Graduate programs freely enrollable after Bachelor
+    const gradBach = withCredential(base, { age: 22, level: 'bachelor', majorId: 'computer_science' });
+    const masterRes = enrollInProgram(gradBach, 'edu_master_law', { useStudentLoan: true });
+    expect(masterRes.ok).toBe(true);
+  });
+
+  it('generates vacancies covering all 29 career groups and supports direct categorized occupation application', () => {
+    const gc = new GameController();
+    let state = gc.newGame({ lifeSeed: 'careers-29', birthYearCE: 2000 });
+    state = withCredential(state, { age: 24, level: 'upper_secondary' });
+    state = {
+      ...state,
+      skills: {
+        sk_service: {
+          id: 'sk_service',
+          version: 1,
+          status: 'active',
+          startDate: { year: 2024, subMonth: 1 },
+          endDate: null,
+          ownerId: state.protagonistId,
+          skillCode: 'service',
+          nameTH: 'บริการ',
+          nameEN: 'Service',
+          category: 'core',
+          level: 60,
+          practiceCountCurrentYear: 0,
+          lastPracticedYearCE: 2024,
+          annualIdleDecayPoints: 1,
+        },
+        sk_calc: {
+          id: 'sk_calc',
+          version: 1,
+          status: 'active',
+          startDate: { year: 2024, subMonth: 1 },
+          endDate: null,
+          ownerId: state.protagonistId,
+          skillCode: 'calculation',
+          nameTH: 'การคำนวณ',
+          nameEN: 'Calculation',
+          category: 'core',
+          level: 60,
+          practiceCountCurrentYear: 0,
+          lastPracticedYearCE: 2024,
+          annualIdleDecayPoints: 1.5,
+        },
+        sk_comm: {
+          id: 'sk_comm',
+          version: 1,
+          status: 'active',
+          startDate: { year: 2024, subMonth: 1 },
+          endDate: null,
+          ownerId: state.protagonistId,
+          skillCode: 'communication',
+          nameTH: 'การสื่อสาร',
+          nameEN: 'Communication',
+          category: 'core',
+          level: 60,
+          practiceCountCurrentYear: 0,
+          lastPracticedYearCE: 2024,
+          annualIdleDecayPoints: 1.5,
+        },
+      },
+    };
+
+    const withVacancies = generateAnnualVacancies(state);
+    const coveredGroups = new Set(
+      Object.values(withVacancies.career.vacancies)
+        .filter((v) => v.status === 'open')
+        .map((v) => OCCUPATIONS.find((o) => o.id === v.occupationId)?.groupId)
+        .filter(Boolean),
+    );
+    expect(coveredGroups.size).toBe(Object.keys(CAREER_GROUPS).length);
+
+    // Direct application to an occupation with no pre-existing open vacancy
+    const cleanState = {
+      ...state,
+      career: { ...state.career, vacancies: {} },
+    };
+    const applyRetail = gc.dispatchAction(cleanState, 'career', 'apply_occupation', 1, {
+      occupationId: 'C01-01',
+    });
+    expect(applyRetail.ok).toBe(true);
+    expect(Object.keys(applyRetail.state.career.applications).length).toBe(1);
+
+    // Hard-gate still enforced on direct application (MD without degree/license)
+    const applyDoctor = gc.dispatchAction(cleanState, 'career', 'apply_occupation', 1, {
+      occupationId: 'C10-01',
+    });
+    expect(applyDoctor.ok).toBe(false);
+    expect(applyDoctor.errorCode).toBe('HARD_GATE_FAILED');
+  });
+});

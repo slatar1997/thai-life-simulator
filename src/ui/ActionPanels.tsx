@@ -1,9 +1,25 @@
 import { useState } from 'react';
-import type { GameState, HospitalTier, MinigameType, Person, Relationship } from '../domain/index.ts';
+import type { CareerGroupId, GameState, HospitalTier, MinigameType, Person, Relationship } from '../domain/index.ts';
 import { ACTIVITIES_CATALOG } from '../data/activities/index.ts';
 import { HOUSING_CATALOG, INSURANCE_CATALOG, VEHICLE_CATALOG } from '../data/assets/index.ts';
-import { getOccupationById, PART_TIME_JOBS } from '../data/careers/index.ts';
-import { EDUCATION_PROGRAM_BY_ID, EDUCATION_PROGRAMS_CATALOG } from '../data/education/index.ts';
+import {
+  CAREER_GROUPS,
+  FREELANCE_SERVICES,
+  getOccupationById,
+  LICENSE_CATALOG,
+  OCCUPATIONS,
+  OCCUPATIONS_BY_GROUP,
+  PART_TIME_JOBS,
+} from '../data/careers/index.ts';
+import {
+  ALL_EDUCATION_PROGRAMS,
+  CORE_DECAYABLE_SKILLS,
+  EDUCATION_PROGRAM_BY_ID,
+  EDUCATION_UI_CATEGORY_LABELS,
+  getEducationProgramCategory,
+  SKILL_META_BY_CODE,
+} from '../data/education/index.ts';
+import { evaluateHardRequirements } from '../engine/career/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
 import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
 import { generateOfflineNpcDialogue } from '../engine/world/index.ts';
@@ -114,22 +130,28 @@ function getRoleLabelTH(rel: Relationship, protagonist: Person | undefined, othe
   }
 }
 
-const PRACTICE_SKILLS: readonly { code: string; label: string }[] = [
-  { code: 'communication', label: 'การสื่อสาร' },
-  { code: 'language', label: 'ภาษาต่างประเทศ' },
-  { code: 'computing', label: 'คอมพิวเตอร์และไอที' },
-  { code: 'accounting_finance', label: 'การเงินและบัญชี' },
-  { code: 'management', label: 'การบริหารจัดการ' },
-  { code: 'music', label: 'ดนตรี' },
-  { code: 'sports', label: 'กีฬา' },
-  { code: 'cooking', label: 'ทำอาหาร' },
-];
+const PRACTICE_SKILLS: readonly { code: string; label: string }[] = CORE_DECAYABLE_SKILLS.map((s) => ({
+  code: s.skillCode,
+  label: s.nameTH,
+}));
+
+const CAREER_GROUP_LIST = Object.values(CAREER_GROUPS);
 
 export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPanelsProps) {
   const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic'>('all');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState('communication');
   const [eduFunding, setEduFunding] = useState<'family' | 'loan_scholarship' | 'self'>('family');
+  const [eduCategory, setEduCategory] = useState<string>('all');
+  const [eduSearch, setEduSearch] = useState('');
+  const [showTransferPicker, setShowTransferPicker] = useState(false);
+  const [careerGroup, setCareerGroup] = useState<'all' | CareerGroupId>('all');
+  const [careerSearch, setCareerSearch] = useState('');
+  const [careerEligibilityFilter, setCareerEligibilityFilter] = useState<'all' | 'eligible' | 'vacancies'>('all');
+  const [careerVisibleCount, setCareerVisibleCount] = useState(20);
+  const [showAllPartTime, setShowAllPartTime] = useState(false);
+  const [showLicenses, setShowLicenses] = useState(false);
+  const [selectedFreelanceId, setSelectedFreelanceId] = useState(FREELANCE_SERVICES[0]?.id ?? 'FL-01');
   const [hospitalTier, setHospitalTier] = useState<HospitalTier>('universal_gold_card');
   const [selectedProvinceDraft, setSelectedProvince] = useState<string | null>(null);
   const currentThaiProvince = THAI_PROVINCES_77.some((p) => p.id === state.world.currentLocationId)
@@ -649,15 +671,64 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         .filter((c) => c.status === 'active' && c.educationLevel)
         .map((c) => c.educationLevel!),
     );
-    const enrollablePrograms = !isEnrolled && age >= 3
-      ? EDUCATION_PROGRAMS_CATALOG.filter(
-          (p) =>
-            age >= p.minAge &&
-            (p.maxAge == null || age <= p.maxAge) &&
-            !completedLevels.has(p.level) &&
-            (p.prerequisiteLevels.length === 0 || p.prerequisiteLevels.some((req) => completedLevels.has(req))),
-        ).slice(0, 8)
+    const completedProgramIds = new Set(
+      Object.values(state.education.credentials)
+        .filter((c) => c.status === 'active' && c.programId)
+        .map((c) => c.programId!),
+    );
+    const academicCredentials = Object.values(state.education.credentials).filter(
+      (c) => c.status === 'active' && c.credentialType === 'academic_degree',
+    );
+    const activeLicenseCodes = new Set(
+      Object.values(state.education.credentials)
+        .filter((c) => c.status === 'active' && c.credentialType !== 'academic_degree')
+        .map((c) => c.code),
+    );
+
+    const isTransferMode = isEnrolled && showTransferPicker;
+    const canBrowseEducation = age >= 3 && (!isEnrolled || isTransferMode);
+    const eligiblePrograms = canBrowseEducation
+      ? ALL_EDUCATION_PROGRAMS.filter((p) => {
+          if (state.education.enrolledProgramIds.includes(p.id)) return false;
+          if (age < p.minAge) return false;
+          if (p.maxAge != null && age > p.maxAge) return false;
+          // Allow second bachelor's / different track; only skip exact same program already completed,
+          // and skip lower compulsory levels once completed
+          if (completedProgramIds.has(p.id)) return false;
+          if (
+            (p.level === 'preschool' || p.level === 'primary' || p.level === 'lower_secondary') &&
+            completedLevels.has(p.level)
+          ) {
+            return false;
+          }
+          if (p.prerequisiteLevels.length > 0 && !p.prerequisiteLevels.some((req) => completedLevels.has(req))) {
+            return false;
+          }
+          return true;
+        })
       : [];
+
+    const eduCategoriesMap = new Map<string, { id: string; label: string; count: number }>();
+    for (const p of eligiblePrograms) {
+      const catId = getEducationProgramCategory(p);
+      const prev = eduCategoriesMap.get(catId);
+      if (prev) prev.count += 1;
+      else eduCategoriesMap.set(catId, { id: catId, label: EDUCATION_UI_CATEGORY_LABELS[catId], count: 1 });
+    }
+    const eduCategories = [...eduCategoriesMap.values()];
+    const activeEduCat =
+      eduCategory !== 'all' && eduCategoriesMap.has(eduCategory) ? eduCategory : 'all';
+    const eduQuery = eduSearch.trim().toLowerCase();
+    const filteredEduPrograms = eligiblePrograms.filter((p) => {
+      if (activeEduCat !== 'all' && getEducationProgramCategory(p) !== activeEduCat) return false;
+      if (eduQuery) {
+        const skillsText = p.primarySkillGains
+          .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
+          .join(' ');
+        if (!`${p.nameTH} ${p.nameEN} ${skillsText}`.toLowerCase().includes(eduQuery)) return false;
+      }
+      return true;
+    });
 
     const activeContracts = Object.values(state.career.contracts).filter(
       (c) => c.status === 'active' || c.status === 'probation',
@@ -671,21 +742,53 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     const activeApps = Object.values(state.career.applications).filter(
       (a) => a.status !== 'rejected' && a.status !== 'withdrawn',
     );
-    const vacancies = Object.values(state.career.vacancies)
-      .filter((v) => v.status === 'open')
-      .slice(0, 8);
+    const openVacancyByOccId = new Map(
+      Object.values(state.career.vacancies)
+        .filter((v) => v.status === 'open')
+        .map((v) => [v.occupationId, v]),
+    );
+
+    const eligiblePartTime = PART_TIME_JOBS.filter((pt) => age >= pt.minAge);
+    const displayedPartTime = showAllPartTime ? eligiblePartTime : eligiblePartTime.slice(0, 6);
+
+    const baseCareerPool =
+      careerGroup === 'all' ? OCCUPATIONS : (OCCUPATIONS_BY_GROUP[careerGroup] ?? []);
+    const careerQuery = careerSearch.trim().toLowerCase();
+    const evaluatedCareers =
+      age >= 18
+        ? baseCareerPool
+            .filter((occ) => {
+              if (careerEligibilityFilter === 'vacancies' && !openVacancyByOccId.has(occ.id)) {
+                return false;
+              }
+              if (careerQuery) {
+                const hay = `${occ.nameTH} ${occ.nameEN} ${occ.groupNameTH} ${occ.searchKeywords.join(' ')}`.toLowerCase();
+                if (!hay.includes(careerQuery)) return false;
+              }
+              return true;
+            })
+            .map((occ) => ({
+              occ,
+              openVacancy: openVacancyByOccId.get(occ.id),
+              gate: evaluateHardRequirements(state, occ),
+            }))
+            .filter((item) => (careerEligibilityFilter === 'eligible' ? item.gate.passed : true))
+            .sort((a, b) => Number(b.gate.passed) - Number(a.gate.passed))
+        : [];
+    const visibleCareers = evaluatedCareers.slice(0, careerVisibleCount);
+
     const skills = Object.values(state.skills);
 
     return (
       <div className="space-y-4">
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="font-bold text-rose-700 dark:text-rose-300">การศึกษา</h3>
+            <h3 className="font-bold text-rose-700 dark:text-rose-300">การศึกษา (เลือกสาย/คณะได้อย่างอิสระ)</h3>
             <span className="text-[11px] text-slate-500">
               เรียน {getRemainingAnnualActionCount(state, 'education', 'school_action')?.remaining ?? 4}/4 · ฝึกทักษะ {getRemainingAnnualActionCount(state, 'education', 'practice_skill')?.remaining ?? 4}/4 ครั้งปีนี้
             </span>
           </div>
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
             <div>
               <div className="font-semibold">
                 {isEnrolled
@@ -696,8 +799,20 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               </div>
               <div className="text-xs text-slate-500">
                 เกรดเฉลี่ย (GPA): {state.education.currentGPA !== null ? state.education.currentGPA.toFixed(2) : '-'} · วุฒิการศึกษา:{' '}
-                {state.education.credentialIds.length} รายการ
+                {academicCredentials.length} รายการ
               </div>
+              {academicCredentials.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {academicCredentials.map((cred) => (
+                    <span
+                      key={cred.id}
+                      className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                    >
+                      🎓 {cred.nameTH}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {isEnrolled && (
@@ -739,42 +854,123 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     เรียนพิเศษ (฿1,500)
                   </button>
                 )}
+                {age >= 15 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTransferPicker((v) => !v)}
+                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
+                  >
+                    {showTransferPicker ? 'ปิดเมนูย้ายสาย/คณะ' : '🔄 ย้ายสาย/ย้ายคณะ'}
+                  </button>
+                )}
+                {age >= 15 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTransferPicker(false);
+                      onAction('education', 'school_action', 0, { schoolAction: 'drop_out' });
+                    }}
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+                  >
+                    ลาออกจากการเรียน
+                  </button>
+                )}
               </div>
             )}
 
-            {enrollablePrograms.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">สมัครเรียนต่อ:</span>
+            {canBrowseEducation && eligiblePrograms.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-white p-2.5 dark:border-indigo-900/50 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                  <span className="font-semibold text-indigo-800 dark:text-indigo-300">
+                    {isTransferMode
+                      ? `🔄 เลือกสายการเรียน / คณะที่ต้องการย้ายไป (${eligiblePrograms.length} หลักสูตร)`
+                      : `📚 สมัครเรียนต่อ — เลือกได้อิสระ (${eligiblePrograms.length} หลักสูตร)`}
+                  </span>
                   <select
                     aria-label="วิธีชำระค่าเล่าเรียน"
                     value={eduFunding}
                     onChange={(e) => setEduFunding(e.target.value as 'family' | 'loan_scholarship' | 'self')}
                     className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800"
                   >
-                    <option value="family">ผู้ปกครอง/รัฐสนับสนุน</option>
-                    <option value="loan_scholarship">ขอทุน + กู้ กยศ.</option>
-                    <option value="self">จ่ายด้วยเงินตัวเอง</option>
+                    <option value="family">👨‍👩‍👧 ผู้ปกครอง/รัฐสนับสนุน</option>
+                    <option value="loan_scholarship">🎓 ขอทุน + กู้ กยศ.</option>
+                    <option value="self">💵 จ่ายด้วยเงินตัวเอง</option>
                   </select>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {enrollablePrograms.map((prog) => (
+
+                {eduCategories.length > 1 && (
+                  <div className="flex flex-wrap gap-1">
                     <button
-                      key={prog.id}
                       type="button"
-                      onClick={() =>
-                        onAction('education', 'enroll_program', 1, {
-                          programId: prog.id,
-                          familySupport: eduFunding === 'family',
-                          applyScholarship: eduFunding === 'loan_scholarship',
-                          useStudentLoan: eduFunding === 'loan_scholarship',
-                        })
-                      }
-                      className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                      onClick={() => setEduCategory('all')}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        activeEduCat === 'all'
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
                     >
-                      สมัคร {prog.nameTH} ({prog.tuitionPerTermTHB === 0 ? 'ฟรี' : `฿${prog.tuitionPerTermTHB.toLocaleString()}`})
+                      ทั้งหมด ({eligiblePrograms.length})
                     </button>
-                  ))}
+                    {eduCategories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setEduCategory(cat.id)}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          activeEduCat === cat.id
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {cat.label} ({cat.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {eligiblePrograms.length > 5 && (
+                  <input
+                    type="search"
+                    value={eduSearch}
+                    onChange={(e) => setEduSearch(e.target.value)}
+                    placeholder="ค้นหาสาย ม.ปลาย, ปวช., ปวส. หรือคณะมหาวิทยาลัย..."
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                  />
+                )}
+
+                <div className="grid max-h-60 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                  {filteredEduPrograms.map((prog) => {
+                    const skillNames = prog.primarySkillGains
+                      .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
+                      .join(', ');
+                    return (
+                      <button
+                        key={prog.id}
+                        type="button"
+                        onClick={() => {
+                          setShowTransferPicker(false);
+                          onAction('education', 'enroll_program', 0, {
+                            programId: prog.id,
+                            familySupport: eduFunding === 'family',
+                            applyScholarship: eduFunding === 'loan_scholarship',
+                            useStudentLoan: eduFunding === 'loan_scholarship',
+                            isTransfer: isTransferMode,
+                          });
+                        }}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-left text-xs transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60"
+                      >
+                        <div className="flex items-start justify-between gap-1 font-semibold text-slate-900 dark:text-white">
+                          <span className="leading-snug">{prog.nameTH}</span>
+                          <span className="shrink-0 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {prog.tuitionPerTermTHB === 0 ? 'ฟรี' : `฿${prog.tuitionPerTermTHB.toLocaleString()}`}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-600 dark:text-slate-400">
+                          {prog.durationYears} ปี{skillNames ? ` · ${skillNames}` : ''}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -816,7 +1012,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">อาชีพและการทำงาน</h3>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="font-bold text-rose-700 dark:text-rose-300">อาชีพและการทำงาน ({OCCUPATIONS.length} อาชีพ · {CAREER_GROUP_LIST.length} หมวดหมู่)</h3>
+          </div>
 
           {prot?.birthSex === 'male' &&
             age >= 21 &&
@@ -876,6 +1074,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                       >
                         ทำงานเต็มที่
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAction('career', 'request_promotion', 1, { contractId: c.id })}
+                        className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+                      >
+                        ขอเลื่อนตำแหน่ง
                       </button>
                       <button
                         type="button"
@@ -953,53 +1158,253 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             {age < 15 ? (
               <div className="text-slate-600 dark:text-slate-400">ยังอยู่ในวัยเรียน (เริ่มทำงานพาร์ตไทม์ได้ตั้งแต่อายุ 15 ปี)</div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
-                  <div className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">งานพาร์ตไทม์ (เริ่มได้ตั้งแต่อายุ 15 ปี):</div>
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">
+                      งานพาร์ตไทม์ ({eligiblePartTime.length} งาน · เริ่มได้ตั้งแต่อายุ 15 ปี):
+                    </span>
+                    {eligiblePartTime.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllPartTime((v) => !v)}
+                        className="font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+                      >
+                        {showAllPartTime ? 'ย่อรายการ' : `ดูทั้งหมด (${eligiblePartTime.length})`}
+                      </button>
+                    )}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {PART_TIME_JOBS.filter((pt) => age >= pt.minAge)
-                      .slice(0, 5)
-                      .map((pt) => (
-                        <button
-                          key={pt.id}
-                          type="button"
-                          onClick={() => onAction('career', 'start_part_time', pt.timePointsCost, { partTimeJobId: pt.id })}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
-                        >
-                          {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน)
-                        </button>
-                      ))}
+                    {displayedPartTime.map((pt) => (
+                      <button
+                        key={pt.id}
+                        type="button"
+                        onClick={() => onAction('career', 'start_part_time', pt.timePointsCost, { partTimeJobId: pt.id })}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+                      >
+                        {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน)
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {age >= 18 && vacancies.length > 0 && (
-                  <div>
-                    <div className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">ตำแหน่งงานประจำที่เปิดรับสมัคร:</div>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {vacancies.map((v) => {
-                        const occ = getOccupationById(v.occupationId);
-                        const occName = occ?.nameTH ?? v.occupationId;
-                        return (
+                {age >= 18 && (
+                  <div className="space-y-2.5 rounded-xl border border-teal-200/80 bg-white p-2.5 dark:border-teal-900/50 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-teal-800 dark:text-teal-300">
+                        🗂️ สารบัญอาชีพประจำตามหมวดหมู่ ({evaluatedCareers.length} อาชีพ)
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            ['all', 'ทั้งหมด'],
+                            ['eligible', '✅ สมัครได้ตอนนี้'],
+                            ['vacancies', '📋 เปิดรับปีนี้'],
+                          ] as const
+                        ).map(([id, label]) => (
                           <button
-                            key={v.id}
+                            key={id}
                             type="button"
-                            onClick={() => onAction('career', 'apply_vacancy', 1, { vacancyId: v.id })}
-                            className="rounded-lg bg-teal-600 px-3 py-2 text-left text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                            onClick={() => {
+                              setCareerEligibilityFilter(id);
+                              setCareerVisibleCount(20);
+                            }}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              careerEligibilityFilter === id
+                                ? 'bg-teal-600 text-white'
+                                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                            }`}
                           >
-                            <div className="truncate font-semibold">{occName}</div>
-                            <div className="text-[11px] text-teal-100">
-                              ฿{v.offeredMonthlySalaryRangeTHB.min.toLocaleString()}–฿{v.offeredMonthlySalaryRangeTHB.max.toLocaleString()}/เดือน
-                            </div>
+                            {label}
                           </button>
-                        );
-                      })}
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      <select
+                        aria-label="เลือกหมวดหมู่อาชีพ"
+                        value={careerGroup}
+                        onChange={(e) => {
+                          setCareerGroup(e.target.value as 'all' | CareerGroupId);
+                          setCareerVisibleCount(20);
+                        }}
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-950"
+                      >
+                        <option value="all">ทุกหมวดหมู่ ({OCCUPATIONS.length} อาชีพ)</option>
+                        {CAREER_GROUP_LIST.map((grp) => (
+                          <option key={grp.groupId} value={grp.groupId}>
+                            {grp.groupNameTH} ({OCCUPATIONS_BY_GROUP[grp.groupId]?.length ?? 0})
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="search"
+                        value={careerSearch}
+                        onChange={(e) => {
+                          setCareerSearch(e.target.value);
+                          setCareerVisibleCount(20);
+                        }}
+                        placeholder="ค้นหาอาชีพ เช่น แพทย์, โปรแกรมเมอร์, เชฟ, ทนาย..."
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                      />
+                    </div>
+
+                    <div className="flex gap-1 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCareerGroup('all');
+                          setCareerVisibleCount(20);
+                        }}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          careerGroup === 'all'
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        ทั้งหมด
+                      </button>
+                      {CAREER_GROUP_LIST.map((grp) => (
+                        <button
+                          key={grp.groupId}
+                          type="button"
+                          onClick={() => {
+                            setCareerGroup(grp.groupId);
+                            setCareerVisibleCount(20);
+                          }}
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            careerGroup === grp.groupId
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {grp.groupNameTH}
+                        </button>
+                      ))}
+                    </div>
+
+                    {visibleCareers.length === 0 ? (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+                        ไม่พบอาชีพที่ตรงกับตัวกรอง (ลองเปลี่ยนหมวดหมู่หรือเลือก “ทั้งหมด”)
+                      </div>
+                    ) : (
+                      <div className="grid max-h-80 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                        {visibleCareers.map(({ occ, openVacancy, gate }) => {
+                          const minPay = openVacancy
+                            ? openVacancy.offeredMonthlySalaryRangeTHB.min
+                            : occ.baseMonthlySalaryRangeTHB.min;
+                          const maxPay = openVacancy
+                            ? openVacancy.offeredMonthlySalaryRangeTHB.max
+                            : occ.baseMonthlySalaryRangeTHB.max;
+                          return (
+                            <div
+                              key={occ.id}
+                              className={`flex flex-col justify-between gap-1.5 rounded-lg border p-2.5 text-xs ${
+                                gate.passed
+                                  ? 'border-teal-200 bg-teal-50/70 dark:border-teal-900 dark:bg-teal-950/40'
+                                  : 'border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60'
+                              }`}
+                            >
+                              <div>
+                                <div className="flex items-start justify-between gap-1">
+                                  <span className="font-semibold text-slate-900 dark:text-white">{occ.nameTH}</span>
+                                  <span
+                                    className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                      gate.passed
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200'
+                                        : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {gate.passed ? '✅ พร้อมสมัคร' : '🔒 ขาดเกณฑ์'}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                  {occ.groupNameTH} · ฿{minPay.toLocaleString()}–฿{maxPay.toLocaleString()}/เดือน
+                                </div>
+                                {!gate.passed && gate.missingReasonsTH[0] && (
+                                  <div className="mt-1 text-[10px] text-amber-700 dark:text-amber-300">
+                                    • {gate.missingReasonsTH[0]}
+                                  </div>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openVacancy
+                                    ? onAction('career', 'apply_vacancy', 1, { vacancyId: openVacancy.id })
+                                    : onAction('career', 'apply_occupation', 1, { occupationId: occ.id })
+                                }
+                                className={`w-full rounded-md px-2 py-1 text-[11px] font-semibold text-white transition ${
+                                  gate.passed
+                                    ? 'bg-teal-600 hover:bg-teal-700'
+                                    : 'bg-slate-500 hover:bg-slate-600'
+                                }`}
+                              >
+                                {gate.passed ? 'ยื่นใบสมัครงาน' : 'ดูเงื่อนไข / ลองสมัคร'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {evaluatedCareers.length > careerVisibleCount && (
+                      <button
+                        type="button"
+                        onClick={() => setCareerVisibleCount((c) => c + 24)}
+                        className="w-full rounded-lg border border-teal-300 bg-teal-50 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-200"
+                      >
+                        แสดงอาชีพเพิ่มเติม (เหลืออีก {evaluatedCareers.length - careerVisibleCount} อาชีพ)
+                      </button>
+                    )}
+
+                    <div className="border-t border-slate-200 pt-2 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setShowLicenses((v) => !v)}
+                        className="text-xs font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                      >
+                        {showLicenses
+                          ? '▲ ซ่อนรายการสอบใบอนุญาตวิชาชีพ'
+                          : `📜 สอบใบอนุญาตวิชาชีพ / ใบขับขี่ (${LICENSE_CATALOG.length} รายการ)`}
+                      </button>
+                      {showLicenses && (
+                        <div className="mt-2 grid max-h-52 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                          {LICENSE_CATALOG.map((lic) => {
+                            const owned = activeLicenseCodes.has(lic.code);
+                            return (
+                              <button
+                                key={lic.code}
+                                type="button"
+                                onClick={() =>
+                                  onAction('career', 'issue_or_renew_license', 1, { licenseCode: lic.code })
+                                }
+                                className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition ${
+                                  owned
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                    : 'border-indigo-200 bg-indigo-50/70 text-slate-800 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-slate-200'
+                                }`}
+                              >
+                                <div className="font-semibold">
+                                  {owned ? '✅ ' : '📝 '}
+                                  {lic.nameTH}
+                                </div>
+                                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                  ค่าธรรมเนียม ฿{lic.renewalFeeTHB.toLocaleString()}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
 
                 {age >= 15 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">เส้นทางอาชีพพิเศษ:</div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">เส้นทางอาชีพพิเศษและฟรีแลนซ์:</div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
@@ -1032,17 +1437,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       >
                         ⚽ ฝึกนักกีฬา
                       </button>
-                      {age >= 18 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onAction('specialCareers', 'create_freelance_quote', 1, { serviceId: 'FL-01' })
-                          }
-                          className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
-                        >
-                          💻 รับงานฟรีแลนซ์
-                        </button>
-                      )}
                       {age >= 25 && (
                         <button
                           type="button"
@@ -1057,6 +1451,31 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         </button>
                       )}
                     </div>
+                    {age >= 18 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select
+                          aria-label="เลือกงานฟรีแลนซ์"
+                          value={selectedFreelanceId}
+                          onChange={(e) => setSelectedFreelanceId(e.target.value)}
+                          className="max-w-xs rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                        >
+                          {FREELANCE_SERVICES.map((fl) => (
+                            <option key={fl.id} value={fl.id}>
+                              {fl.nameTH} (฿{fl.baseFeeTHB.toLocaleString()})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAction('specialCareers', 'create_freelance_quote', 1, { serviceId: selectedFreelanceId })
+                          }
+                          className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
+                        >
+                          💻 รับงานฟรีแลนซ์
+                        </button>
+                      </div>
+                    )}
                     {activeFreelanceProjects.length > 0 && (
                       <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 p-2 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
                         <div className="font-semibold text-indigo-900 dark:text-indigo-200">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { EducationMilestonePrompt } from '../engine/education/index.ts';
 
 export type TuitionFundingMode = 'family' | 'loan_scholarship' | 'self';
@@ -21,6 +21,30 @@ export function EducationChoiceModal({
   const hasPaidOption = prompt.options.some((o) => o.tuitionTHB > 0);
   const hasLoanOption = prompt.options.some((o) => o.supportsLoan);
   const [funding, setFunding] = useState<TuitionFundingMode>('family');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const categories = useMemo(() => {
+    const seen = new Map<string, { id: string; label: string; count: number }>();
+    for (const opt of prompt.options) {
+      if (!opt.categoryId || !opt.categoryLabelTH) continue;
+      const prev = seen.get(opt.categoryId);
+      if (prev) prev.count += 1;
+      else seen.set(opt.categoryId, { id: opt.categoryId, label: opt.categoryLabelTH, count: 1 });
+    }
+    return [...seen.values()];
+  }, [prompt.options]);
+
+  const filteredOptions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return prompt.options.filter((opt) => {
+      if (selectedCategory !== 'all' && opt.categoryId !== selectedCategory) return false;
+      if (q && !`${opt.labelTH} ${opt.descriptionTH} ${opt.categoryLabelTH ?? ''}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [prompt.options, selectedCategory, searchQuery]);
 
   return (
     <div
@@ -82,29 +106,81 @@ export function EducationChoiceModal({
           </div>
         )}
 
+        {categories.length > 1 && (
+          <div className="space-y-2">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ค้นหาสายการเรียน คณะ หรือสาขา..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+            />
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  selectedCategory === 'all'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                ทั้งหมด ({prompt.options.length})
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    selectedCategory === cat.id
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {cat.label} ({cat.count})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {errorTH && (
           <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
             {errorTH}
           </div>
         )}
 
-        <div className="space-y-2">
-          {prompt.options.map((opt) => (
-            <button
-              key={opt.programId}
-              type="button"
-              onClick={() => onSelectProgram(opt.programId, funding)}
-              className="w-full rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/60"
-            >
-              <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <span>{opt.labelTH}</span>
-                <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  {opt.tuitionTHB === 0 ? 'ฟรี' : `฿${opt.tuitionTHB.toLocaleString()}/เทอม`}
-                </span>
-              </div>
-              <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{opt.descriptionTH}</div>
-            </button>
-          ))}
+        <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
+          {filteredOptions.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+              ไม่พบหลักสูตรที่ตรงกับคำค้นหา
+            </div>
+          ) : (
+            filteredOptions.map((opt) => (
+              <button
+                key={opt.programId}
+                type="button"
+                onClick={() => onSelectProgram(opt.programId, funding)}
+                className="w-full rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/60"
+              >
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <span>{opt.labelTH}</span>
+                  <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    {opt.tuitionTHB === 0 ? 'ฟรี' : `฿${opt.tuitionTHB.toLocaleString()}/เทอม`}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                  {opt.categoryLabelTH && categories.length > 1 && (
+                    <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {opt.categoryLabelTH}
+                    </span>
+                  )}
+                  <span>{opt.descriptionTH}</span>
+                </div>
+              </button>
+            ))
+          )}
         </div>
 
         {prompt.allowSkip && (

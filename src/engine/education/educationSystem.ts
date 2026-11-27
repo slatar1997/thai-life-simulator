@@ -6,9 +6,14 @@ import {
   roundTHB,
 } from '../../domain/index.ts';
 import {
+  ALL_EDUCATION_PROGRAMS,
   EDUCATION_PROGRAM_BY_ID,
+  EDUCATION_UI_CATEGORY_LABELS,
+  getEducationProgramCategory,
   getThaiEntranceExamLabelByEra,
   SCHOOL_CLUBS_CATALOG,
+  SKILL_META_BY_CODE,
+  type EducationUiCategoryId,
 } from '../../data/education/index.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
 import { originateLoan, postLedgerTransaction } from '../finance/index.ts';
@@ -312,12 +317,18 @@ export function enrollInProgram(
     }
   }
 
-  // If transferring, replace previous enrolled programs of same level
+  // If transferring, replace previous enrolled programs in the same level or equivalent tier
+  const secondaryTier = new Set(['upper_secondary', 'vocational_cert_pwc', 'non_formal_nfe']);
+  const undergradTier = new Set(['vocational_diploma_pws', 'bachelor']);
   let nextEnrolled = [...nextState.education.enrolledProgramIds];
   if (options.isTransfer) {
     nextEnrolled = nextEnrolled.filter((id) => {
       const prev = EDUCATION_PROGRAM_BY_ID.get(id);
-      return prev?.level !== program.level;
+      if (!prev) return false;
+      if (prev.level === program.level) return false;
+      if (secondaryTier.has(prev.level) && secondaryTier.has(program.level)) return false;
+      if (undergradTier.has(prev.level) && undergradTier.has(program.level)) return false;
+      return true;
     });
   }
   if (!nextEnrolled.includes(programId)) {
@@ -710,6 +721,9 @@ export interface EducationMilestoneOption {
   descriptionTH: string;
   tuitionTHB: number;
   supportsLoan: boolean;
+  durationYears?: number;
+  categoryId?: EducationUiCategoryId;
+  categoryLabelTH?: string;
 }
 
 export interface EducationMilestonePrompt {
@@ -719,6 +733,25 @@ export interface EducationMilestonePrompt {
   allowSkip: boolean;
   skipLabelTH: string;
   options: EducationMilestoneOption[];
+}
+
+function buildMilestoneOptionFromProgram(programId: string): EducationMilestoneOption | null {
+  const prog = EDUCATION_PROGRAM_BY_ID.get(programId);
+  if (!prog) return null;
+  const catId = getEducationProgramCategory(prog);
+  const skillNames = prog.primarySkillGains
+    .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
+    .join(', ');
+  return {
+    programId: prog.id,
+    labelTH: prog.nameTH,
+    descriptionTH: `ระยะเวลา ${prog.durationYears} ปี${skillNames ? ` · ทักษะหลัก: ${skillNames}` : ''}`,
+    tuitionTHB: prog.tuitionPerTermTHB,
+    supportsLoan: prog.studentLoanSupported,
+    durationYears: prog.durationYears,
+    categoryId: catId,
+    categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS[catId],
+  };
 }
 
 export function getPendingEducationMilestone(
@@ -746,6 +779,9 @@ export function getPendingEducationMilestone(
           descriptionTH: 'เรียนฟรี ฝึกทักษะพื้นฐานและเจอเพื่อนวัยเดียวกัน',
           tuitionTHB: 0,
           supportsLoan: false,
+          durationYears: 3,
+          categoryId: 'basic',
+          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
         },
       ],
     };
@@ -765,6 +801,9 @@ export function getPendingEducationMilestone(
           descriptionTH: 'เรียนฟรีตามสิทธิการศึกษาขั้นพื้นฐานของไทย',
           tuitionTHB: 0,
           supportsLoan: false,
+          durationYears: 6,
+          categoryId: 'basic',
+          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
         },
         {
           programId: 'edu_primary_private',
@@ -772,6 +811,9 @@ export function getPendingEducationMilestone(
           descriptionTH: 'เน้นภาษาและวิชาการ (ผู้ปกครองช่วยจ่ายตามฐานะครอบครัว)',
           tuitionTHB: 18000,
           supportsLoan: false,
+          durationYears: 6,
+          categoryId: 'basic',
+          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
         },
       ],
     };
@@ -791,6 +833,9 @@ export function getPendingEducationMilestone(
           descriptionTH: 'เรียนฟรี เน้นพื้นฐานวิทย์-คณิต-ภาษา และกิจกรรมชมรม',
           tuitionTHB: 0,
           supportsLoan: false,
+          durationYears: 3,
+          categoryId: 'basic',
+          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
         },
         {
           programId: 'edu_lower_sec_intl',
@@ -798,6 +843,9 @@ export function getPendingEducationMilestone(
           descriptionTH: 'หลักสูตรภาษาอังกฤษเข้มข้น (เหมาะกับครอบครัวฐานะดี)',
           tuitionTHB: 140000,
           supportsLoan: false,
+          durationYears: 3,
+          categoryId: 'basic',
+          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
         },
       ],
     };
@@ -811,49 +859,22 @@ export function getPendingEducationMilestone(
     !completed.has('vocational_cert_pwc') &&
     !dismissedIds.has('upper_secondary')
   ) {
+    const secondaryOptions = ALL_EDUCATION_PROGRAMS.filter(
+      (p) =>
+        p.level === 'upper_secondary' ||
+        p.level === 'vocational_cert_pwc' ||
+        p.level === 'non_formal_nfe',
+    )
+      .map((p) => buildMilestoneOptionFromProgram(p.id))
+      .filter((o): o is EducationMilestoneOption => Boolean(o));
+
     return {
       milestoneId: 'upper_secondary',
-      titleTH: '🎓 จบ ม.3 แล้ว! เลือกสายการเรียนต่อ',
-      subtitleTH: 'เลือกสายสามัญ (ม.ปลาย) เพื่อต่อมหาวิทยาลัย หรือสายอาชีพ (ปวช.) เพื่อทักษะวิชาชีพ',
+      titleTH: '🎓 จบ ม.3 แล้ว! เลือกสายการเรียน ม.ปลาย / อาชีวะได้อย่างอิสระ',
+      subtitleTH: 'เลือกแผนการเรียนสายสามัญ (ม.4–ม.6), สายอาชีวะ (ปวช.), หรือ กศน./GED และสามารถย้ายสายได้ภายหลังในแท็บ เรียน/อาชีพ',
       allowSkip: true,
       skipLabelTH: 'ยังไม่เรียนต่อ (ออกมาทำงานพาร์ตไทม์ก่อน)',
-      options: [
-        {
-          programId: 'edu_upper_sec_sci_math',
-          labelTH: 'ม.ปลาย สายวิทย์-คณิต (ม.4–ม.6)',
-          descriptionTH: 'เปิดทางสู่วิศวะ แพทย์ ไอที และวิทยาศาสตร์ (ผู้ปกครอง/รัฐสนับสนุน)',
-          tuitionTHB: 1500,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_upper_sec_arts_lang',
-          labelTH: 'ม.ปลาย สายศิลป์-ภาษา (ม.4–ม.6)',
-          descriptionTH: 'เน้นภาษา นิเทศ นิติศาสตร์ บริหาร และศิลปะ (ผู้ปกครอง/รัฐสนับสนุน)',
-          tuitionTHB: 1500,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_pwc_industrial',
-          labelTH: 'ปวช. ช่างอุตสาหกรรม (สายอาชีพ)',
-          descriptionTH: 'ฝึกปฏิบัติจริงด้านช่างและอุตสาหกรรม',
-          tuitionTHB: 3500,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_pwc_business',
-          labelTH: 'ปวช. พาณิชยการและบัญชี (สายอาชีพ)',
-          descriptionTH: 'ฝึกทักษะบัญชี การค้า และงานสำนักงาน',
-          tuitionTHB: 3500,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_nfe_equivalency',
-          labelTH: 'กศน. / GED เทียบวุฒิ ม.ปลาย',
-          descriptionTH: 'เรียนยืดหยุ่น ทำงานควบคู่ได้',
-          tuitionTHB: 1200,
-          supportsLoan: false,
-        },
-      ],
+      options: secondaryOptions,
     };
   }
 
@@ -865,63 +886,19 @@ export function getPendingEducationMilestone(
     !completed.has('vocational_diploma_pws') &&
     !dismissedIds.has('higher_education')
   ) {
+    const higherOptions = ALL_EDUCATION_PROGRAMS.filter(
+      (p) => p.level === 'bachelor' || p.level === 'vocational_diploma_pws',
+    )
+      .map((p) => buildMilestoneOptionFromProgram(p.id))
+      .filter((o): o is EducationMilestoneOption => Boolean(o));
+
     return {
       milestoneId: 'higher_education',
-      titleTH: '🏛️ เลือกเส้นทางอุดมศึกษาหรือทำงาน',
-      subtitleTH: 'คุณสามารถให้ผู้ปกครองช่วยจ่ายค่าเทอม หรือขอทุน + กู้ กยศ. ได้โดยไม่ต้องมีเงินสดก่อน',
+      titleTH: '🏛️ เลือกคณะ/สาขามหาวิทยาลัย หรือ ปวส. ได้อย่างอิสระ',
+      subtitleTH: 'เลือกได้ครบทุกคณะ (22 สาขา ป.ตรี + 4 สาขา ปวส.) รองรับผู้ปกครองช่วยจ่ายหรือขอทุน + กู้ กยศ. และย้ายคณะได้ภายหลัง',
       allowSkip: true,
       skipLabelTH: 'ไม่เรียนต่อ — ออกหางานประจำทำเลย',
-      options: [
-        {
-          programId: 'edu_bachelor_computer_science',
-          labelTH: 'ปริญญาตรี วิทยาการคอมพิวเตอร์',
-          descriptionTH: 'สายเทคโนโลยีและซอฟต์แวร์ (4 ปี · GPA ≥ 2.5)',
-          tuitionTHB: 22000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_bachelor_engineering',
-          labelTH: 'ปริญญาตรี วิศวกรรมศาสตร์',
-          descriptionTH: 'สายวิศวกรและออกแบบ (4 ปี · GPA ≥ 2.75)',
-          tuitionTHB: 26000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_bachelor_business_admin',
-          labelTH: 'ปริญญาตรี บริหารธุรกิจ',
-          descriptionTH: 'สายบริหาร ธุรกิจ และการตลาด (4 ปี · GPA ≥ 2.0)',
-          tuitionTHB: 18000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_bachelor_accounting',
-          labelTH: 'ปริญญาตรี การบัญชี',
-          descriptionTH: 'สายบัญชีและการเงิน (4 ปี · GPA ≥ 2.25)',
-          tuitionTHB: 18000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_bachelor_law',
-          labelTH: 'ปริญญาตรี นิติศาสตร์',
-          descriptionTH: 'สายกฎหมาย ทนาย อัยการ ผู้พิพากษา (4 ปี · GPA ≥ 2.0)',
-          tuitionTHB: 14000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_bachelor_political_science',
-          labelTH: 'ปริญญาตรี รัฐศาสตร์ (ม.เปิด)',
-          descriptionTH: 'ค่าเทอมประหยัด เหมาะกับสายราชการและปกครอง (4 ปี)',
-          tuitionTHB: 12000,
-          supportsLoan: true,
-        },
-        {
-          programId: 'edu_pws_industrial',
-          labelTH: 'ปวส. เทคนิคอุตสาหกรรม (2 ปี)',
-          descriptionTH: 'สายอาชีวะขั้นสูง จบไวเข้าสู่ตลาดแรงงานได้เร็ว',
-          tuitionTHB: 6500,
-          supportsLoan: true,
-        },
-      ],
+      options: higherOptions,
     };
   }
 
