@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameController } from '../../src/game/GameController.ts';
 
 describe('Give money, annual anti-spam caps, adult-only intimacy, and infidelity', () => {
-  it('enforces 4x/year cap on skill practice and resets after next year', () => {
+  it('has no yearly cap on skill practice', () => {
     const gc = new GameController();
     let s = gc.newGame({ lifeSeed: 'cap_test', birthYearCE: 2000 });
     for (let i = 0; i < 4; i++) {
@@ -10,19 +10,11 @@ describe('Give money, annual anti-spam caps, adult-only intimacy, and infidelity
       expect(r.ok).toBe(true);
       s = r.state;
     }
-    const fifth = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
-    expect(fifth.ok).toBe(false);
-    expect(fifth.errorCode).toBe('ANNUAL_CAP_REACHED');
-
-    // Advance year -> cap resets
-    let turn = gc.nextYear(s);
-    s = turn.state;
-    while (turn.status === 'awaiting_event_choice' && turn.activeEvent) {
-      turn = gc.choose(s, turn.activeEvent.id, turn.activeEvent.choices[0]!.id);
-      s = turn.state;
+    for (let i = 0; i < 10; i++) {
+      const r = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
+      expect(r.ok).toBe(true);
+      s = r.state;
     }
-    const nextYearPractice = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
-    expect(nextYearPractice.ok).toBe(true);
   });
 
   it('allows giving money to a parent/guardian and records it in ledger', () => {

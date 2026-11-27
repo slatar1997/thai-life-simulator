@@ -197,11 +197,6 @@ export function checkActivityEligibility(
     }
   }
 
-  const usedThisYear = state.events.annualActivityCounts[activity.id] ?? 0;
-  if (usedThisYear >= activity.maxUsesPerYear) {
-    return { eligible: false, reasonCode: 'MAX_USES_REACHED', reasonTH: 'ทำกิจกรรมนี้ครบจำนวนครั้งสูงสุดต่อปีแล้ว' };
-  }
-
   const cooldownUntil = state.events.cooldownsByTemplateId[activity.id];
   if (cooldownUntil !== undefined && state.meta.calendarYearCE < cooldownUntil) {
     return { eligible: false, reasonCode: 'ON_COOLDOWN', reasonTH: 'กิจกรรมอยู่ในช่วงคูลดาวน์' };

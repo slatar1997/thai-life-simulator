@@ -15,18 +15,8 @@ import { AIGateway } from '../ai/index.ts';
 import { ConsequenceEngine, EventDirector, EventsModule, LifeMemory } from '../events/index.ts';
 
 
-export const ANNUAL_ACTION_CAPS: Record<string, number> = {
-  'education:school_action': 4,
-  'education:practice_skill': 4,
-  'education:perform_activity': 5,
-  'career:work_hard': 4,
-  'meta:play_minigame': 4,
-  'family:make_friend': 4,
-  'family:meet_romantic_partner': 4,
-  'family:interpersonal': 5,
-  'family:flirt_person': 4,
-  'family:romantic_intimacy': 4,
-};
+// ไม่มีโควตาต่อปีอีกต่อไป (ผู้เล่นทำกิจกรรมซ้ำได้ไม่จำกัด) — คงโครงสร้างไว้เผื่อเพิ่มกลับในอนาคต
+export const ANNUAL_ACTION_CAPS: Record<string, number> = {};
 
 export function buildActionCapKey(moduleId: string, actionId: string, payload: Record<string, unknown> = {}): string | null {
   const baseKey = `${moduleId}:${actionId}`;
