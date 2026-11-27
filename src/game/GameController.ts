@@ -14,6 +14,48 @@ import { WorldModule } from '../engine/world/index.ts';
 import { AIGateway } from '../ai/index.ts';
 import { ConsequenceEngine, EventDirector, EventsModule, LifeMemory } from '../events/index.ts';
 
+
+export const ANNUAL_ACTION_CAPS: Record<string, number> = {
+  'education:school_action': 4,
+  'education:practice_skill': 4,
+  'education:perform_activity': 5,
+  'career:work_hard': 4,
+  'meta:play_minigame': 4,
+  'family:make_friend': 4,
+  'family:meet_romantic_partner': 4,
+  'family:interpersonal': 5,
+  'family:flirt_person': 4,
+  'family:romantic_intimacy': 4,
+};
+
+export function buildActionCapKey(moduleId: string, actionId: string, payload: Record<string, unknown> = {}): string | null {
+  const baseKey = `${moduleId}:${actionId}`;
+  if (!(baseKey in ANNUAL_ACTION_CAPS)) return null;
+  if (
+    baseKey === 'family:interpersonal' ||
+    baseKey === 'family:flirt_person' ||
+    baseKey === 'family:romantic_intimacy'
+  ) {
+    const tid = typeof payload.targetPersonId === 'string' ? payload.targetPersonId : '';
+    return tid ? `${baseKey}:${tid}` : baseKey;
+  }
+  return baseKey;
+}
+
+export function getRemainingAnnualActionCount(
+  state: GameState,
+  moduleId: string,
+  actionId: string,
+  payload: Record<string, unknown> = {},
+): { limit: number; used: number; remaining: number } | null {
+  const baseKey = `${moduleId}:${actionId}`;
+  const limit = ANNUAL_ACTION_CAPS[baseKey];
+  if (limit === undefined) return null;
+  const key = buildActionCapKey(moduleId, actionId, payload)!;
+  const used = state.events.annualActivityCounts[key] ?? 0;
+  return { limit, used, remaining: Math.max(0, limit - used) };
+}
+
 export interface StepResult {
   ok: boolean;
   state: GameState;
@@ -116,6 +158,16 @@ export class GameController {
     if (!mod?.executePlayerAction) {
       return { ok: false, state, errorCode: 'MODULE_NOT_FOUND', messageTH: `ไม่พบโมดูล ${moduleId}` };
     }
+    const capInfo = getRemainingAnnualActionCount(state, moduleId, actionId, payload);
+    const capKey = buildActionCapKey(moduleId, actionId, payload);
+    if (capInfo && capInfo.remaining <= 0) {
+      return {
+        ok: false,
+        state,
+        errorCode: 'ANNUAL_CAP_REACHED',
+        messageTH: `ทำรายการนี้ครบโควตา ${capInfo.limit} ครั้งในปีนี้แล้ว (กด +1 ปีเพื่อเริ่มปีใหม่)`,
+      };
+    }
     const freeState: GameState = {
       ...state,
       meta: { ...state.meta, remainingTimePoints: 12 },
@@ -125,11 +177,19 @@ export class GameController {
       { domain: moduleId as PlayerActionRequest['domain'], actionId, timePointsCost: 0, payload },
       { yearCE: state.meta.calendarYearCE, subMonth: state.meta.subMonth, turnId: `act_${Date.now()}`, ruleSetId: state.world.ruleSetId },
     );
+    const nextCounts =
+      res.ok && capKey
+        ? {
+            ...res.state.events.annualActivityCounts,
+            [capKey]: (res.state.events.annualActivityCounts[capKey] ?? 0) + 1,
+          }
+        : res.state.events.annualActivityCounts;
     return {
       ...res,
       state: {
         ...res.state,
         meta: { ...res.state.meta, remainingTimePoints: 12 },
+        events: { ...res.state.events, annualActivityCounts: nextCounts },
       },
     };
   }

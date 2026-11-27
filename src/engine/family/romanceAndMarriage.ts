@@ -940,10 +940,7 @@ export function flirtWithPerson(
     ? `หยอดคำหวานและออกเดตกับ ${target.firstNameTH} ความสัมพันธ์หวานชื่นขึ้น!`
     : `จีบ ${target.firstNameTH} สำเร็จ! เริ่มสถานะคนคุยกันแล้ว`;
 
-  return {
-    ok: true,
-    messageTH: msg,
-    state: {
+  const baseNextState: GameState = {
       ...state,
       people: {
         ...state.people,
@@ -970,6 +967,205 @@ export function flirtWithPerson(
           },
         ],
       },
+  };
+  const infRes = applyInfidelityCheckIfCommitted(baseNextState, targetPersonId, 'flirt');
+  return { ok: true, messageTH: msg + infRes.noticeSuffixTH, state: infRes.state };
+}
+
+function applyInfidelityCheckIfCommitted(
+  state: GameState,
+  targetPersonId: string,
+  actionTag: string,
+): { state: GameState; noticeSuffixTH: string } {
+  const prot = state.people[state.protagonistId];
+  const target = state.people[targetPersonId];
+  if (!prot || !target || prot.age < 18 || target.age < 18) {
+    return { state, noticeSuffixTH: '' };
+  }
+  const committedRel = Object.values(state.relationships).find((r) => {
+    if (r.status !== 'active') return false;
+    const otherId = r.personAId === prot.id ? r.personBId : r.personBId === prot.id ? r.personAId : null;
+    if (!otherId || otherId === targetPersonId) return false;
+    const otherPerson = state.people[otherId];
+    if (!otherPerson || !otherPerson.isAlive) return false;
+    if (prot.spouseId === otherId) return true;
+    const stage = r.romanticAxes?.stage;
+    return stage === 'exclusive' || stage === 'cohabiting' || stage === 'engaged' || stage === 'married';
+  });
+  if (!committedRel) return { state, noticeSuffixTH: '' };
+
+  const partnerId = committedRel.personAId === prot.id ? committedRel.personBId : committedRel.personAId;
+  const partner = state.people[partnerId];
+  if (!partner) return { state, noticeSuffixTH: '' };
+
+  const rng = SeededRNGEngine.fromSerialized({
+    lifeId: state.meta.saveId,
+    lifeSeed: state.meta.lifeSeed,
+    rngVersion: 'tls-rng-v1',
+    ruleSetVersion: state.world.ruleSetId,
+    streamCursors: state.events.rngCursors,
+    records: state.events.rngRecords,
+  });
+  const yearCE = state.meta.calendarYearCE;
+  const { success: caught } = rng.rollProbability(
+    'npc',
+    yearCE,
+    `infidelity_${actionTag}_${targetPersonId}_${state.dynasty.lifeLog.length}`,
+    0.45,
+  );
+  const serialized = rng.serialize(10, yearCE);
+
+  if (caught) {
+    const updatedRel: Relationship = {
+      ...committedRel,
+      closeness: clampStat(committedRel.closeness - 25),
+      trust: clampStat(committedRel.trust - 35),
+      conflict: clampStat(committedRel.conflict + 40),
+      romanticAxes: committedRel.romanticAxes
+        ? {
+            ...committedRel.romanticAxes,
+            trust: clampStat(committedRel.romanticAxes.trust - 35),
+            conflict: clampStat(committedRel.romanticAxes.conflict + 40),
+          }
+        : committedRel.romanticAxes,
+      historyNotesTH: [
+        ...committedRel.historyNotesTH,
+        { code: 'infidelity_caught', year: yearCE, summaryTH: `จับได้ว่านอกใจกับ ${target.firstNameTH}` },
+      ],
+    };
+    const dramaMsg = `ความลับแตก! ${partner.firstNameTH} จับได้ว่าคุณนอกใจกับ ${target.firstNameTH}`;
+    return {
+      noticeSuffixTH: ` ⚠️ ${dramaMsg}`,
+      state: {
+        ...state,
+        people: {
+          ...state.people,
+          [prot.id]: {
+            ...prot,
+            secondaryStats: { ...prot.secondaryStats, stress: clampStat(prot.secondaryStats.stress + 15) },
+          },
+        },
+        relationships: { ...state.relationships, [committedRel.id]: updatedRel },
+        events: { ...state.events, rngRecords: serialized.records, rngCursors: serialized.streamCursors },
+        dynasty: {
+          ...state.dynasty,
+          lifeLog: [
+            ...state.dynasty.lifeLog,
+            {
+              id: `log_infidelity_${yearCE}_${state.dynasty.lifeLog.length + 1}`,
+              yearCE,
+              subMonth: state.meta.subMonth,
+              age: prot.age,
+              category: 'relationship',
+              textTH: dramaMsg,
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  return {
+    noticeSuffixTH: ' (คุณเก็บเรื่องนี้เป็นความลับจากคู่ของคุณ)',
+    state: {
+      ...state,
+      people: {
+        ...state.people,
+        [prot.id]: {
+          ...prot,
+          secondaryStats: { ...prot.secondaryStats, stress: clampStat(prot.secondaryStats.stress + 6) },
+        },
+      },
+      events: { ...state.events, rngRecords: serialized.records, rngCursors: serialized.streamCursors },
     },
   };
+}
+
+export function adultRomanticIntimacy(
+  state: GameState,
+  targetPersonId: string,
+  options: { protectedIntimacy?: boolean } = { protectedIntimacy: true },
+): { ok: boolean; state: GameState; messageTH: string } {
+  const prot = state.people[state.protagonistId];
+  const target = state.people[targetPersonId];
+  if (!prot || !prot.isAlive || !target || !target.isAlive) {
+    return { ok: false, state, messageTH: 'ไม่พบบุคคลที่เลือก' };
+  }
+  // Strict safety rule: adult-only (18+ for both protagonist and partner)
+  if (prot.age < 18 || target.age < 18) {
+    return { ok: false, state, messageTH: 'กิจกรรมความใกล้ชิดนี้จำกัดเฉพาะผู้ที่มีอายุ 18 ปีขึ้นไปเท่านั้น' };
+  }
+  const relEntry = Object.values(state.relationships).find(
+    (r) =>
+      (r.personAId === prot.id && r.personBId === target.id) ||
+      (r.personBId === prot.id && r.personAId === target.id),
+  );
+  if (!relEntry || relEntry.status === 'blocked' || relEntry.status === 'estranged') {
+    return { ok: false, state, messageTH: 'ความสัมพันธ์ไม่พร้อมสำหรับกิจกรรมนี้' };
+  }
+  if (relEntry.relationCategory === 'family') {
+    return { ok: false, state, messageTH: 'ไม่สามารถทำกิจกรรมนี้กับสมาชิกในครอบครัวได้' };
+  }
+  if (relEntry.closeness < 45 || relEntry.conflict >= 65) {
+    return { ok: false, state, messageTH: `${target.firstNameTH} ปฏิเสธ (ต้องสนิทกันมากขึ้นและไม่มีความขัดแย้งสูง)` };
+  }
+
+  const yearCE = state.meta.calendarYearCE;
+  const nextRel: Relationship = {
+    ...relEntry,
+    closeness: clampStat(relEntry.closeness + 6),
+    lastContactYearCE: yearCE,
+    annualInteractionCount: relEntry.annualInteractionCount + 1,
+    romanticAxes: relEntry.romanticAxes
+      ? {
+          ...relEntry.romanticAxes,
+          attachment: clampStat(relEntry.romanticAxes.attachment + 8),
+        }
+      : {
+          trust: relEntry.trust,
+          attachment: clampStat(relEntry.closeness + 6),
+          conflict: relEntry.conflict,
+          sharedGoals: 45,
+          stage: 'talking',
+        },
+  };
+
+  let nextState: GameState = {
+    ...state,
+    people: {
+      ...state.people,
+      [prot.id]: {
+        ...prot,
+        stats: { ...prot.stats, happiness: clampStat(prot.stats.happiness + 6) },
+        secondaryStats: { ...prot.secondaryStats, stress: clampStat(prot.secondaryStats.stress - 5) },
+      },
+    },
+    relationships: { ...state.relationships, [relEntry.id]: nextRel },
+  };
+
+  let msg = `ใช้เวลาใกล้ชิดกับ ${target.firstNameTH} (${options.protectedIntimacy === false ? 'ไม่ได้ป้องกัน' : 'ป้องกันเรียบร้อย'}) ความผูกพันเพิ่มขึ้น`;
+
+  const infRes = applyInfidelityCheckIfCommitted(nextState, targetPersonId, 'intimacy');
+  nextState = infRes.state;
+  msg += infRes.noticeSuffixTH;
+
+  nextState = {
+    ...nextState,
+    dynasty: {
+      ...nextState.dynasty,
+      lifeLog: [
+        ...nextState.dynasty.lifeLog,
+        {
+          id: `log_intimacy_${target.id}_${yearCE}_${nextState.dynasty.lifeLog.length + 1}`,
+          yearCE,
+          subMonth: nextState.meta.subMonth,
+          age: prot.age,
+          category: 'relationship',
+          textTH: `ใช้เวลาใกล้ชิดกับ ${target.firstNameTH}`,
+        },
+      ],
+    },
+  };
+
+  return { ok: true, state: nextState, messageTH: msg };
 }
