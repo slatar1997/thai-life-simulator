@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: 'Noto Sans Thai', 'Sarabun', 'Prompt', 'Loma', 'Thonburi', system-ui, -apple-system, sans-serif;
+  --bg-primary: #f8fafc;
+  --bg-card: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-subtle: #e2e8f0;
+  --accent: #0f766e;
+}
+
+[data-theme="dark"] {
+  --bg-primary: #0f172a;
+  --bg-card: #1e293b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --border-subtle: #334155;
+  --accent: #14b8a6;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+}

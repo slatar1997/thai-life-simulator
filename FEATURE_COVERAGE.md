@@ -8,10 +8,10 @@
 
 | Status | Section Count |
 |---|---:|
-| `NOT_STARTED` | 135 |
-| `IN_PROGRESS` | 0 |
+| `NOT_STARTED` | 105 |
+| `IN_PROGRESS` | 29 |
 | `IMPLEMENTED` | 0 |
-| `TESTED` | 0 |
+| `TESTED` | 1 |
 | `BLOCKED` | 0 |
 | **Total** | **135** |
 
@@ -19,13 +19,13 @@
 
 | Section ID | GDD Section Title | Milestone | Checklist Row IDs | Implementation & Data Paths | Test Evidence IDs | Status | Notes |
 |---|---|---|---|---|---|---|---|
-| 01 | วิสัยทัศน์และขอบเขต | M1+ | GDD-001-01..GDD-001-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 02 | วงจรการเล่น | M1+ | GDD-002-01..GDD-002-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 03 | การสร้างตัวละคร | M1+ | GDD-003-01..GDD-003-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 04 | ค่าสถานะตัวละคร | M1+ | GDD-004-01..GDD-004-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 05 | บุคลิกภาพและความสามารถ | M1+ | GDD-005-01..GDD-005-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 06 | อายุและเวลา | M1+ | GDD-006-01..GDD-006-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 07 | การประมวลผลประจำปี | M1+ | GDD-007-01..GDD-007-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 01 | วิสัยทัศน์และขอบเขต | M1+ | GDD-001-01..GDD-001-05 (5) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 02 | วงจรการเล่น | M1+ | GDD-002-01..GDD-002-04 (4) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 03 | การสร้างตัวละคร | M1+ | GDD-003-01..GDD-003-05 (5) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 04 | ค่าสถานะตัวละคร | M1+ | GDD-004-01..GDD-004-05 (5) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 05 | บุคลิกภาพและความสามารถ | M1+ | GDD-005-01..GDD-005-04 (4) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 06 | อายุและเวลา | M1+ | GDD-006-01..GDD-006-05 (5) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 07 | การประมวลผลประจำปี | M1+ | GDD-007-01..GDD-007-06 (6) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 08 | ครอบครัว | M3 | GDD-008-01..GDD-008-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 09 | ความสัมพันธ์และสังคม | M3 | GDD-009-01..GDD-009-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 10 | ความรักและการสมรส | M3 | GDD-010-01..GDD-010-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
@@ -63,35 +63,35 @@
 | 42 | ของสะสมและประวัติผู้เล่น | M5 | GDD-042-01..GDD-042-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 43 | มินิเกม | M5 | GDD-043-01..GDD-043-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 44 | UI และ UX | M6 | GDD-044-01..GDD-044-11 (11) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 45 | ภาษาไทยและการปรับบริบท | M1+ | GDD-045-01..GDD-045-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 46 | การบันทึกและโหลดเกม | M1+ | GDD-046-01..GDD-046-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 47 | โครงสร้างข้อมูลเชิงออกแบบ (ไม่ใช่โค้ด) | M1 | GDD-047-01..GDD-047-14 (14) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 45 | ภาษาไทยและการปรับบริบท | M1+ | GDD-045-01..GDD-045-06 (6) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 46 | การบันทึกและโหลดเกม | M1+ | GDD-046-01..GDD-046-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 47 | โครงสร้างข้อมูลเชิงออกแบบ (ไม่ใช่โค้ด) | M1 | GDD-047-01..GDD-047-14 (14) | src/domain/** | domain-schemas.test.ts | TESTED | All 14/14 schema bullets implemented and tested in M1 |
 | 48 | การออกแบบเนื้อหาเหตุการณ์ | M2/M5 | GDD-048-01..GDD-048-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 49 | บาลานซ์และความน่าจะเป็น | M2/M5 | GDD-049-01..GDD-049-10 (10) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 50 | ความเชื่อมโยงระหว่างระบบ | M1+ | GDD-050-01..GDD-050-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 51 | การตั้งค่าและโหมดเกม | M1+ | GDD-051-01..GDD-051-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 52 | โมเดลรายได้และการเผยแพร่ | M1+ | GDD-052-01..GDD-052-04 (4) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 50 | ความเชื่อมโยงระหว่างระบบ | M1+ | GDD-050-01..GDD-050-09 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 51 | การตั้งค่าและโหมดเกม | M1+ | GDD-051-01..GDD-051-04 (4) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 52 | โมเดลรายได้และการเผยแพร่ | M1+ | GDD-052-01..GDD-052-04 (4) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 53 | ข้อกำหนดที่ไม่ใช่ฟีเจอร์ | M1+ | GDD-053-01..GDD-053-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 54 | กรณีทดสอบสำคัญ | M1+ | GDD-054-01..GDD-054-13 (13) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 54 | กรณีทดสอบสำคัญ | M1+ | GDD-054-01..GDD-054-13 (13) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 55 | เกณฑ์ยอมรับงาน | M1+ | GDD-055-01..GDD-055-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 56 | ลำดับการพัฒนา | M1+ | GDD-056-01..GDD-056-P6 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 57 | กฎสำหรับ AI Developer | M1+ | GDD-057-01..GDD-057-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 58 | เอกสารที่ต้องจัดทำต่อ | M1+ | GDD-058-01..GDD-058-10 (10) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 59 | รายการที่ยังต้องตัดสินใจ | M1+ | GDD-059-01..GDD-059-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 60 | สรุปสถานะเอกสาร | M1+ | GDD-060-01..GDD-060-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 56 | ลำดับการพัฒนา | M1+ | GDD-056-01..GDD-056-P6 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 57 | กฎสำหรับ AI Developer | M1+ | GDD-057-01..GDD-057-09 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 58 | เอกสารที่ต้องจัดทำต่อ | M1+ | GDD-058-01..GDD-058-10 (10) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 59 | รายการที่ยังต้องตัดสินใจ | M1+ | GDD-059-01..GDD-059-09 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 60 | สรุปสถานะเอกสาร | M1+ | GDD-060-01..GDD-060-06 (6) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 61 | สถาปัตยกรรมระบบสร้างเหตุการณ์แบบผสม (Hybrid AI + RNG + Rules) | M2/M5 | GDD-061-01..GDD-061-12 (12) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 62 | ประเภทและแหล่งที่มาของเหตุการณ์ | M2/M5 | GDD-062-01..GDD-062-12 (12) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 63 | วงจรชีวิตเหตุการณ์และคิวประมวลผล | M2/M5 | GDD-063-01..GDD-063-11 (11) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 64 | RNG: เมล็ดสุ่มและความสามารถในการทำซ้ำ (Seed & Reproducibility) | M1+ | GDD-064-01..GDD-064-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 65 | RNG: โอกาส น้ำหนัก และลำดับการสุ่ม | M1+ | GDD-065-01..GDD-065-10 (10) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 66 | ตารางจำนวนเหตุการณ์และความหายาก (ค่าเริ่มต้นเสนอ) | M1+ | GDD-066-01..GDD-066-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 67 | RNG สำหรับผลของตัวเลือกและทักษะ | M1+ | GDD-067-01..GDD-067-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 64 | RNG: เมล็ดสุ่มและความสามารถในการทำซ้ำ (Seed & Reproducibility) | M1+ | GDD-064-01..GDD-064-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 65 | RNG: โอกาส น้ำหนัก และลำดับการสุ่ม | M1+ | GDD-065-01..GDD-065-10 (10) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 66 | ตารางจำนวนเหตุการณ์และความหายาก (ค่าเริ่มต้นเสนอ) | M1+ | GDD-066-01..GDD-066-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 67 | RNG สำหรับผลของตัวเลือกและทักษะ | M1+ | GDD-067-01..GDD-067-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 68 | Event Director: ความหลากหลายและการควบคุมจังหวะ | M2/M5 | GDD-068-01..GDD-068-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 69 | AI Context Engine และข้อมูลที่ส่งให้โมเดล | M2/M5 | GDD-069-01..GDD-069-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 70 | ระบบความทรงจำและความต่อเนื่อง (Life Memory) | M2/M5 | GDD-070-01..GDD-070-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 71 | ข้อกำหนดการสร้างเหตุการณ์ด้วย AI (Generation Contract) | M2/M5 | GDD-071-01..GDD-071-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 72 | โครงสร้างข้อมูลเหตุการณ์และตัวเลือก (เพิ่มเติมข้อ 47–48) | M1+ | GDD-072-01..GDD-072-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 73 | Action & Effect Registry (รายการการกระทำที่อนุญาต) | M1+ | GDD-073-01..GDD-073-11 (11) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 72 | โครงสร้างข้อมูลเหตุการณ์และตัวเลือก (เพิ่มเติมข้อ 47–48) | M1+ | GDD-072-01..GDD-072-09 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 73 | Action & Effect Registry (รายการการกระทำที่อนุญาต) | M1+ | GDD-073-01..GDD-073-11 (11) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 74 | Event Validator และการป้องกันข้อมูลขัดแย้ง | M2/M5 | GDD-074-01..GDD-074-10 (10) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 75 | Consequence Engine และความถูกต้องของผล | M2/M5 | GDD-075-01..GDD-075-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 76 | Event Chain และเรื่องราวต่อเนื่องข้ามปี | M2/M5 | GDD-076-01..GDD-076-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
@@ -101,7 +101,7 @@
 | 80 | การสร้างข้อมูลล่วงหน้าและการสร้างสด (Offline/Online Generation) | M2/M5 | GDD-080-01..GDD-080-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 81 | ประสิทธิภาพ ค่าใช้จ่าย และข้อจำกัด AI | M2/M5 | GDD-081-01..GDD-081-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 82 | Fallback, การจัดการข้อผิดพลาด และการเล่นออฟไลน์ | M2/M5 | GDD-082-01..GDD-082-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 83 | Save/Load สำหรับ AI, RNG และเหตุการณ์ค้าง | M1+ | GDD-083-01..GDD-083-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 83 | Save/Load สำหรับ AI, RNG และเหตุการณ์ค้าง | M1+ | GDD-083-01..GDD-083-07 (7) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 84 | ความปลอดภัย ความเป็นส่วนตัว และความเหมาะสมของเนื้อหา | M2/M5 | GDD-084-01..GDD-084-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 85 | UI/UX สำหรับ AI และ RNG | M6 | GDD-085-01..GDD-085-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 86 | เครื่องมือจัดทำและตรวจเนื้อหา (Content Pipeline) | M2/M5 | GDD-086-01..GDD-086-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
@@ -149,8 +149,8 @@
 | 128 | มรดก การสืบทอด ชีวิตหลายรุ่น และประวัติชีวิต | M3 | GDD-128-01..GDD-128-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 129 | โหมดเสริม Sandbox ย้อนเวลา และแฟนตาซี | M5 | GDD-129-01..GDD-129-05 (5) | Pending | Pending | NOT_STARTED | Pre-code baseline |
 | 130 | มินิเกม ความสำเร็จ ความท้าทาย และการเล่นซ้ำ | M5 | GDD-130-01..GDD-130-06 (6) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 131 | ทะเบียนข้อมูลจริงที่ต้องจัดทำและสัญญาระหว่างระบบ | M1+ | GDD-131-01..GDD-131-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 132 | ข้อเสนอสูตรและค่าบาลานซ์ร่วม | M1+ | GDD-132-01..GDD-132-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 131 | ทะเบียนข้อมูลจริงที่ต้องจัดทำและสัญญาระหว่างระบบ | M1+ | GDD-131-01..GDD-131-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 132 | ข้อเสนอสูตรและค่าบาลานซ์ร่วม | M1+ | GDD-132-01..GDD-132-08 (8) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
 | 133 | UI/UX และเส้นทางหน้าจอเพิ่มเติม | M6 | GDD-133-01..GDD-133-08 (8) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 134 | แผนตรวจสอบขอบเขต เนื้อหา AI และระบบใหม่ | M1+ | GDD-134-01..GDD-134-07 (7) | Pending | Pending | NOT_STARTED | Pre-code baseline |
-| 135 | สถานะ ความครบถ้วน และลำดับนำไปพัฒนา | M1+ | GDD-135-01..GDD-135-09 (9) | Pending | Pending | NOT_STARTED | Pre-code baseline |
+| 134 | แผนตรวจสอบขอบเขต เนื้อหา AI และระบบใหม่ | M1+ | GDD-134-01..GDD-134-07 (7) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |
+| 135 | สถานะ ความครบถ้วน และลำดับนำไปพัฒนา | M1+ | GDD-135-01..GDD-135-09 (9) | M1 foundation (src/domain, src/rng, src/engine/core, src/persistence) | tests/unit/m1-foundation/*.test.ts | IN_PROGRESS | M1 foundation tested; M2-M6 systems pending |

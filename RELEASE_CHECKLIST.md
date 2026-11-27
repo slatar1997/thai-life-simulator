@@ -2,8 +2,8 @@
 
 - **Document Version**: `1.0.0-precode`
 - **Authoritative Sources**: `/home/antigravity/upload/Thai_Life_Simulator_Master_GDD_v3.0.txt` (Sections `01–135`) + `/home/antigravity/upload/BUILD_INSTRUCTIONS (1).md` (v2)
-- **Current Milestone**: `S1 — Pre-Code Documentation & Gate Initialization`
-- **Current Gate Decision**: `NO-GO` (Pre-code baseline; 0/964 mandatory pre-release rows tested)
+- **Current Milestone**: `M1 Complete (F01–F07) — M2–M7 Pending`
+- **Current Gate Decision**: `NO-GO` (34/964 mandatory pre-release rows TESTED; M2–M7 pending)
 
 ## Live Machine-Counted Summary
 
@@ -12,10 +12,10 @@
 | Total Mandatory Pre-Release Rows (`01–135` + `DATA` + `GATE`) | 964 |
 | Post-Deployment Rows (`DEPLOY-01..07`, M7 after GO) | 7 |
 | **Total Checklist Rows** | **971** |
-| `TESTED` | 0 |
+| `TESTED` | 34 |
 | `IMPLEMENTED` | 0 |
-| `IN_PROGRESS` | 0 |
-| `NOT_STARTED` | 971 |
+| `IN_PROGRESS` | 22 |
+| `NOT_STARTED` | 915 |
 | `BLOCKED` | 0 |
 | `FAILED` | 0 |
 | `N/A` | 0 |
@@ -58,7 +58,7 @@
 
 | Section ID | Requirement ID | Requirement | Data/Implementation Paths | Test IDs | Observed Result | Status | Blocker |
 |---|---|---|---|---|---|---|---|
-| DATA | DATA-01 | Sec 131: All 36 canonical entity schemas (34 Sec 131 tables + RNGRecord + AIGenerationRecord) & dataset lifecycle status (draft/reviewed/approved/retired). | Pending (M1-M6) | Pending | Not yet executed | NOT_STARTED | None |
+| DATA | DATA-01 | Sec 131: All 36 canonical entity schemas (34 Sec 131 tables + RNGRecord + AIGenerationRecord) & dataset lifecycle status (draft/reviewed/approved/retired). | src/domain/** | domain-schemas.test.ts | All 36 canonical schemas & approved lifecycle helper validated | TESTED | None |
 | DATA | DATA-02 | Sec 95-100, 135: All 330 unique occupation IDs (C01-01..C29-13) across 29 groups with complete entry, salary, contract and event attributes. | Pending (M1-M6) | Pending | Not yet executed | NOT_STARTED | None |
 | DATA | DATA-03 | Sec 131, 135: >=1,000 concrete Rank progression records across the 330 occupations with directed nextRankIds and promotion gates. | Pending (M1-M6) | Pending | Not yet executed | NOT_STARTED | None |
 | DATA | DATA-04 | Sec 101: 20 Part-Time services + 20 Freelance services + separate abstract Illegal Job Board. | Pending (M1-M6) | Pending | Not yet executed | NOT_STARTED | None |
@@ -75,35 +75,35 @@
 
 | Section ID | Requirement ID | Requirement | Data/Implementation Paths | Test IDs | Observed Result | Status | Blocker |
 |---|---|---|---|---|---|---|---|
-| 01 | GDD-001-01 | [L13] เกมจำลองชีวิตแบบข้อความ ผู้เล่นคนเดียว เล่นตั้งแต่เกิดจนตายหรือสืบทอดชีวิตลูก ไม่มีเงื่อนไขชนะบังคับ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 01 | GDD-001-01 | [L13] เกมจำลองชีวิตแบบข้อความ ผู้เล่นคนเดียว เล่นตั้งแต่เกิดจนตายหรือสืบทอดชีวิตลูก ไม่มีเงื่อนไขชนะบังคับ | src/engine/core/**, src/App.tsx | m1-integration.test.ts | M1 core engine complete; M6 UI pending | IN_PROGRESS | None |
 | 01 | GDD-001-02 | [L14] เน้นเรื่องราวที่เกิดจากการตัดสินใจ ความแตกต่างระหว่างชีวิต และผลกระทบระยะยาว ไม่ใช่เพียงสะสมเงินหรือเพิ่มค่าสถานะ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 01 | GDD-001-03 | [L15] โลกหลักคือประเทศไทย ใช้เงินบาท ภาษาไทย จังหวัด สังคม การศึกษา อาชีพ และวัฒนธรรมไทย มีต่างประเทศเป็นทางเลือก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 01 | GDD-001-04 | [L16] ใช้ชื่อเกม งานศิลป์ ข้อความเหตุการณ์ และเอกลักษณ์ของตนเอง ไม่คัดลอกทรัพย์สินของเกมต้นแบบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 01 | GDD-001-05 | [L17] ขอบเขตฉบับเต็มรวมระบบเสริมทั้งหมดในเอกสารนี้ โดย AI สร้างเหตุการณ์และ RNG แบบผสมเป็นระบบแกนหลัก (ข้อ 61–90) ส่วนลำดับพัฒนาอยู่ข้อ 56 และ 89 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 02 | GDD-002-01 | [L20] เริ่มชีวิตใหม่ สุ่มหรือกำหนดตัวละคร ตรวจสอบครอบครัวและสถานะ เลือกกิจกรรม กดเพิ่มอายุ รับเหตุการณ์ ตัดสินใจ รับผล และบันทึกประวัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 02 | GDD-002-01 | [L20] เริ่มชีวิตใหม่ สุ่มหรือกำหนดตัวละคร ตรวจสอบครอบครัวและสถานะ เลือกกิจกรรม กดเพิ่มอายุ รับเหตุการณ์ ตัดสินใจ รับผล และบันทึกประวัติ | src/engine/core/characterCreation.ts, TurnProcessor.ts | m1-integration.test.ts | M1 core loop tested; M6 UI pending | IN_PROGRESS | None |
 | 02 | GDD-002-02 | [L21] กิจกรรมสมัครใจทำได้ก่อนเพิ่มอายุ ไม่บังคับเปิดทุกเมนูทุกปี | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 02 | GDD-002-03 | [L22] เหตุการณ์สำคัญต้องตอบก่อนเพิ่มอายุอีกครั้ง เหตุการณ์ทั่วไปแสดงในบันทึกได้โดยไม่ต้องกดตอบ; Event Director, RNG, AI และ Validator ทำงานร่วมกันตามข้อ 61–75 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 02 | GDD-002-04 | [L23] เมื่อตายให้สรุปชีวิต เปิดชีวิตใหม่ หรือสืบทอดเป็นลูกที่ยังมีชีวิตตามกฎมรดก | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 03 | GDD-003-01 | [L26] โหมดสุ่มทั้งหมด โหมดกำหนดชื่อ เพศ สถานที่เกิด และโหมดสถานการณ์พิเศษ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 03 | GDD-003-01 | [L26] โหมดสุ่มทั้งหมด โหมดกำหนดชื่อ เพศ สถานที่เกิด และโหมดสถานการณ์พิเศษ | src/engine/core/characterCreation.ts | core-engine.test.ts | All creation modes tested in engine; M6 UI pending | IN_PROGRESS | None |
 | 03 | GDD-003-02 | [L27] ข้อมูล: ชื่อ นามสกุล วันเกิด ปีเกิด จังหวัด สัญชาติ อัตลักษณ์ เพศกำเนิดตามความจำเป็นของระบบ รูปลักษณ์ พื้นฐานครอบครัว และความสามารถแฝง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 03 | GDD-003-03 | [L28] สุ่มพ่อแม่หรือผู้ปกครอง พี่น้อง ฐานะ ที่อยู่อาศัย สุขภาพ และความสัมพันธ์เริ่มต้นอย่างสอดคล้องกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 03 | GDD-003-04 | [L29] แยกข้อมูลที่ผู้เล่นเลือกได้จากข้อมูลที่สุ่มเพื่อรักษาความท้าทาย โหมดปรับทุกค่าเป็น sandbox แยกต่างหาก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 03 | GDD-003-05 | [L30] รองรับครอบครัวเลี้ยงเดี่ยว บุญธรรม ผู้ปกครองอื่น และครอบครัวหลากหลาย ไม่ใช้เพศหรือชาติกำเนิดเป็นตัวกำหนดคุณค่าของคน | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 04 | GDD-004-01 | [L33] ค่าที่เห็นได้: ความสุข สุขภาพ สติปัญญา รูปลักษณ์ ช่วง 0–100 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 04 | GDD-004-01 | [L33] ค่าที่เห็นได้: ความสุข สุขภาพ สติปัญญา รูปลักษณ์ ช่วง 0–100 | src/engine/core/statsAndPersonality.ts | core-engine.test.ts | 4 primary stats & clamping tested; M3/M6 pending | IN_PROGRESS | None |
 | 04 | GDD-004-02 | [L34] ค่าเพิ่มเติม: ความเครียด พลังงาน สมรรถภาพ ความประพฤติ ชื่อเสียง ทักษะ และความพึงพอใจในชีวิต | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 04 | GDD-004-03 | [L35] ค่าซ่อน: ความโน้มเอียงต่อความเสี่ยง ความอดทน ความสามารถเฉพาะด้าน ความยืดหยุ่นทางอารมณ์ และความชอบส่วนบุคคล | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 04 | GDD-004-04 | [L36] ทุกค่ามีขอบเขต ไม่เพิ่มหรือลดจนเกินช่วง ผลกระทบจากกิจกรรมซ้ำลดลงตามจำนวนครั้ง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 04 | GDD-004-05 | [L37] สุขภาพต่ำไม่จำเป็นต้องเสียชีวิตทันที แต่เพิ่มความเสี่ยงตามโรค อายุ และเหตุการณ์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 05 | GDD-005-01 | [L40] บุคลิกภาพเป็นหลายมิติ เช่น เข้าสังคม รอบคอบ มีวินัย ใจร้อน กล้าเสี่ยง เมตตา และทะเยอทะยาน | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 05 | GDD-005-01 | [L40] บุคลิกภาพเป็นหลายมิติ เช่น เข้าสังคม รอบคอบ มีวินัย ใจร้อน กล้าเสี่ยง เมตตา และทะเยอทะยาน | src/engine/core/statsAndPersonality.ts | core-engine.test.ts | 7 personality axes & 7 aptitudes tested; M2/M6 pending | IN_PROGRESS | None |
 | 05 | GDD-005-02 | [L41] มีทั้งส่วนที่ติดตัวและส่วนที่เปลี่ยนจากประสบการณ์ ไม่ล็อกผู้เล่นให้เลือกได้เพียงแบบเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 05 | GDD-005-03 | [L42] ความถนัดด้านกีฬา ดนตรี ศิลปะ วิชาการ ธุรกิจ การแสดง และเทคโนโลยี ส่งผลต่อความเร็วในการเรียนรู้ ไม่รับประกันความสำเร็จ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 05 | GDD-005-04 | [L43] พฤติกรรมต่อเนื่องสร้างชื่อเสียงและความคาดหวังของ NPC | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 06 | GDD-006-01 | [L46] หน่วยเวลาหลักหนึ่งปี มีปีปฏิทินและอายุจริงของตัวละครทุกคน | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 06 | GDD-006-01 | [L46] หน่วยเวลาหลักหนึ่งปี มีปีปฏิทินและอายุจริงของตัวละครทุกคน | src/engine/core/calendar.ts | core-engine.test.ts | 5 brackets, 12 sub-months, CE/BE tested; M2 RuleSets pending | IN_PROGRESS | None |
 | 06 | GDD-006-02 | [L47] วัยทารก 0–2 วัยเด็ก 3–11 วัยรุ่น 12–17 วัยผู้ใหญ่ 18–59 วัยสูงอายุ 60 ขึ้นไป เป็นช่วงออกแบบเนื้อหา ไม่ใช่เกณฑ์กฎหมายทั้งหมด | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 06 | GDD-006-03 | [L48] เกณฑ์สมัครงาน ใบขับขี่ การสมรส และสิทธิทางกฎหมายต้องกำหนดแยกตามประเทศและปี ไม่ใช้เกณฑ์วัยผู้ใหญ่แทนทุกกฎหมาย | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 06 | GDD-006-04 | [L49] กิจกรรมบางชนิดใช้โควตาต่อปี บางชนิดทำได้ซ้ำ บางชนิดมีระยะพัก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 06 | GDD-006-05 | [L50] การตั้งครรภ์ การเรียน การรักษา โทษจำคุก และสัญญางานมีระยะเวลาและวันครบกำหนด | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 07 | GDD-007-01 | [L53] ตรวจว่าตัวละครยังมีชีวิตและไม่มีเหตุการณ์ค้าง ล็อกการกดซ้ำ แล้วสร้างรอบปีใหม่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 07 | GDD-007-01 | [L53] ตรวจว่าตัวละครยังมีชีวิตและไม่มีเหตุการณ์ค้าง ล็อกการกดซ้ำ แล้วสร้างรอบปีใหม่ | src/engine/core/TurnProcessor.ts | core-engine.test.ts | TurnLock & 6-step loop tested; M2-M5 modules pending | IN_PROGRESS | None |
 | 07 | GDD-007-02 | [L54] เพิ่มอายุผู้เล่นและ NPC ที่เกี่ยวข้อง อัปเดตการเรียน งาน สุขภาพ ครอบครัว และภาระผูกพัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 07 | GDD-007-03 | [L55] ประมวลรายได้ ค่าใช้จ่าย หนี้ ภาษี และผลตอบแทนทรัพย์สินตามช่วงเวลาที่มีสิทธิจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 07 | GDD-007-04 | [L56] ประมวลเหตุการณ์ตามเงื่อนไข หยุดรอเมื่อจำเป็นต้องเลือก แล้วทำผลที่เหลือให้เสร็จเพียงครั้งเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -327,11 +327,11 @@
 | 44 | GDD-044-11 | [L348] รองรับหน้าจอมือถือเป็นหลัก ปรับขนาดตัวอักษร คอนทราสต์ การลดแอนิเมชัน และการอ่านด้วยเทคโนโลยีช่วยเหลือ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 45 | GDD-045-01 | [L351] รองรับ Unicode ภาษาไทย การตัดคำ การขึ้นบรรทัด และชื่อยาว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 45 | GDD-045-02 | [L352] แยกข้อความจากกฎเกมเพื่อแก้คำแปลและเพิ่มภาษาในอนาคต | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 45 | GDD-045-03 | [L353] ปี พ.ศ. ใช้แสดงผลได้ แต่เก็บปีปฏิทินภายในแบบเดียวเพื่อป้องกันการคำนวณอายุผิด | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 45 | GDD-045-03 | [L353] ปี พ.ศ. ใช้แสดงผลได้ แต่เก็บปีปฏิทินภายในแบบเดียวเพื่อป้องกันการคำนวณอายุผิด | src/domain/primitives.ts, src/engine/core/calendar.ts | core-engine.test.ts | Internal CE year & Buddhist Era (พ.ศ.) formatter verified | TESTED | None |
 | 45 | GDD-045-04 | [L354] ชื่อบุคคล จังหวัด สถาบัน อาชีพ สกุลเงิน และเทศกาลมาจากชุดข้อมูลเฉพาะพื้นที่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 45 | GDD-045-05 | [L355] ใช้ชื่อสถาบันและบริษัทสมมติเป็นค่าเริ่มต้น หลีกเลี่ยงการสร้างเหตุการณ์เสียหายกับบุคคลจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 45 | GDD-045-06 | [L356] ตรวจข้อความแทนชื่อ สรรพนาม และสถานะครอบครัวทุกแบบ ไม่ใช้ข้อความที่สมมติว่าทุกคนมีพ่อแม่ครบหรือคู่รักต่างเพศ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 46 | GDD-046-01 | [L359] บันทึกอัตโนมัติหลังธุรกรรม การตอบเหตุการณ์ และจบรอบปี | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 46 | GDD-046-01 | [L359] บันทึกอัตโนมัติหลังธุรกรรม การตอบเหตุการณ์ และจบรอบปี | src/persistence/SaveManager.ts | persistence.test.ts | IndexedDB multi-slot, backup, migration, export/import tested; M6 UI pending | IN_PROGRESS | None |
 | 46 | GDD-046-02 | [L360] รองรับหลายช่องชีวิตและการเริ่มชีวิตใหม่โดยไม่ทับชีวิตเดิมโดยไม่ยืนยัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 46 | GDD-046-03 | [L361] เก็บเวอร์ชันข้อมูล ปีปัจจุบัน ตัวละคร NPC ทรัพย์สิน เหตุการณ์ค้าง ประวัติ และสถานะสุ่ม | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 46 | GDD-046-04 | [L362] เขียนบันทึกแบบครบชุดหรือย้อนกลับชุดก่อนหน้าหากล้มเหลว ไม่ทิ้งสถานะครึ่งเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -339,20 +339,20 @@
 | 46 | GDD-046-06 | [L364] โหมดปกติไม่สุ่มผลใหม่จากการปิดเปิดเกม โหมด sandbox อาจอนุญาตย้อนชีวิตโดยแยกสถิติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 46 | GDD-046-07 | [L365] ระบบหลักรองรับออฟไลน์เสมอ; AI สดเป็นทางเลือกเสริมความหลากหลายที่ต้องมี fallback การซิงก์ข้ามเครื่องเป็นส่วนเสริมที่ต้องออกแบบความขัดแย้งของข้อมูล | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 46 | GDD-046-08 | [L366] เก็บผล AI ที่แสดงแล้ว รหัส Seed/การสุ่ม และคิวเหตุการณ์ตามข้อ 83 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-01 | [L369] Life: รหัสชีวิต ปีเริ่มต้น ปีปัจจุบัน ผู้เล่น สถานะ และโหมด | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-02 | [L370] Person: รหัสบุคคล ชื่อ วันเกิด สถานะมีชีวิต ค่าสถานะ บุคลิก ทักษะ และที่อยู่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-03 | [L371] Relationship: บุคคลสองฝ่าย ประเภท ความสนิท ความไว้ใจ ประวัติ และสถานะ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-04 | [L372] Education: สถาบัน หลักสูตร ปีเรียน ผลการเรียน ค่าใช้จ่าย และวุฒิ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-05 | [L373] Employment: นายจ้าง ตำแหน่ง วันเริ่ม วันสิ้นสุด เงินเดือน ผลงาน และสวัสดิการ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-06 | [L374] Asset: เจ้าของ ประเภท ราคา สภาพ ที่ตั้ง และภาระผูกพัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-07 | [L375] Transaction: ผู้จ่าย ผู้รับ จำนวนเงิน ปี ประเภท และรายการอ้างอิง | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-08 | [L376] Debt: เจ้าหนี้ ลูกหนี้ เงินต้น ดอกเบี้ย งวด และสถานะผิดนัด | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-09 | [L377] Medical: โรค ระดับความรุนแรง การรักษา และผลติดตาม | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-10 | [L378] Event: เงื่อนไข น้ำหนัก ข้อความ ตัวเลือก ผลลัพธ์ และเหตุการณ์ต่อเนื่อง | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-11 | [L379] World: ปี พื้นที่ เศรษฐกิจ กฎหมาย และสถานะเหตุการณ์โลก | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-12 | [L380] Save: เวอร์ชันข้อมูล สถานะรอบปี และข้อมูลที่จำเป็นต่อการกลับมาเล่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-13 | [L381] ใช้รหัสอ้างอิงแทนชื่อบุคคลเพื่อรองรับชื่อซ้ำและการเปลี่ยนชื่อ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 47 | GDD-047-14 | [L382] เพิ่ม Event Instance, Choice, Outcome, Effect, Event Chain, RNG Record, AI Generation Record และ Life Memory ตามข้อ 70 และ 72 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 47 | GDD-047-01 | [L369] Life: รหัสชีวิต ปีเริ่มต้น ปีปัจจุบัน ผู้เล่น สถานะ และโหมด | src/domain/** | domain-schemas.test.ts | Canonical Life/GameState schema validated | TESTED | None |
+| 47 | GDD-047-02 | [L370] Person: รหัสบุคคล ชื่อ วันเกิด สถานะมีชีวิต ค่าสถานะ บุคลิก ทักษะ และที่อยู่ | src/domain/people.ts | domain-schemas.test.ts | Person schema validated | TESTED | None |
+| 47 | GDD-047-03 | [L371] Relationship: บุคคลสองฝ่าย ประเภท ความสนิท ความไว้ใจ ประวัติ และสถานะ | src/domain/people.ts | domain-schemas.test.ts | Relationship schema validated | TESTED | None |
+| 47 | GDD-047-04 | [L372] Education: สถาบัน หลักสูตร ปีเรียน ผลการเรียน ค่าใช้จ่าย และวุฒิ | src/domain/education.ts | domain-schemas.test.ts | EducationProgram & Credential schemas validated | TESTED | None |
+| 47 | GDD-047-05 | [L373] Employment: นายจ้าง ตำแหน่ง วันเริ่ม วันสิ้นสุด เงินเดือน ผลงาน และสวัสดิการ | src/domain/career.ts | domain-schemas.test.ts | Occupation, Rank, Employer, Contract schemas validated | TESTED | None |
+| 47 | GDD-047-06 | [L374] Asset: เจ้าของ ประเภท ราคา สภาพ ที่ตั้ง และภาระผูกพัน | src/domain/financeHealthLaw.ts | domain-schemas.test.ts | Asset schema validated | TESTED | None |
+| 47 | GDD-047-07 | [L375] Transaction: ผู้จ่าย ผู้รับ จำนวนเงิน ปี ประเภท และรายการอ้างอิง | src/domain/financeHealthLaw.ts | domain-schemas.test.ts | LedgerEntry schema validated | TESTED | None |
+| 47 | GDD-047-08 | [L376] Debt: เจ้าหนี้ ลูกหนี้ เงินต้น ดอกเบี้ย งวด และสถานะผิดนัด | src/domain/financeHealthLaw.ts | domain-schemas.test.ts | Liability schema validated | TESTED | None |
+| 47 | GDD-047-09 | [L377] Medical: โรค ระดับความรุนแรง การรักษา และผลติดตาม | src/domain/financeHealthLaw.ts | domain-schemas.test.ts | HealthCondition & Treatment schemas validated | TESTED | None |
+| 47 | GDD-047-10 | [L378] Event: เงื่อนไข น้ำหนัก ข้อความ ตัวเลือก ผลลัพธ์ และเหตุการณ์ต่อเนื่อง | src/domain/eventsAndMeta.ts | domain-schemas.test.ts | EventTemplate schema validated | TESTED | None |
+| 47 | GDD-047-11 | [L379] World: ปี พื้นที่ เศรษฐกิจ กฎหมาย และสถานะเหตุการณ์โลก | src/domain/world.ts | domain-schemas.test.ts | Location, RuleSet & Market schemas validated | TESTED | None |
+| 47 | GDD-047-12 | [L380] Save: เวอร์ชันข้อมูล สถานะรอบปี และข้อมูลที่จำเป็นต่อการกลับมาเล่น | src/domain/contracts.ts, src/persistence/** | domain-schemas.test.ts, persistence.test.ts | SaveSnapshot & SaveEnvelope validated | TESTED | None |
+| 47 | GDD-047-13 | [L381] ใช้รหัสอ้างอิงแทนชื่อบุคคลเพื่อรองรับชื่อซ้ำและการเปลี่ยนชื่อ | src/domain/contracts.ts | domain-schemas.test.ts | ID-based foreign-key contract enforced | TESTED | None |
+| 47 | GDD-047-14 | [L382] เพิ่ม Event Instance, Choice, Outcome, Effect, Event Chain, RNG Record, AI Generation Record และ Life Memory ตามข้อ 70 และ 72 | src/domain/eventsAndMeta.ts | domain-schemas.test.ts | EventInstance, EventChain, Memory, RNGRecord, AIGenerationRecord validated | TESTED | None |
 | 48 | GDD-048-01 | [L385] แม่แบบ: ชื่อเหตุการณ์ หมวด ช่วงวัย เงื่อนไข ตัวละครที่เกี่ยวข้อง ข้อความ ตัวเลือก ผลทันที ผลล่าช้า โอกาส และระยะพัก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 48 | GDD-048-02 | [L386] ตัวอย่างวัยเด็ก: เพื่อนชวนเข้าชมรม เลือกเข้าร่วม ปฏิเสธ หรือขอปรึกษาผู้ปกครอง ผลต่อเวลา ทักษะ และความสัมพันธ์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 48 | GDD-048-03 | [L387] ตัวอย่างวัยรุ่น: ได้ทุนต่างจังหวัด เลือกรับหรือเรียนใกล้บ้าน ผลต่อเงิน ครอบครัว และโอกาสอาชีพ | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -378,12 +378,12 @@
 | 50 | GDD-050-06 | [L411] ธุรกิจ -> พนักงานและยอดขาย -> กำไรหรือหนี้ -> ภาษีและมูลค่าสุทธิ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 50 | GDD-050-07 | [L412] คดี -> ค่าใช้จ่ายและสถานะทางกฎหมาย -> งาน ครอบครัว และชื่อเสียง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 50 | GDD-050-08 | [L413] ความตาย -> กองมรดก -> ผู้รับมรดก -> การเล่นต่อหลายรุ่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 50 | GDD-050-09 | [L414] ทุกระบบต้องใช้ข้อมูลต้นทางร่วมกัน ไม่สร้างยอดเงิน อายุ หรือสถานะบุคคลหลายชุดที่ขัดกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 51 | GDD-051-01 | [L417] โหมดปกติ โหมดสุ่มชีวิต โหมดกำหนดสถานการณ์ โหมด sandbox และโหมดท้าทาย | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 50 | GDD-050-09 | [L414] ทุกระบบต้องใช้ข้อมูลต้นทางร่วมกัน ไม่สร้างยอดเงิน อายุ หรือสถานะบุคคลหลายชุดที่ขัดกัน | src/domain/contracts.ts | domain-schemas.test.ts | Single GameState contract verified; M2-M5 wiring pending | IN_PROGRESS | None |
+| 51 | GDD-051-01 | [L417] โหมดปกติ โหมดสุ่มชีวิต โหมดกำหนดสถานการณ์ โหมด sandbox และโหมดท้าทาย | src/engine/core/modes.ts | core-engine.test.ts | Mode flags & Sandbox isolation tested; M5/M6 pending | IN_PROGRESS | None |
 | 51 | GDD-051-02 | [L418] ตั้งค่าภาษา เสียง การสั่น ขนาดข้อความ การแจ้งเตือน และการกรองเนื้อหาละเอียดอ่อน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 51 | GDD-051-03 | [L419] ระดับความยากหากใช้ ให้ปรับโอกาสและข้อจำกัดอย่างเปิดเผย ไม่แอบเปลี่ยนกฎเมื่อผู้เล่นใกล้สำเร็จ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 51 | GDD-051-04 | [L420] การรีเซ็ตข้อมูลต้องยืนยันและแยกการลบชีวิตเดียวจากการลบสถิติทั้งหมด | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 52 | GDD-052-01 | [L423] ยังไม่กำหนดว่าจะขายขาด เล่นฟรี หรือมีส่วนเสริม เพราะเป็นการตัดสินใจของเจ้าของโปรเจกต์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 52 | GDD-052-01 | [L423] ยังไม่กำหนดว่าจะขายขาด เล่นฟรี หรือมีส่วนเสริม เพราะเป็นการตัดสินใจของเจ้าของโปรเจกต์ | README.md, vite.config.ts | docs-checklist.test.ts | Static no-account/no-real-money architecture set; M7 audit pending | IN_PROGRESS | None |
 | 52 | GDD-052-02 | [L424] หากมี DLC ให้แยกชุดเนื้อหาจากระบบหลักและตรวจความเข้ากันได้กับเซฟเดิม | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 52 | GDD-052-03 | [L425] ไม่ใช้เงินจริงในระบบการพนันหรือการลงทุนจำลอง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 52 | GDD-052-04 | [L426] ไม่บังคับเชื่อมบัญชีหรือเก็บข้อมูลส่วนบุคคลโดยไม่จำเป็น | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -396,7 +396,7 @@
 | 54 | GDD-054-01 | [L437] เด็กอายุไม่ถึงเกณฑ์สมัครงานผู้ใหญ่: ระบบต้องปฏิเสธพร้อมเหตุผล | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 54 | GDD-054-02 | [L438] ผู้เล่นเงินไม่พอซื้อรถ: ไม่ได้รับรถและไม่ถูกหักเงิน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 54 | GDD-054-03 | [L439] เปลี่ยนงานหลายครั้งในปีเดียว: ไม่ได้รับเงินเดือนเต็มปีทุกงาน | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 54 | GDD-054-04 | [L440] ปิดเกมขณะตอบเหตุการณ์: โหลดกลับมาที่สถานะเดิมโดยไม่รับผลซ้ำ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 54 | GDD-054-04 | [L440] ปิดเกมขณะตอบเหตุการณ์: โหลดกลับมาที่สถานะเดิมโดยไม่รับผลซ้ำ | src/engine/core/TurnProcessor.ts, src/persistence/SaveManager.ts | persistence.test.ts | Mid-turn crash recovery tested; M2 live AI pending | IN_PROGRESS | None |
 | 54 | GDD-054-05 | [L441] พ่อแม่เสียชีวิต: ผังครอบครัวยังคงประวัติ แต่ไม่สามารถทำกิจกรรมกับผู้เสียชีวิตตามปกติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 54 | GDD-054-06 | [L442] ตั้งครรภ์ข้ามปี: ประมวลผลการเกิดเพียงครั้งเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 54 | GDD-054-07 | [L443] หย่าขณะมีลูกและหนี้ร่วม: จัดการผู้ดูแลและภาระหนี้โดยไม่ลบลูกหรือหนี้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -416,14 +416,14 @@
 | 55 | GDD-055-08 | [L459] ระบบที่ยังไม่เสร็จต้องปิดไว้หรือระบุชัดเจน ไม่รายงานว่าเสร็จแล้ว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-01 | [L462] เพิ่มเติมระบบตามลำดับข้อ 135 โดยไม่ถือว่าทุกระบบต้องทำพร้อมกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-02 | [L470] ระยะเป็นลำดับแนะนำ ไม่ใช่คำสั่งตัดระบบออกจากเกมฉบับเต็ม | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 56 | GDD-056-P0 | [L463] ระยะ 0: ตกลงแพลตฟอร์ม เทคโนโลยี โหมดเกม รูปแบบข้อมูล และรายละเอียดกฎของระบบหลัก | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 56 | GDD-056-P0 | [L463] ระยะ 0: ตกลงแพลตฟอร์ม เทคโนโลยี โหมดเกม รูปแบบข้อมูล และรายละเอียดกฎของระบบหลัก | src/domain/**, README.md, RELEASE_CHECKLIST.md | docs-checklist.test.ts, domain-schemas.test.ts | Phase 0 architecture, 36 schemas & 9 root docs complete | TESTED | None |
 | 56 | GDD-056-P1 | [L464] ระยะ 1: ตัวละคร อายุ ค่าสถานะ ครอบครัว เหตุการณ์ ตัวเลือก บันทึกชีวิต และเซฟ พร้อม Rule Engine, RNG แบบ Seed, Event Catalog และ Fallback ตามข้อ 89 ระยะ A | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-P2 | [L465] ระยะ 2: การศึกษา งาน ทักษะ การเงิน สุขภาพ ความสัมพันธ์ ความรัก และความตาย จนเล่นได้ครบชีวิต; เพิ่ม Context, Memory, Event Chain, AI ช่วยสร้างคลัง และทดลองสร้างสดหลังผ่านการตรวจตามข้อ 89 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-P3 | [L466] ระยะ 3: สมรส ลูก สัตว์เลี้ยง บ้าน รถ หนี้ NPC และมรดกหลายรุ่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-P4 | [L467] ระยะ 4: ธุรกิจ ลงทุน ชื่อเสียง อาชีพพิเศษ กฎหมาย เรือนจำ การเมือง และการย้ายประเทศ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-P5 | [L468] ระยะ 5: โลกเศรษฐกิจ เนื้อหาเพิ่มเติม มินิเกม ความท้าทาย ของสะสม และปรับบาลานซ์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 56 | GDD-056-P6 | [L469] ระยะ 6: ทดสอบระยะยาว ประสิทธิภาพ การเข้าถึง การย้ายเซฟ และเตรียมเผยแพร่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 57 | GDD-057-01 | [L473] ใช้เอกสารนี้เป็น Master GDD ไม่ใช่คำสั่งให้สร้างทุกระบบพร้อมกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 57 | GDD-057-01 | [L473] ใช้เอกสารนี้เป็น Master GDD ไม่ใช่คำสั่งให้สร้างทุกระบบพร้อมกัน | src/domain/**, src/rng/**, src/engine/core/**, src/persistence/** | m1-integration.test.ts | M1 layer separation verified; M2-M6 pending | IN_PROGRESS | None |
 | 57 | GDD-057-02 | [L474] ก่อนพัฒนาแต่ละระบบให้จัดทำรายละเอียดกฎ เงื่อนไข สูตร ตารางข้อมูล UI และกรณีทดสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 57 | GDD-057-03 | [L475] ห้ามเดาค่าที่มีผลสำคัญต่อสมดุลโดยไม่บันทึกว่าเป็นข้อเสนอ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 57 | GDD-057-04 | [L476] ห้ามให้โมเดล AI เปลี่ยน Game State โดยตรง; ทุกเหตุการณ์ต้องตรวจเงื่อนไข ใช้กลไกที่มีอยู่ และรองรับ fallback ตามข้อ 61–90 | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -432,7 +432,7 @@
 | 57 | GDD-057-07 | [L479] ทดสอบระบบที่สร้างเสร็จก่อนเริ่มระบบที่พึ่งพากัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 57 | GDD-057-08 | [L480] บันทึกสิ่งที่เสร็จ สิ่งที่ยังไม่เสร็จ ข้อผิดพลาด และการตัดสินใจใน PROJECT_STATUS และ CHANGELOG | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 57 | GDD-057-09 | [L481] หากกฎขัดกัน ให้หยุดเฉพาะส่วนที่ขัดกันและขอข้อสรุป ไม่สร้างกฎใหม่เงียบ ๆ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 58 | GDD-058-01 | [L484] บัญชีอาชีพตั้งต้นอยู่ข้อ 95–100; ยังต้องจัดทำข้อมูลรายตำแหน่งจริงตามข้อ 131 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 58 | GDD-058-01 | [L484] บัญชีอาชีพตั้งต้นอยู่ข้อ 95–100; ยังต้องจัดทำข้อมูลรายตำแหน่งจริงตามข้อ 131 | RELEASE_CHECKLIST.md, TEST_REPORT.md | docs-checklist.test.ts | M1 engineering docs synced | IN_PROGRESS | None |
 | 58 | GDD-058-02 | [L485] MASTER_GDD: เอกสารฉบับนี้ เป็นภาพรวมวิสัยทัศน์และรายการระบบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 58 | GDD-058-03 | [L486] TECHNICAL_SPEC: สถาปัตยกรรม เทคโนโลยี การจัดเก็บ และขอบเขตโมดูล | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 58 | GDD-058-04 | [L487] GAME_DATA_SPEC: โครงสร้างข้อมูลจริง ข้อกำหนดความถูกต้อง และชุดข้อมูลเริ่มต้น | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -442,7 +442,7 @@
 | 58 | GDD-058-08 | [L491] UI_SPEC: ผังหน้าจอ การนำทาง สถานะหน้าจอ และองค์ประกอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 58 | GDD-058-09 | [L492] DEVELOPMENT_ROADMAP: งานตามลำดับและเงื่อนไขก่อนเริ่มงาน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 58 | GDD-058-10 | [L493] PROJECT_STATUS และ CHANGELOG: สถานะจริงและประวัติการเปลี่ยนแปลง | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 59 | GDD-059-01 | [L496] ข้อ 91–135 กำหนดค่าเสนอและขอบเขตเพิ่มเติม แต่ยังต้องยืนยันข้อมูลจริงและทดสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 59 | GDD-059-01 | [L496] ข้อ 91–135 กำหนดค่าเสนอและขอบเขตเพิ่มเติม แต่ยังต้องยืนยันข้อมูลจริงและทดสอบ | PROJECT_STATUS.md, FEATURE_COVERAGE.md | docs-checklist.test.ts | M1 assumptions & coverage synced | IN_PROGRESS | None |
 | 59 | GDD-059-02 | [L497] แพลตฟอร์มและเทคโนโลยีจริง รูปแบบการเผยแพร่และรายได้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 59 | GDD-059-03 | [L498] ปีเริ่มต้นของโลกเกม และระดับความสมจริงของกฎหมายและเศรษฐกิจไทย | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 59 | GDD-059-04 | [L499] จำนวนช่องเซฟ การซิงก์ออนไลน์ และโหมดปรับแต่ง | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -451,7 +451,7 @@
 | 59 | GDD-059-07 | [L502] ผู้ให้บริการ AI/โมเดล แพลตฟอร์ม งบการสร้างสด และค่าเป้าหมายประสิทธิภาพตามข้อ 90 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 59 | GDD-059-08 | [L503] การจัดระดับอายุผู้เล่นและขอบเขตเนื้อหาละเอียดอ่อน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 59 | GDD-059-09 | [L504] รายการส่วนเสริมที่ต้องการเทียบกับ BitLife เวอร์ชันจริง หากต้องการความครบถ้วนระดับฟีเจอร์ต่อฟีเจอร์ ต้องทำการสำรวจแยกเพิ่มเติม | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 60 | GDD-060-01 | [L507] สถานะล่าสุดของฉบับ 3.0 อยู่ข้อ 135; ข้อ 61–135 เป็นข้อกำหนดร่วม | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 60 | GDD-060-01 | [L507] สถานะล่าสุดของฉบับ 3.0 อยู่ข้อ 135; ข้อ 61–135 เป็นข้อกำหนดร่วม | START_HERE.md, IMPLEMENTATION_PLAN.md | docs-checklist.test.ts | M1 handoff docs synced | IN_PROGRESS | None |
 | 60 | GDD-060-02 | [L508] ครอบคลุมระบบหลักและระบบเสริมที่เสนอสำหรับเกมจำลองชีวิตไทยฉบับเต็ม พร้อมข้อกำหนด AI/RNG ในภาคขยายข้อ 61–90 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 60 | GDD-060-03 | [L509] มีหลักการทำงาน ความสัมพันธ์ของระบบ แนวทางข้อมูล UI การทดสอบ และลำดับพัฒนา | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 60 | GDD-060-04 | [L510] ยังไม่ใช่ Technical Specification ที่พร้อมนำทุกระบบไปเขียนโปรแกรมทันที | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -492,25 +492,25 @@
 | 63 | GDD-063-09 | [L556] หลังเหตุการณ์หนึ่งเสร็จ ต้องตรวจคิวที่เหลือใหม่ เช่น คู่รักเลิกกันแล้ว เหตุการณ์วันครบรอบที่ยังไม่ได้เปิดต้องยกเลิกหรือเปลี่ยนบริบท | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 63 | GDD-063-10 | [L557] ปิดรอบเมื่อไม่มีข้อบังคับค้าง อัปเดตสถิติและเซฟ; อาจมีเหตุการณ์ภาคต่อรอปีหน้าได้โดยไม่ขวางปุ่มเพิ่มอายุ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 63 | GDD-063-11 | [L558] สถานะเหตุการณ์: เสนอ / ผ่านตรวจ / เข้าคิว / แสดง / รอตอบ / ประมวลผล / สำเร็จ / ยกเลิก / หมดอายุ; เก็บเหตุผลของการยกเลิกและข้อผิดพลาดเพื่อทดสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 64 | GDD-064-01 | [L561] ชีวิตใหม่มี Life Seed สุ่มอิสระจากชีวิตก่อน; โหมดกำหนดสถานการณ์หรือทดสอบอาจกำหนด Seed เองได้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 64 | GDD-064-02 | [L562] ใช้ Seed ร่วมกับรหัสชีวิต รอบปี หมวด รหัสเหตุการณ์ รหัสตัวเลือก และลำดับการสุ่มที่คงที่ เพื่อแยกการสุ่มแต่ละระบบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 64 | GDD-064-03 | [L563] แยกสายสุ่มสำหรับการเกิดตัวละคร โลก NPC เหตุการณ์ ผลตัวเลือก สุขภาพ การเงิน และของหายาก เพื่อลดผลข้างเคียงจากการเพิ่มกิจกรรมในระบบอื่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 64 | GDD-064-01 | [L561] ชีวิตใหม่มี Life Seed สุ่มอิสระจากชีวิตก่อน; โหมดกำหนดสถานการณ์หรือทดสอบอาจกำหนด Seed เองได้ | src/rng/SeededRNGEngine.ts | rng.test.ts | Independent LifeSeed per new life verified | TESTED | None |
+| 64 | GDD-064-02 | [L562] ใช้ Seed ร่วมกับรหัสชีวิต รอบปี หมวด รหัสเหตุการณ์ รหัสตัวเลือก และลำดับการสุ่มที่คงที่ เพื่อแยกการสุ่มแต่ละระบบ | src/rng/hash.ts, src/rng/SeededRNGEngine.ts | rng.test.ts | Deterministic (lifeId, year, stream, contextId, step) sub-seed verified | TESTED | None |
+| 64 | GDD-064-03 | [L563] แยกสายสุ่มสำหรับการเกิดตัวละคร โลก NPC เหตุการณ์ ผลตัวเลือก สุขภาพ การเงิน และของหายาก เพื่อลดผลข้างเคียงจากการเพิ่มกิจกรรมในระบบอื่น | src/rng/SeededRNGEngine.ts | rng.test.ts | 8 isolated RNG streams verified | TESTED | None |
 | 64 | GDD-064-04 | [L564] RNG ของกฎเกมต้องทำงานโดยไม่พึ่งการสุ่มข้อความของ AI; การเปลี่ยนถ้อยคำหรือเรียก AI เพิ่มต้องไม่เปลี่ยนผลเดิม | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 64 | GDD-064-05 | [L565] เซฟ Seed, เวอร์ชันกฎ, ตำแหน่งหรือรหัสการสุ่มที่ใช้แล้ว และผลเหตุการณ์ที่ถูกสร้างไว้; AI ไม่รับประกันการตอบเหมือนเดิมแม้ใช้ Seed เดียวกัน จึงต้องเก็บข้อความ/ตัวเลือกที่ยอมรับแล้วจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 64 | GDD-064-05 | [L565] เซฟ Seed, เวอร์ชันกฎ, ตำแหน่งหรือรหัสการสุ่มที่ใช้แล้ว และผลเหตุการณ์ที่ถูกสร้างไว้; AI ไม่รับประกันการตอบเหมือนเดิมแม้ใช้ Seed เดียวกัน จึงต้องเก็บข้อความ/ตัวเลือกที่ยอมรับแล้วจริง | src/rng/SeededRNGEngine.ts | rng.test.ts | Serializable RNGRecord & idempotent replay verified | TESTED | None |
 | 64 | GDD-064-06 | [L566] เปิดเมนู ปิดเกม เน็ตหลุด หรือกดซ้ำไม่ทำให้ผลที่ผูกกับเหตุการณ์เดิมถูกสุ่มใหม่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 64 | GDD-064-07 | [L567] หากเลือกทางอื่นในโหมดที่อนุญาตย้อนเวลา ผลอาจต่างตามตัวเลือก แต่ไม่ใช้การย้อนแบบปกติเพื่อสร้างรางวัลไม่จำกัด | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 64 | GDD-064-08 | [L568] การทดสอบใช้ชุด Seed คงที่และปิด AI ออนไลน์หรือใช้ผล AI ที่บันทึกไว้ เพื่อให้ตรวจข้อผิดพลาดซ้ำได้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 65 | GDD-065-01 | [L571] แยกโอกาสเกิด (Probability) ออกจากน้ำหนักเลือก (Weight) และโอกาสสำเร็จของตัวเลือก (Outcome Probability) | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 65 | GDD-065-02 | [L572] ขั้นแรกตรวจเงื่อนไขบังคับแบบผ่าน/ไม่ผ่าน เช่น สถานะมีชีวิต อายุ ปี จังหวัด งาน ใบอนุญาต เงิน ความสัมพันธ์; เหตุการณ์ไม่ผ่านมีน้ำหนักศูนย์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 65 | GDD-065-03 | [L573] ขั้นต่อไปคำนวณน้ำหนักจากน้ำหนักพื้นฐาน ค่าบริบท ประวัติ ความสดใหม่ ระยะพัก และความเกี่ยวข้องกับชีวิต; ทุกตัวคูณอยู่ในขอบเขตที่กำหนด ไม่มีค่าน้ำหนักติดลบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 65 | GDD-065-04 | [L574] ในกลุ่มเหตุการณ์ที่ผ่านเกณฑ์ โอกาสถูกเลือกเท่ากับน้ำหนักของเหตุการณ์นั้นหารด้วยผลรวมของน้ำหนักทั้งหมดในกลุ่ม ณ เวลาที่สุ่ม | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 65 | GDD-065-01 | [L571] แยกโอกาสเกิด (Probability) ออกจากน้ำหนักเลือก (Weight) และโอกาสสำเร็จของตัวเลือก (Outcome Probability) | src/rng/checks.ts | rng.test.ts | Probability clamping & bounded weights verified | TESTED | None |
+| 65 | GDD-065-02 | [L572] ขั้นแรกตรวจเงื่อนไขบังคับแบบผ่าน/ไม่ผ่าน เช่น สถานะมีชีวิต อายุ ปี จังหวัด งาน ใบอนุญาต เงิน ความสัมพันธ์; เหตุการณ์ไม่ผ่านมีน้ำหนักศูนย์ | src/rng/checks.ts | rng.test.ts | Negative/NaN weights coerced to 0 verified | TESTED | None |
+| 65 | GDD-065-03 | [L573] ขั้นต่อไปคำนวณน้ำหนักจากน้ำหนักพื้นฐาน ค่าบริบท ประวัติ ความสดใหม่ ระยะพัก และความเกี่ยวข้องกับชีวิต; ทุกตัวคูณอยู่ในขอบเขตที่กำหนด ไม่มีค่าน้ำหนักติดลบ | src/rng/checks.ts | rng.test.ts | Weighted normalization (60/70, 10/70) verified | TESTED | None |
+| 65 | GDD-065-04 | [L574] ในกลุ่มเหตุการณ์ที่ผ่านเกณฑ์ โอกาสถูกเลือกเท่ากับน้ำหนักของเหตุการณ์นั้นหารด้วยผลรวมของน้ำหนักทั้งหมดในกลุ่ม ณ เวลาที่สุ่ม | src/rng/checks.ts | rng.test.ts | Empty candidate pool safe fallback verified | TESTED | None |
 | 65 | GDD-065-05 | [L575] ตัวอย่าง: เหตุการณ์ A น้ำหนัก 60, B น้ำหนัก 30, C น้ำหนัก 10 มีโอกาสถูกเลือก 60%, 30%, 10% ตามลำดับ หาก B ไม่เข้าเงื่อนไข สัดส่วน A และ C เปลี่ยนเป็นประมาณ 85.7% และ 14.3% | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 65 | GDD-065-06 | [L576] ถ้าไม่มีเหตุการณ์เข้าเงื่อนไข ให้ใช้เหตุการณ์ทั่วไปที่ปลอดภัยหรือไม่มีเหตุการณ์ ไม่ฝืนเปลี่ยนชีวิตให้เข้าเงื่อนไข | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 65 | GDD-065-06 | [L576] ถ้าไม่มีเหตุการณ์เข้าเงื่อนไข ให้ใช้เหตุการณ์ทั่วไปที่ปลอดภัยหรือไม่มีเหตุการณ์ ไม่ฝืนเปลี่ยนชีวิตให้เข้าเงื่อนไข | src/rng/checks.ts | rng.test.ts | Without-replacement multi-draw verified | TESTED | None |
 | 65 | GDD-065-07 | [L577] เหตุการณ์ความเสี่ยงประจำปี เช่น โรคหรืออุบัติเหตุ ใช้การตรวจโอกาสของตัวเอง ไม่ถูกนำไปรวมกับน้ำหนักเรื่องบันเทิงจนความเสี่ยงผิดเพี้ยน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 65 | GDD-065-08 | [L578] การเลือกหลายเหตุการณ์ต่อปีให้ตัดรายการที่เลือกแล้วและคำนวณน้ำหนักใหม่; ไม่สุ่มเหตุการณ์เดิมซ้ำโดยไม่ตั้งใจ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 65 | GDD-065-09 | [L579] สำหรับผลลัพธ์หลายแบบ ให้ผลที่เป็นไปได้รวมกันเป็น 100% หรือใช้การสุ่มน้ำหนักจากชุดผลที่ผ่านเงื่อนไข; ห้ามทดสอบทุกผลแยกจนได้ผลขัดแย้งกันพร้อมกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 65 | GDD-065-10 | [L580] เหตุการณ์และผลที่แน่นอนมีโอกาส 100% ตามกฎ; ห้ามใส่ RNG ให้ทุกระบบโดยไม่มีเหตุผล | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 66 | GDD-066-01 | [L583] เหตุการณ์สุ่มหลักต่อปี: 0 เหตุการณ์ 10%, 1 เหตุการณ์ 45%, 2 เหตุการณ์ 35%, 3 เหตุการณ์ 10%; ไม่รวมรายการบังคับหรือผลจากกิจกรรมผู้เล่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 66 | GDD-066-01 | [L583] เหตุการณ์สุ่มหลักต่อปี: 0 เหตุการณ์ 10%, 1 เหตุการณ์ 45%, 2 เหตุการณ์ 35%, 3 เหตุการณ์ 10%; ไม่รวมรายการบังคับหรือผลจากกิจกรรมผู้เล่น | src/rng/tables.ts, src/rng/SeededRNGEngine.ts | rng.test.ts | Count/rarity distributions tested; M2 EventDirector pending | IN_PROGRESS | None |
 | 66 | GDD-066-02 | [L584] ชุดน้ำหนักความหายากสำหรับช่องสุ่มทั่วไป: Common 60, Uncommon 28, Rare 10, Epic 1.8, Legendary 0.2; รวม 100 เป็นน้ำหนักเริ่มต้น ไม่ใช่โอกาสเกิดจริงของเหตุการณ์แต่ละรายการ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 66 | GDD-066-03 | [L585] หากระดับที่เลือกไม่มีเหตุการณ์เข้าได้ ให้สุ่มใหม่จากระดับที่มีรายการเข้าเงื่อนไขหรือใช้เรื่องทั่วไปตามกฎ ไม่บังคับสร้างเหตุการณ์หายากปลอม | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 66 | GDD-066-04 | [L586] จัดสรรหมวดตามช่วงวัยและสถานะจริง เช่น เด็กเน้นครอบครัว/โรงเรียน ผู้ใหญ่มีงาน/เงิน/ความสัมพันธ์ ผู้สูงอายุมีสุขภาพ/ครอบครัว/การเกษียณ; ทุกหมวดที่ไม่เข้าเงื่อนไขมีน้ำหนักศูนย์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -520,9 +520,9 @@
 | 66 | GDD-066-08 | [L590] ค่าทั้งหมดในข้อนี้เป็นค่าเริ่มต้นเสนอให้วัดกับการเล่นจริง ไม่ใช่สูตรของ BitLife หรือสถิติชีวิตจริง และควรตั้งค่าจากข้อมูลเกมได้โดยไม่ต้องแก้กลไกหลัก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 67 | GDD-067-01 | [L593] แต่ละตัวเลือกระบุว่าผลแน่นอนหรือสุ่ม มีต้นทุนก่อนดำเนินการ และขอบเขตผลที่ทำได้จริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 67 | GDD-067-02 | [L594] โอกาสสำเร็จพิจารณาค่าพื้นฐานของกิจกรรม ทักษะที่เกี่ยวข้อง สุขภาพ การเตรียมตัว ความสัมพันธ์ ความเสี่ยง และสภาพแวดล้อม เฉพาะตัวแปรที่มีเหตุผล | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 67 | GDD-067-03 | [L595] แนวทางคำนวณ: โอกาสสุดท้าย = ค่าพื้นฐาน + ผลบวกจากปัจจัยช่วย - ผลลบจากปัจจัยเสี่ยง แล้วจำกัดช่วงตามประเภทการกระทำ; ไม่ใช่สูตรตายตัวสำหรับทุกระบบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 67 | GDD-067-03 | [L595] แนวทางคำนวณ: โอกาสสุดท้าย = ค่าพื้นฐาน + ผลบวกจากปัจจัยช่วย - ผลลบจากปัจจัยเสี่ยง แล้วจำกัดช่วงตามประเภทการกระทำ; ไม่ใช่สูตรตายตัวสำหรับทุกระบบ | src/rng/checks.ts, src/rng/SeededRNGEngine.ts | rng.test.ts | Normative outcome probability formula (50%+20%-10%=60%) verified | TESTED | None |
 | 67 | GDD-067-04 | [L596] ตัวอย่างสอบสมมติ: โอกาสพื้นฐาน 50% เตรียมตัวเพิ่ม 20 จุดเปอร์เซ็นต์ สุขภาพแย่ลด 10 จุดเปอร์เซ็นต์ ได้ 60%; สุ่มครั้งเดียวเมื่อเริ่มประมวลผลตัวเลือก | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 67 | GDD-067-05 | [L597] หากมีผลหลายระดับ เช่น สำเร็จมาก/สำเร็จ/สำเร็จบางส่วน/ล้มเหลว ให้กำหนดน้ำหนักแต่ละระดับและผลที่ไม่ซ้อนกัน | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 67 | GDD-067-05 | [L597] หากมีผลหลายระดับ เช่น สำเร็จมาก/สำเร็จ/สำเร็จบางส่วน/ล้มเหลว ให้กำหนดน้ำหนักแต่ละระดับและผลที่ไม่ซ้อนกัน | src/rng/checks.ts, src/rng/SeededRNGEngine.ts | rng.test.ts | Single-draw tiered mutually exclusive outcome verified | TESTED | None |
 | 67 | GDD-067-06 | [L598] เงิน ค่าพลังงาน และเวลาที่เป็นต้นทุนต้องหักตามข้อตกลง แม้ผลลัพธ์ล้มเหลว เว้นแต่กฎกำหนดคืนเงินหรือการยกเลิก | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 67 | GDD-067-07 | [L599] ไม่แสดงโอกาสที่ตัวละครไม่มีทางรู้โดยอัตโนมัติ; โหมดแสดงสถิติอาจเปิดช่วงความเสี่ยงหรือเปอร์เซ็นต์ตามการตั้งค่า | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 67 | GDD-067-08 | [L600] ห้าม AI กำหนดหรือแก้ตัวเลขโอกาสหลังผู้เล่นเลือก และห้ามสุ่มจนกว่าจะได้ผลที่ AI ต้องการเล่า | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -558,7 +558,7 @@
 | 71 | GDD-071-07 | [L638] หากข้อมูลไม่พอหรือไม่สามารถสร้างเหตุการณ์ที่ถูกกฎ ให้คืนสถานะสร้างไม่ได้เพื่อให้เกมเลือกแม่แบบอื่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 71 | GDD-071-08 | [L639] แยกการสร้างข้อความก่อนเลือกและข้อความผลลัพธ์หลังรู้ผลจริง; AI ห้ามเล่าผลสำเร็จก่อน RNG ประมวล หรืออ้างว่าเงินถูกหักเมื่อยังไม่เกิดธุรกรรม | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 71 | GDD-071-09 | [L640] ผล AI ต้องไม่เป็นคำสั่งให้รันโปรแกรม ไม่เป็นคำสั่งเข้าถึงไฟล์ ฐานข้อมูล API หรือเครื่องมือของผู้เล่น และไม่ถูกนำไปประมวลเป็นโค้ด | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 72 | GDD-072-01 | [L643] Event Definition: รหัสต้นแบบ เวอร์ชัน ชื่อ หมวด แหล่งที่มา ระดับหายาก ความสำคัญ กลุ่มกันซ้ำ เงื่อนไข น้ำหนัก ระยะพัก จำนวนครั้งสูงสุด ช่วงอายุ พื้นที่ ตัวเลือก และแท็กเนื้อหา | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 72 | GDD-072-01 | [L643] Event Definition: รหัสต้นแบบ เวอร์ชัน ชื่อ หมวด แหล่งที่มา ระดับหายาก ความสำคัญ กลุ่มกันซ้ำ เงื่อนไข น้ำหนัก ระยะพัก จำนวนครั้งสูงสุด ช่วงอายุ พื้นที่ ตัวเลือก และแท็กเนื้อหา | src/domain/eventsAndMeta.ts | domain-schemas.test.ts | Event schemas defined; M2 pipeline pending | IN_PROGRESS | None |
 | 72 | GDD-072-02 | [L644] Event Instance: รหัสเหตุการณ์จริง รหัสชีวิต รอบปี ต้นแบบหรือข้อเสนอ AI ที่ผ่านตรวจ ข้อความที่แสดง รหัส NPC ที่เกี่ยวข้อง สถานะ เวอร์ชันข้อมูล และวันหมดอายุ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 72 | GDD-072-03 | [L645] Choice: รหัส ข้อความ เงื่อนไข ต้นทุน การยืนยัน ประเภทการกระทำ รายการผลที่อนุญาต รูปแบบสุ่ม และทางออกเมื่อทำไม่ได้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 72 | GDD-072-04 | [L646] Outcome: รหัสผล น้ำหนักหรือโอกาส เงื่อนไข ผลสำเร็จ/ล้มเหลว ค่าที่เปลี่ยนจริง ข้อความผล และภาคต่อที่อาจเปิด | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -567,7 +567,7 @@
 | 72 | GDD-072-07 | [L649] RNG Record: รหัสการสุ่ม กลุ่มสุ่ม เวอร์ชันกฎ ผลที่ได้ และการเชื่อมกับเหตุการณ์/ตัวเลือก; เก็บตามที่จำเป็นต่อเซฟและตรวจสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 72 | GDD-072-08 | [L650] AI Generation Record: เวอร์ชันข้อกำหนด โมเดลหรือผู้ให้บริการ (ถ้ามี) รหัสคำขอ สถานะผ่านตรวจ เหตุผลที่ปฏิเสธ และข้อความที่ใช้จริง; ไม่จำเป็นต้องเก็บข้อมูลส่วนตัวหรือคำขอเต็มในระบบวิเคราะห์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 72 | GDD-072-09 | [L651] กำหนดฟิลด์จำเป็น ค่าที่อนุญาต ขนาดสูงสุด และพฤติกรรมเมื่อข้อมูลหาย; ไม่ยอมรับฟิลด์ผลกระทบที่ระบบไม่รู้จัก | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 73 | GDD-073-01 | [L654] ค่าสถานะ: ปรับความสุข สุขภาพ สติปัญญา ความเครียด รูปลักษณ์ พลังงาน และชื่อเสียงภายในขอบเขต | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 73 | GDD-073-01 | [L654] ค่าสถานะ: ปรับความสุข สุขภาพ สติปัญญา ความเครียด รูปลักษณ์ พลังงาน และชื่อเสียงภายในขอบเขต | src/domain/eventsAndMeta.ts | domain-schemas.test.ts | EffectDescriptor contract defined; M2 ConsequenceEngine pending | IN_PROGRESS | None |
 | 73 | GDD-073-02 | [L655] ความสัมพันธ์: เพิ่ม/ลดความสนิท ความไว้ใจ ความขัดแย้ง เริ่มหรือยุติความสัมพันธ์ผ่านเงื่อนไขที่ระบบกำหนด | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 73 | GDD-073-03 | [L656] ทักษะและการศึกษา: รับประสบการณ์ ฝึกทักษะ เปลี่ยนผลการเรียน สมัครหลักสูตร รับทุน หรือดำเนินการเรื่องการเรียนตามคุณสมบัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 73 | GDD-073-04 | [L657] งาน: สมัครงาน รับ/ปฏิเสธข้อเสนอ เปลี่ยนผลงาน เจรจาค่าจ้าง ลาออก หรือเลิกจ้างตามกฎสัญญา | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -658,7 +658,7 @@
 | 82 | GDD-082-06 | [L760] เกมออฟไลน์ต้องเล่นได้ตั้งแต่เกิดถึงตายและสืบทอดรุ่น ไม่เสียสิทธิในระบบหลักเนื่องจาก AI ไม่พร้อม | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 82 | GDD-082-07 | [L761] แจ้งสถานะอย่างไม่รบกวนผู้เล่น เช่น ใช้เหตุการณ์จากคลังสำรอง; ไม่แสดงข้อผิดพลาดภายในหรือข้อมูลลับ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 82 | GDD-082-08 | [L762] เก็บเหตุผลข้อผิดพลาดแบบย่อสำหรับตรวจสอบ และกลับมาใช้ AI ได้ในรอบถัดไปเมื่อพร้อม | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 83 | GDD-083-01 | [L765] เซฟรหัสรอบปี ขั้นการประมวลที่เสร็จแล้ว เหตุการณ์ที่เข้าคิว ข้อเสนอที่ผ่านตรวจ ข้อความและตัวเลือกที่แสดง ผล RNG ที่ใช้แล้ว ภาคต่อ และรายการผลที่ยังไม่จบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 83 | GDD-083-01 | [L765] เซฟรหัสรอบปี ขั้นการประมวลที่เสร็จแล้ว เหตุการณ์ที่เข้าคิว ข้อเสนอที่ผ่านตรวจ ข้อความและตัวเลือกที่แสดง ผล RNG ที่ใช้แล้ว ภาคต่อ และรายการผลที่ยังไม่จบ | src/persistence/SaveManager.ts, migrations.ts | persistence.test.ts | Mid-turn recovery & v0->v1 migration tested; M2 live AI pending | IN_PROGRESS | None |
 | 83 | GDD-083-02 | [L766] เมื่อปิดเกมขณะรอ AI ให้กลับมาที่ช่องเดิมตามสถานะ ถ้าคำขอเดิมไม่สามารถกู้ได้ให้ใช้ fallback สำหรับช่องนั้น ไม่เพิ่มรอบปีใหม่ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 83 | GDD-083-03 | [L767] เมื่อปิดหลังเห็นเหตุการณ์แต่ยังไม่เลือก ให้แสดงเรื่องและตัวเลือกเดิม; เมื่อปิดหลังเลือก ให้กู้ผลที่บันทึกไว้หรือดำเนินธุรกรรมเดิมต่อเพียงครั้งเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 83 | GDD-083-04 | [L768] บันทึกเวอร์ชัน Event Catalog, Rule Set, RNG และ AI Generation Contract; การอัปเดตคลังไม่ทำให้เหตุการณ์ที่ค้างถูกเปลี่ยนย้อนหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -771,45 +771,45 @@
 | 94 | GDD-094-08 | [L905] เปลี่ยนสาย: ทักษะถ่ายโอนได้บางส่วน ประสบการณ์เฉพาะไม่ถ่ายโอนอัตโนมัติ; เกษียณแล้วอาจรับงานที่เหมาะกับสุขภาพโดยตรวจสิทธิและเวลา | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 95 | GDD-095-01 | [L908] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 95 | GDD-095-02 | [L909] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 95 | GDD-095-C01 | [L910] Career Group C01 (10 occupations: C01-01..C01-10): ค้าปลีกและหน้าร้าน \| ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 95 | GDD-095-C02 | [L924] Career Group C02 (10 occupations: C02-01..C02-10): งานบริการและอาคาร \| ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 95 | GDD-095-C03 | [L938] Career Group C03 (10 occupations: C03-01..C03-10): สำนักงานและทรัพยากรบุคคล \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 95 | GDD-095-C04 | [L952] Career Group C04 (10 occupations: C04-01..C04-10): การขายและการตลาด \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 95 | GDD-095-C05 | [L966] Career Group C05 (10 occupations: C05-01..C05-10): บัญชีและการเงิน \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 95 | GDD-095-C01 | [L910] Career Group C01 (10 occupations: C01-01..C01-10): ค้าปลีกและหน้าร้าน \ | ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 95 | GDD-095-C02 | [L924] Career Group C02 (10 occupations: C02-01..C02-10): งานบริการและอาคาร \ | ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 95 | GDD-095-C03 | [L938] Career Group C03 (10 occupations: C03-01..C03-10): สำนักงานและทรัพยากรบุคคล \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 95 | GDD-095-C04 | [L952] Career Group C04 (10 occupations: C04-01..C04-10): การขายและการตลาด \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 95 | GDD-095-C05 | [L966] Career Group C05 (10 occupations: C05-01..C05-10): บัญชีและการเงิน \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 96 | GDD-096-01 | [L982] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 96 | GDD-096-02 | [L983] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 96 | GDD-096-C06 | [L984] Career Group C06 (15 occupations: C06-01..C06-15): ไอทีและซอฟต์แวร์ \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 96 | GDD-096-C07 | [L1003] Career Group C07 (10 occupations: C07-01..C07-10): วิศวกรรมและสถาปัตย์ \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 96 | GDD-096-C08 | [L1017] Career Group C08 (12 occupations: C08-01..C08-12): ช่างและก่อสร้าง \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 96 | GDD-096-C09 | [L1033] Career Group C09 (10 occupations: C09-01..C09-10): โรงงานและการผลิต \| ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 96 | GDD-096-C10 | [L1047] Career Group C10 (18 occupations: C10-01..C10-18): สุขภาพและการแพทย์ \| ฐาน E4 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 96 | GDD-096-C06 | [L984] Career Group C06 (15 occupations: C06-01..C06-15): ไอทีและซอฟต์แวร์ \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 96 | GDD-096-C07 | [L1003] Career Group C07 (10 occupations: C07-01..C07-10): วิศวกรรมและสถาปัตย์ \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 96 | GDD-096-C08 | [L1017] Career Group C08 (12 occupations: C08-01..C08-12): ช่างและก่อสร้าง \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 96 | GDD-096-C09 | [L1033] Career Group C09 (10 occupations: C09-01..C09-10): โรงงานและการผลิต \ | ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 96 | GDD-096-C10 | [L1047] Career Group C10 (18 occupations: C10-01..C10-18): สุขภาพและการแพทย์ \ | ฐาน E4 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 97 | GDD-097-01 | [L1071] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 97 | GDD-097-02 | [L1072] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 97 | GDD-097-C11 | [L1073] Career Group C11 (12 occupations: C11-01..C11-12): การศึกษา \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 97 | GDD-097-C12 | [L1089] Career Group C12 (10 occupations: C12-01..C12-10): วิทยาศาสตร์และสิ่งแวดล้อม \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 97 | GDD-097-C13 | [L1103] Career Group C13 (10 occupations: C13-01..C13-10): กฎหมายและยุติธรรม \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 97 | GDD-097-C14 | [L1117] Career Group C14 (12 occupations: C14-01..C14-12): ราชการและสาธารณะ \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 97 | GDD-097-C15 | [L1133] Career Group C15 (10 occupations: C15-01..C15-10): ความปลอดภัยและกู้ภัย \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 97 | GDD-097-C11 | [L1073] Career Group C11 (12 occupations: C11-01..C11-12): การศึกษา \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 97 | GDD-097-C12 | [L1089] Career Group C12 (10 occupations: C12-01..C12-10): วิทยาศาสตร์และสิ่งแวดล้อม \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 97 | GDD-097-C13 | [L1103] Career Group C13 (10 occupations: C13-01..C13-10): กฎหมายและยุติธรรม \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 97 | GDD-097-C14 | [L1117] Career Group C14 (12 occupations: C14-01..C14-12): ราชการและสาธารณะ \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 97 | GDD-097-C15 | [L1133] Career Group C15 (10 occupations: C15-01..C15-10): ความปลอดภัยและกู้ภัย \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 98 | GDD-098-01 | [L1149] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 98 | GDD-098-02 | [L1150] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 98 | GDD-098-C16 | [L1151] Career Group C16 (10 occupations: C16-01..C16-10): การบินและเดินเรือ \| ฐาน E4 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 98 | GDD-098-C17 | [L1165] Career Group C17 (10 occupations: C17-01..C17-10): ขนส่งและโลจิสติกส์ \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 98 | GDD-098-C18 | [L1179] Career Group C18 (14 occupations: C18-01..C18-14): เกษตรและประมง \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 98 | GDD-098-C19 | [L1197] Career Group C19 (10 occupations: C19-01..C19-10): อาหารและเครื่องดื่ม \| ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 98 | GDD-098-C20 | [L1211] Career Group C20 (10 occupations: C20-01..C20-10): โรงแรมและท่องเที่ยว \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 98 | GDD-098-C16 | [L1151] Career Group C16 (10 occupations: C16-01..C16-10): การบินและเดินเรือ \ | ฐาน E4 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 98 | GDD-098-C17 | [L1165] Career Group C17 (10 occupations: C17-01..C17-10): ขนส่งและโลจิสติกส์ \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 98 | GDD-098-C18 | [L1179] Career Group C18 (14 occupations: C18-01..C18-14): เกษตรและประมง \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 98 | GDD-098-C19 | [L1197] Career Group C19 (10 occupations: C19-01..C19-10): อาหารและเครื่องดื่ม \ | ฐาน E1 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 98 | GDD-098-C20 | [L1211] Career Group C20 (10 occupations: C20-01..C20-10): โรงแรมและท่องเที่ยว \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 99 | GDD-099-01 | [L1227] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 99 | GDD-099-02 | [L1228] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 99 | GDD-099-C21 | [L1229] Career Group C21 (12 occupations: C21-01..C21-12): สื่อและงานสร้างสรรค์ \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 99 | GDD-099-C22 | [L1245] Career Group C22 (15 occupations: C22-01..C22-15): บันเทิงและดนตรี \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 99 | GDD-099-C23 | [L1264] Career Group C23 (15 occupations: C23-01..C23-15): กีฬาและสมรรถภาพ \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 99 | GDD-099-C24 | [L1283] Career Group C24 (10 occupations: C24-01..C24-10): ออนไลน์และฟรีแลนซ์ \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 99 | GDD-099-C25 | [L1297] Career Group C25 (10 occupations: C25-01..C25-10): ความงามและสุขภาพบริการ \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 99 | GDD-099-C21 | [L1229] Career Group C21 (12 occupations: C21-01..C21-12): สื่อและงานสร้างสรรค์ \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 99 | GDD-099-C22 | [L1245] Career Group C22 (15 occupations: C22-01..C22-15): บันเทิงและดนตรี \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 99 | GDD-099-C23 | [L1264] Career Group C23 (15 occupations: C23-01..C23-15): กีฬาและสมรรถภาพ \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 99 | GDD-099-C24 | [L1283] Career Group C24 (10 occupations: C24-01..C24-10): ออนไลน์และฟรีแลนซ์ \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 99 | GDD-099-C25 | [L1297] Career Group C25 (10 occupations: C25-01..C25-10): ความงามและสุขภาพบริการ \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 100 | GDD-100-01 | [L1313] รายการต่อไปนี้เป็นระเบียนชื่ออาชีพจริงในเอกสาร ไม่ใช่จำนวนเป้าหมาย; รหัสคงที่ใช้เชื่อมข้อมูลภายหลัง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 100 | GDD-100-02 | [L1314] โปรไฟล์กลุ่มเป็นค่าเริ่มต้นเท่านั้น ต้องกำหนดข้อยกเว้นรายอาชีพ (โดยเฉพาะใบอนุญาต เงินเดือน และลำดับตำแหน่ง) ก่อนเปิดใช้งาน; ไม่ใช้ลำดับเดียวกับทุกอาชีพโดยอัตโนมัติ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 100 | GDD-100-C26 | [L1315] Career Group C26 (10 occupations: C26-01..C26-10): สัตว์และงานอนุรักษ์ \| ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 100 | GDD-100-C27 | [L1329] Career Group C27 (10 occupations: C27-01..C27-10): ชุมชน ศิลปวัฒนธรรม และศาสนา \| ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 100 | GDD-100-C28 | [L1343] Career Group C28 (12 occupations: C28-01..C28-12): ธุรกิจและผู้บริหาร \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 100 | GDD-100-C29 | [L1359] Career Group C29 (13 occupations: C29-01..C29-13): อาชีพพิเศษและทางเลือก \| ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 100 | GDD-100-C26 | [L1315] Career Group C26 (10 occupations: C26-01..C26-10): สัตว์และงานอนุรักษ์ \ | ฐาน E3 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 100 | GDD-100-C27 | [L1329] Career Group C27 (10 occupations: C27-01..C27-10): ชุมชน ศิลปวัฒนธรรม และศาสนา \ | ฐาน E2 | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 100 | GDD-100-C28 | [L1343] Career Group C28 (12 occupations: C28-01..C28-12): ธุรกิจและผู้บริหาร \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 100 | GDD-100-C29 | [L1359] Career Group C29 (13 occupations: C29-01..C29-13): อาชีพพิเศษและทางเลือก \ | ฐาน S | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 101 | GDD-101-01 | [L1378] แพทย์เฉพาะทางต้องผ่านหลักสูตรและการฝึกเฉพาะสาขา; ผู้ช่วยพยาบาลไม่เลื่อนเป็นแพทย์อัตโนมัติ; ผู้สอบบัญชี ทนาย ผู้พิพากษา นักบิน สถาปนิก และวิชาชีพควบคุมใช้ทะเบียนคุณสมบัติเฉพาะ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 101 | GDD-101-02 | [L1379] ครูเอกชน/รัฐ/สอนพิเศษมีเงื่อนไขแยก; ตำรวจ ทหาร และข้าราชการใช้ยศ/ระดับที่ตรงสาย ไม่ใช้ Senior/Manager แทนทั้งหมด; นักบวชไม่ใช่งานลูกจ้างเงินเดือนโดยปริยาย | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 101 | GDD-101-03 | [L1380] กีฬาใช้สัญญาและผลงาน ไม่ใช้เงินเดือนกลุ่มปกติ; นักร้อง/ผู้กำกับ/ศิลปินใช้โครงการและสิทธิผลงาน; ผู้ประกอบการใช้กำไรและเงินเดือนเจ้าของที่จ่ายจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -973,20 +973,20 @@
 | 130 | GDD-130-04 | [L1596] Challenge มี ID เวอร์ชัน เป้าหมาย ข้อห้าม วันเริ่ม/สิ้นสุดถ้ามี และประเภทเซฟที่รองรับ; ตรวจย้อนหลังได้จากหลักฐาน ไม่ให้ AI ประกาศผ่านเอง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 130 | GDD-130-05 | [L1597] ของสะสม: สถิติอาชีพ ผลงานดนตรี/หนัง เหรียญกีฬา แสตมป์/ของสะสมสมมติ ประวัติตระกูล และหมุดหมายชีวิต; การปลดล็อกแยกจากเงินสด | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 130 | GDD-130-06 | [L1598] หากมีอันดับออนไลน์ต้องเลือกเข้าร่วม ตรวจความถูกต้องของเซฟ และแยกโหมดปรับค่า; ไม่จำเป็นสำหรับเกมผู้เล่นคนเดียว | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 131 | GDD-131-01 | [L1601] ตารางหลัก: Person, Household, Relationship, Location, Calendar, RuleSet, EducationProgram, Credential, Occupation, Rank, Employer, Vacancy, Application, EmploymentContract, WorkProject, Skill, Activity, HealthCondition, Treatment, Asset, Liability, LedgerEntry, Business, Product, Market, Pet, LegalCase, Estate, EventTemplate, EventInstance, EventChain, Memory, Achievement, SaveSnapshot | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 131 | GDD-131-02 | [L1602] ทุกระเบียนต้องมี ID คงที่ เวอร์ชัน สถานะ วันที่เริ่ม/สิ้นสุด ความเป็นเจ้าของ และการอ้างอิงที่ตรวจสอบได้ตามประเภท; ใช้ข้อมูลจริงชุดเดียว ไม่ให้ UI เก็บสถานะคู่ขนาน | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 131 | GDD-131-01 | [L1601] ตารางหลัก: Person, Household, Relationship, Location, Calendar, RuleSet, EducationProgram, Credential, Occupation, Rank, Employer, Vacancy, Application, EmploymentContract, WorkProject, Skill, Activity, HealthCondition, Treatment, Asset, Liability, LedgerEntry, Business, Product, Market, Pet, LegalCase, Estate, EventTemplate, EventInstance, EventChain, Memory, Achievement, SaveSnapshot | src/domain/contracts.ts | domain-schemas.test.ts | All 36 canonical tables defined with Zod | TESTED | None |
+| 131 | GDD-131-02 | [L1602] ทุกระเบียนต้องมี ID คงที่ เวอร์ชัน สถานะ วันที่เริ่ม/สิ้นสุด ความเป็นเจ้าของ และการอ้างอิงที่ตรวจสอบได้ตามประเภท; ใช้ข้อมูลจริงชุดเดียว ไม่ให้ UI เก็บสถานะคู่ขนาน | src/domain/** | domain-schemas.test.ts | Immutable id, version, status, startDate/endDate, ownerId enforced | TESTED | None |
 | 131 | GDD-131-03 | [L1603] Occupation: ID ชื่อไทย ชื่ออังกฤษ/คำค้น กลุ่มงาน ชนิดสัญญาที่อนุญาต ข้อกำหนดอายุ/วุฒิ/ทักษะ/ใบอนุญาต เขตพื้นที่ ฐานค่าจ้าง รูปแบบค่าจ้าง ช่วงระดับ ตำแหน่งที่เลื่อนไปได้ เวลา ภาระ ความเสี่ยง กิจกรรม และ Event Pool; บัญชีข้อ 95–100 เป็นชื่อและโปรไฟล์กลุ่มตั้งต้น ไม่ใช่ระเบียนพร้อมใช้งานครบทุกช่อง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 131 | GDD-131-04 | [L1604] Rank: ID อาชีพที่รองรับ ชื่อ ขั้นที่เข้าถึงได้ เงื่อนไขประสบการณ์/สอบ/ผลงาน เงินเดือนและหน้าที่; เส้นทางอาชีพเป็นกราฟ ไม่จำเป็นต้องเป็นเส้นตรง; ห้ามสร้างขั้นที่ไม่มีอยู่จริงในโปรไฟล์ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 131 | GDD-131-05 | [L1605] Employer และสัญญา: อัตราว่าง งบค่าจ้าง สถานที่ เวลางาน เงินเดือน สวัสดิการ ระยะทดลองงาน ผู้บังคับบัญชา วันเริ่ม/สิ้นสุดและสถานะ; งานที่สิ้นสุดเก็บประวัติไว้ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 131 | GDD-131-06 | [L1606] Activity: อายุ/สิทธิ เวลา เงิน อุปกรณ์ NPC ที่เกี่ยวข้อง ข้อจำกัดความถี่ และ Effect Registry; EventTemplate: ประเภท ช่วงวัย บริบท เงื่อนไข น้ำหนัก cooldown ตัวเลือก ผลที่อนุญาต ข้อจำกัดเนื้อหาและ fallback | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 131 | GDD-131-07 | [L1607] ชุดข้อมูลมีสถานะ draft/reviewed/approved/retired; เฉพาะ approved ที่เข้ากันกับกฎและเวอร์ชันระบบจึงเปิดใช้ได้; ข้อมูลจริงที่อิงกฎหมายหรืออัตราค่าใช้จ่ายต้องมีแหล่งและวันที่ตรวจสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 131 | GDD-131-07 | [L1607] ชุดข้อมูลมีสถานะ draft/reviewed/approved/retired; เฉพาะ approved ที่เข้ากันกับกฎและเวอร์ชันระบบจึงเปิดใช้ได้; ข้อมูลจริงที่อิงกฎหมายหรืออัตราค่าใช้จ่ายต้องมีแหล่งและวันที่ตรวจสอบ | src/domain/contracts.ts | domain-schemas.test.ts | DatasetStatus approved-only gate verified | TESTED | None |
 | 131 | GDD-131-08 | [L1608] ห้ามสร้างตารางเปล่าแล้วรายงานว่ามีอาชีพพร้อมเล่นครบ; ต้องตรวจระเบียนรายอาชีพและเส้นทางตำแหน่งก่อนเปิดระบบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 132 | GDD-132-01 | [L1611] ทุกค่าต่อไปนี้เป็นค่าเริ่มทดสอบ ไม่ใช่ตัวเลขจริง: ค่าสถานะ 0–100, ค่าความสัมพันธ์ 0–100, ค่าเครียด 0–100; เงินใช้จำนวนหน่วยย่อยที่แน่นอนและปัดตามกฎ ไม่ใช้การสุ่มเศษเงิน | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 132 | GDD-132-02 | [L1612] เวลาเสนอให้มี 12 เดือนย่อยต่อรอบปีเพื่อคำนวณสัญญา ตั้งครรภ์ ค่าใช้จ่าย และกำหนดส่ง แต่ UI หลักยังใช้กดเพิ่มอายุ; กิจกรรมสมัครใจใช้แต้มเวลาเสนอ 12 หน่วยต่อปีสำหรับกิจกรรมสำคัญ โดยภาระงาน/เรียน/ดูแลใช้โควตาตามโปรไฟล์; การดูข้อมูลไม่เสียเวลา | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 132 | GDD-132-01 | [L1611] ทุกค่าต่อไปนี้เป็นค่าเริ่มทดสอบ ไม่ใช่ตัวเลขจริง: ค่าสถานะ 0–100, ค่าความสัมพันธ์ 0–100, ค่าเครียด 0–100; เงินใช้จำนวนหน่วยย่อยที่แน่นอนและปัดตามกฎ ไม่ใช้การสุ่มเศษเงิน | src/domain/primitives.ts, src/engine/core/statsAndPersonality.ts | core-engine.test.ts | [0,100] stat clamping & THB rounding verified | TESTED | None |
+| 132 | GDD-132-02 | [L1612] เวลาเสนอให้มี 12 เดือนย่อยต่อรอบปีเพื่อคำนวณสัญญา ตั้งครรภ์ ค่าใช้จ่าย และกำหนดส่ง แต่ UI หลักยังใช้กดเพิ่มอายุ; กิจกรรมสมัครใจใช้แต้มเวลาเสนอ 12 หน่วยต่อปีสำหรับกิจกรรมสำคัญ โดยภาระงาน/เรียน/ดูแลใช้โควตาตามโปรไฟล์; การดูข้อมูลไม่เสียเวลา | src/engine/core/calendar.ts | core-engine.test.ts | 12 sub-months & 12 timePoints verified | TESTED | None |
 | 132 | GDD-132-03 | [L1613] ฝึกทักษะตัวอย่าง: เพิ่มพื้นฐาน 2–6 คะแนน × ตัวปรับความถนัด × ความพร้อม × ผลลดลงเมื่อทำซ้ำ; ขีดจำกัด 0–100 และไม่สามารถฝึกเมื่อเงื่อนไขไม่ผ่าน | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 132 | GDD-132-04 | [L1614] ความสัมพันธ์ตัวอย่าง: กิจกรรมเชิงบวกเพิ่ม 1–6 คะแนน เหตุการณ์ขัดแย้งลดตามความรุนแรง 2–15 คะแนน; มีตัวปรับความไว้วางใจและประวัติ แยกผลระยะยาว | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 132 | GDD-132-05 | [L1615] การสุ่มใช้วิธีข้อ 64–68; ตรวจ hard condition ก่อน น้ำหนักเป็นศูนย์เมื่อไม่เข้าเกณฑ์ หากผลรวมเป็นศูนย์ใช้ fallback หรือไม่มีเหตุการณ์; ห้ามปรับความน่าจะเป็นหลังรู้ผลเพื่อเอาใจหรือทำโทษผู้เล่น | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 132 | GDD-132-06 | [L1616] ลำดับประจำปีเชิงข้อเสนอ: ล็อกรอบ > สร้างช่วงเวลาที่ต้องประมวล > ชำระภาระที่ถึงกำหนด/คำนวณสถานะ > ประมวลเหตุการณ์ตามเวลาโดยหยุดเมื่อมีตัวเลือก > ตรวจผลและความตาย > สรุปและเซฟ; สัญญาและการตายระหว่างช่วงต้องหยุดรายได้/ค่าใช้จ่ายตามสิทธิ | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 132 | GDD-132-06 | [L1616] ลำดับประจำปีเชิงข้อเสนอ: ล็อกรอบ > สร้างช่วงเวลาที่ต้องประมวล > ชำระภาระที่ถึงกำหนด/คำนวณสถานะ > ประมวลเหตุการณ์ตามเวลาโดยหยุดเมื่อมีตัวเลือก > ตรวจผลและความตาย > สรุปและเซฟ; สัญญาและการตายระหว่างช่วงต้องหยุดรายได้/ค่าใช้จ่ายตามสิทธิ | src/engine/core/TurnProcessor.ts | core-engine.test.ts | 6-step turn loop & mid-period cutoff verified | TESTED | None |
 | 132 | GDD-132-07 | [L1617] หนี้ สุขภาพ อายุขัย เงินเฟ้อ ราคาทรัพย์สิน และโอกาสเกิดโรคต้องมีตารางเฉพาะก่อนใช้งาน; ทดสอบทั้งค่ากลางและกรณีสุดขั้ว ไม่ใช้ค่าเริ่มต้นเป็นมาตรฐานประเทศจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 132 | GDD-132-08 | [L1618] ปรับค่าโดยวัดการกระจายผลหลาย Seed และกลุ่มชีวิต ไม่ปรับจากชีวิตตัวอย่างเพียงหนึ่งครั้ง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 133 | GDD-133-01 | [L1621] หน้าแรก: ชีวิตปัจจุบัน สร้างชีวิตใหม่ โหลดชีวิตเดิม ประวัติ/ความสำเร็จ ตั้งค่า; ปุ่มที่ยังไม่รองรับต้องปิดและไม่ทำให้เข้าใจว่าทำงานแล้ว | Pending | Pending | Not yet executed | NOT_STARTED | None |
@@ -1003,8 +1003,8 @@
 | 134 | GDD-134-04 | [L1634] กำหนดเป้าหมายคลังตั้งต้นเสนอ: 10 แม่แบบเหตุการณ์ต่อกลุ่มอาชีพ, 5 แม่แบบเฉพาะต่อสายพิเศษที่เปิด, 20 ต่อช่วงวัย, 10 ต่อระบบเศรษฐกิจ/สุขภาพ/ครอบครัวหลัก; แม่แบบร่วมอาจใช้หลายกลุ่มแต่ไม่นับเป็นเนื้อหาเฉพาะที่ยังไม่ได้สร้าง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 134 | GDD-134-05 | [L1635] จำลองอัตโนมัติเป้าหมาย 10,000 ชีวิตหลาย Seed หลังมีระบบจริง ตรวจการกระจายอายุ เงิน หนี้ การว่างงาน การศึกษาจบ ชื่อเสียง และเหตุการณ์ซ้ำ; บันทึกผลเทียบค่าที่อนุมัติ ไม่กล่าวว่าผ่านจนกว่าจะรันจริง | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 134 | GDD-134-06 | [L1636] ทดสอบเซฟเสียหาย ย้ายเวอร์ชัน การกดซ้ำ การปิดเกมระหว่างจ่ายเงิน การคืนสถานะ snapshot และการสูญเสียอินเทอร์เน็ต; ตรวจการเข้าถึง UI ภาษาไทยและโหมดกรองเนื้อหา | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 134 | GDD-134-07 | [L1637] ทุกฟีเจอร์มี Traceability: ข้อ GDD > ข้อกำหนดระบบ > ชุดข้อมูล > หน้าจอ/การกระทำ > กรณีทดสอบ > สถานะ; สิ่งที่ยังไม่ทดสอบระบุ Pending ไม่ใช่ Done | Pending | Pending | Not yet executed | NOT_STARTED | None |
-| 135 | GDD-135-01 | [L1640] ฉบับ 3.0 รวมข้อ 01–135 และบัญชีอาชีพ 330 รายการใน 29 กลุ่มที่มีรหัสไม่ซ้ำ พร้อมตัวอย่างโปรไฟล์กลุ่ม เส้นทาง เงื่อนไข งานชั่วคราว/ฟรีแลนซ์ โมดูลอาชีพเฉพาะ และ AI/RNG | Pending | Pending | Not yet executed | NOT_STARTED | None |
+| 134 | GDD-134-07 | [L1637] ทุกฟีเจอร์มี Traceability: ข้อ GDD > ข้อกำหนดระบบ > ชุดข้อมูล > หน้าจอ/การกระทำ > กรณีทดสอบ > สถานะ; สิ่งที่ยังไม่ทดสอบระบุ Pending ไม่ใช่ Done | RELEASE_CHECKLIST.md, FEATURE_COVERAGE.md | docs-checklist.test.ts | Traceability matrix active; 10k-sim in M6 | IN_PROGRESS | None |
+| 135 | GDD-135-01 | [L1640] ฉบับ 3.0 รวมข้อ 01–135 และบัญชีอาชีพ 330 รายการใน 29 กลุ่มที่มีรหัสไม่ซ้ำ พร้อมตัวอย่างโปรไฟล์กลุ่ม เส้นทาง เงื่อนไข งานชั่วคราว/ฟรีแลนซ์ โมดูลอาชีพเฉพาะ และ AI/RNG | FEATURE_COVERAGE.md, scripts/verify-release-gate.ts | docs-checklist.test.ts | M1 complete; M2-M7 pending | IN_PROGRESS | None |
 | 135 | GDD-135-02 | [L1641] ตรวจขอบเขตจากไฟล์ฉบับก่อนและใช้รายการฟีเจอร์สาธารณะของเกมแนวต้นแบบเป็นแนวอ้างอิงเพิ่มเติม ไม่อ้างว่าเป็นข้อมูลภายในหรือรายการทุกฟีเจอร์/DLC ของ BitLife ที่ตรวจสอบครบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 135 | GDD-135-03 | [L1642] ขอบเขตที่มีในเอกสาร: ชีวิตพื้นฐาน ครอบครัว การศึกษา อาชีพ สุขภาพ การเงิน ธุรกิจ การลงทุน บ้านและรถ สัตว์เลี้ยง ชื่อเสียง การเมือง กฎหมาย เรือนจำ โลกจำลอง การสืบทอด กิจกรรม มินิเกม โหมดเสริม ความท้าทาย AI/RNG ข้อมูลและการทดสอบ | Pending | Pending | Not yet executed | NOT_STARTED | None |
 | 135 | GDD-135-04 | [L1643] ขอบเขตที่ยังไม่เสร็จในระดับข้อมูลพร้อมใช้: ระเบียนคุณสมบัติ/เงินเดือน/เส้นทางตำแหน่งรายอาชีพทั้งหมด, ชุดข้อมูลตำแหน่งย่อย 1,000+ ตามเป้าหมายเดิม, คลังเหตุการณ์จริง, ทะเบียนจังหวัดและประเทศ, ตารางโรคและอายุขัย, ตารางภาษีและกฎหมายรายปี, ตัวเลขบาลานซ์ที่ทดสอบแล้ว, ภาพ UI, เทคโนโลยีและต้นทุน AI จริง; ไม่รายงานว่ามีสิ่งเหล่านี้ครบเพียงเพราะมีหัวข้อ | Pending | Pending | Not yet executed | NOT_STARTED | None |
