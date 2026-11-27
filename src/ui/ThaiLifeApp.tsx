@@ -15,13 +15,13 @@ const STAGE_TH: Record<string, string> = {
   senior: 'วัยผู้สูงอายุ',
 };
 
-const TABS: readonly { id: TabId; label: string }[] = [
-  { id: 'life', label: 'ชีวิต' },
-  { id: 'family', label: 'ครอบครัว' },
-  { id: 'career', label: 'เรียน/อาชีพ' },
-  { id: 'finance', label: 'การเงิน' },
-  { id: 'health', label: 'สุขภาพ/เมือง' },
-  { id: 'ventures', label: 'ธุรกิจ/มินิเกม' },
+const TABS: readonly { id: TabId; label: string; icon: string }[] = [
+  { id: 'life', label: 'ชีวิต', icon: '📖' },
+  { id: 'family', label: 'ครอบครัว', icon: '👪' },
+  { id: 'career', label: 'เรียน/อาชีพ', icon: '💼' },
+  { id: 'finance', label: 'การเงิน', icon: '💰' },
+  { id: 'health', label: 'สุขภาพ/เมือง', icon: '🏥' },
+  { id: 'ventures', label: 'ธุรกิจ/มินิเกม', icon: '🎮' },
 ];
 
 export function ThaiLifeApp() {
@@ -95,147 +95,160 @@ export function ThaiLifeApp() {
     }
   };
 
+  const avatarEmoji = !isAlive ? '🕊️' : age <= 2 ? '👶' : age <= 11 ? '🧒' : age <= 17 ? '🧑' : age <= 59 ? '🧑‍💼' : '🧓';
   const stats = [
-    { label: 'สุขภาพ', val: prot?.stats.health ?? 0, bar: 'bg-emerald-500' },
-    { label: 'ความสุข', val: prot?.stats.happiness ?? 0, bar: 'bg-amber-500' },
-    { label: 'สติปัญญา', val: prot?.stats.smarts ?? 0, bar: 'bg-sky-500' },
-    { label: 'เสน่ห์', val: prot?.stats.looks ?? 0, bar: 'bg-purple-500' },
+    { icon: '❤️', label: 'สุขภาพ', val: prot?.stats.health ?? 0, bar: 'bg-emerald-500' },
+    { icon: '😊', label: 'ความสุข', val: prot?.stats.happiness ?? 0, bar: 'bg-amber-400' },
+    { icon: '🧠', label: 'สติปัญญา', val: prot?.stats.smarts ?? 0, bar: 'bg-sky-500' },
+    { icon: '✨', label: 'เสน่ห์', val: prot?.stats.looks ?? 0, bar: 'bg-pink-500' },
   ];
 
   return (
     <div className={dark ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-100 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-        <header className="bg-teal-800 text-white shadow-md dark:bg-teal-950">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <div>
-              <h1 className="text-lg font-bold">
-                {prot?.firstNameTH} {prot?.lastNameTH}
-              </h1>
-              <p className="text-xs text-teal-100">
-                พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {province.nameTH}
-              </p>
+      <div className="min-h-screen bg-slate-200 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:py-4">
+        {/* BitLife-inspired centered mobile-first shell */}
+        <div className="mx-auto flex min-h-screen max-w-xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900 sm:min-h-[calc(100vh-2rem)] sm:rounded-3xl sm:border sm:border-slate-300 dark:sm:border-slate-800">
+          {/* Top BitLife-style Crimson Banner */}
+          <header className="bg-gradient-to-r from-rose-700 via-red-700 to-rose-800 px-4 py-3 text-white shadow">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/60 bg-white/15 text-2xl shadow-inner">
+                  {avatarEmoji}
+                </div>
+                <div>
+                  <h1 className="text-base font-bold leading-tight">
+                    {prot?.firstNameTH} {prot?.lastNameTH}
+                  </h1>
+                  <p className="text-[11px] text-rose-100">
+                    พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {province.nameTH}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-sm font-extrabold text-emerald-300">฿{state.finance.cashTHB.toLocaleString()}</div>
+                <div className="text-[10px] text-rose-100">เหลือ {state.meta.remainingTimePoints} AP</div>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="rounded-lg bg-teal-900/90 px-2.5 py-1 font-semibold">
-                ฿{state.finance.cashTHB.toLocaleString()} · {state.meta.remainingTimePoints} AP
-              </span>
-              <button type="button" onClick={() => setDark((d) => !d)} className="rounded-lg bg-teal-700 px-2.5 py-1 hover:bg-teal-600">
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
+              <button type="button" onClick={() => setDark((d) => !d)} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 {dark ? 'สว่าง' : 'มืด'}
               </button>
-              <button type="button" onClick={handleSave} className="rounded-lg bg-slate-700 px-2.5 py-1 hover:bg-slate-600">
+              <button type="button" onClick={handleSave} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 บันทึก
               </button>
-              <button type="button" onClick={handleLoad} className="rounded-lg bg-slate-700 px-2.5 py-1 hover:bg-slate-600">
+              <button type="button" onClick={handleLoad} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 โหลด
               </button>
-              <button type="button" onClick={() => setShowNewLife(true)} className="rounded-lg bg-amber-600 px-2.5 py-1 font-medium hover:bg-amber-500">
+              <button type="button" onClick={() => setShowNewLife(true)} className="rounded-full bg-amber-400 px-2.5 py-0.5 font-semibold text-slate-900 hover:bg-amber-300">
                 ชีวิตใหม่
               </button>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <main className="mx-auto max-w-4xl space-y-4 p-4 pb-24">
-          {notice && (
-            <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
-              <span>{notice}</span>
-              <button type="button" onClick={() => setNotice(null)} className="font-bold">
-                ×
-              </button>
-            </div>
-          )}
+          {/* Main Scrollable Content Area (Life Timeline / Active Panel) */}
+          <main className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5 dark:bg-slate-950">
+            {notice && (
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <span>{notice}</span>
+                <button type="button" onClick={() => setNotice(null)} className="font-bold">
+                  ×
+                </button>
+              </div>
+            )}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {!isAlive && (
+              <section className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm dark:border-rose-800 dark:bg-rose-950/40">
+                <h2 className="text-base font-bold text-rose-800 dark:text-rose-300">
+                  {prot?.firstNameTH} ถึงแก่กรรมด้วยวัย {age} ปี
+                </h2>
+                <p className="mt-1 text-rose-700 dark:text-rose-200">สาเหตุ: {prot?.deathCauseTH ?? 'ชราภาพตามธรรมชาติ'}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {heirs.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => {
+                        const res = controller.continueAsHeir(state, h.id);
+                        setState(res.state);
+                        setNotice(res.messageTH);
+                      }}
+                      className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      สืบทอดตระกูลเป็น {h.firstNameTH} ({h.age} ปี)
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowNewLife(true)}
+                    className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
+                    เริ่มต้นชีวิตใหม่
+                  </button>
+                </div>
+              </section>
+            )}
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <ActionPanels tab={tab} state={state} onAction={handleAction} />
+            </section>
+          </main>
+
+          {/* BitLife-style Pinned 4 Stat Bars + Secondary Pill Strip */}
+          <section className="border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
               {stats.map((s) => (
                 <div key={s.label}>
-                  <div className="mb-1 flex justify-between text-xs font-medium">
-                    <span>{s.label}</span>
-                    <span>{s.val}%</span>
+                  <div className="mb-0.5 flex items-center justify-between text-[11px] font-semibold">
+                    <span>
+                      {s.icon} {s.label}
+                    </span>
+                    <span className="font-mono">{s.val}%</span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div className={`h-full ${s.bar}`} style={{ width: `${s.val}%` }} />
+                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div className={`h-full rounded-full transition-all ${s.bar}`} style={{ width: `${s.val}%` }} />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-400">
-              <span>ความเครียด: {prot?.secondaryStats.stress ?? 0}%</span>
-              <span>พลังงาน: {prot?.secondaryStats.energy ?? 0}%</span>
-              <span>ฟิตเนส: {prot?.secondaryStats.fitness ?? 0}%</span>
-              <span>ชื่อเสียง: {prot?.secondaryStats.fame ?? 0}%</span>
-              <span>ความพึงพอใจชีวิต: {prot?.secondaryStats.lifeSatisfaction ?? 0}%</span>
+            <div className="mt-2 flex flex-wrap justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+              <span>เครียด {prot?.secondaryStats.stress ?? 0}%</span>
+              <span>พลัง {prot?.secondaryStats.energy ?? 0}%</span>
+              <span>ฟิต {prot?.secondaryStats.fitness ?? 0}%</span>
+              <span>ชื่อเสียง {prot?.secondaryStats.fame ?? 0}%</span>
+              <span>พอใจ {prot?.secondaryStats.lifeSatisfaction ?? 0}%</span>
             </div>
           </section>
 
-          {!isAlive && (
-            <section className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm dark:border-rose-800 dark:bg-rose-950/40">
-              <h2 className="text-base font-bold text-rose-800 dark:text-rose-300">
-                {prot?.firstNameTH} ถึงแก่กรรมด้วยวัย {age} ปี
-              </h2>
-              <p className="mt-1 text-rose-700 dark:text-rose-200">สาเหตุ: {prot?.deathCauseTH ?? 'ชราภาพตามธรรมชาติ'}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {heirs.map((h) => (
+          {/* BitLife-style Bottom Action Dock + Prominent Green Age Button */}
+          <footer className="border-t border-slate-200 bg-slate-100 px-2 py-2 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={!isAlive || Boolean(activeEvent)}
+                onClick={handleNextYear}
+                className="w-full max-w-xs rounded-full bg-gradient-to-b from-emerald-500 to-emerald-600 px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:from-emerald-400 hover:to-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:from-slate-400 disabled:to-slate-500"
+              >
+                +1 ปี (อายุถัดไป)
+              </button>
+              <nav className="grid w-full grid-cols-6 gap-1">
+                {TABS.map((t) => (
                   <button
-                    key={h.id}
+                    key={t.id}
                     type="button"
-                    onClick={() => {
-                      const res = controller.continueAsHeir(state, h.id);
-                      setState(res.state);
-                      setNotice(res.messageTH);
-                    }}
-                    className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                    onClick={() => setTab(t.id)}
+                    className={`flex flex-col items-center rounded-xl px-1 py-1.5 text-[10px] font-semibold transition ${
+                      tab === t.id
+                        ? 'bg-rose-600 text-white shadow'
+                        : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
                   >
-                    สืบทอดตระกูลเป็น {h.firstNameTH} ({h.age} ปี)
+                    <span aria-hidden="true" className="text-sm leading-none">{t.icon}</span>
+                    <span className="mt-1 truncate max-w-full">{t.label}</span>
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => setShowNewLife(true)}
-                  className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  เริ่มต้นชีวิตใหม่
-                </button>
-              </div>
-            </section>
-          )}
-
-          <nav className="flex gap-1.5 overflow-x-auto pb-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                  tab === t.id
-                    ? 'bg-teal-600 text-white shadow'
-                    : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <ActionPanels tab={tab} state={state} onAction={handleAction} />
-          </section>
-        </main>
-
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
-            <div className="text-xs text-slate-600 dark:text-slate-400">
-              {activeEvent ? 'มีเหตุการณ์รอการตัดสินใจ' : isAlive ? `เหลือเวลาปีนี้ ${state.meta.remainingTimePoints} AP` : 'ชีวิตสิ้นสุดแล้ว'}
+              </nav>
             </div>
-            <button
-              type="button"
-              disabled={!isAlive || Boolean(activeEvent)}
-              onClick={handleNextYear}
-              className="rounded-xl bg-teal-600 px-6 py-2.5 text-sm font-bold text-white shadow transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-400"
-            >
-              +1 ปี (อายุถัดไป)
-            </button>
-          </div>
+          </footer>
         </div>
 
         {activeEvent && (
