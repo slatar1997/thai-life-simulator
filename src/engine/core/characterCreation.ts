@@ -11,6 +11,7 @@ import {
 } from '../../domain/index.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
 import { resolveCreationMethod } from './modes.ts';
+import { FAMILY_OCCUPATIONS_BY_TIER, formatTHBShort } from '../../data/familyBackgrounds.ts';
 import { rollBirthAttributes, SocioeconomicTier } from './statsAndPersonality.ts';
 import {
   getDefaultPronounCode,
@@ -53,11 +54,11 @@ export interface CreateNewLifeOptions {
 const SOCIO_TIER_WEIGHTS: Array<{ tier: SocioeconomicTier; weight: number }> = [
   { tier: 'destitute', weight: 3 },
   { tier: 'poor', weight: 20 },
-  { tier: 'working_class', weight: 32 },
+  { tier: 'working_class', weight: 30 },
   { tier: 'middle_class', weight: 28 },
   { tier: 'upper_middle', weight: 12 },
-  { tier: 'wealthy', weight: 4.8 },
-  { tier: 'billionaire_heir', weight: 0.2 },
+  { tier: 'wealthy', weight: 6.5 },
+  { tier: 'billionaire_heir', weight: 0.5 },
 ];
 
 const FAMILY_STRUCTURE_WEIGHTS: Array<{ type: FamilyStructureType; weight: number }> = [
@@ -198,6 +199,19 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
   const biologicalParentIds: string[] = [];
   const adoptiveParentIds: string[] = [];
 
+  const rollOccupation = (npcId: string) => {
+    const pool = FAMILY_OCCUPATIONS_BY_TIER[socioTier];
+    const picked = rng.selectWeighted(
+      'character',
+      birthYearCE,
+      `birth_occ_${npcId}`,
+      pool.map((o) => ({ item: o, eligible: true, baseWeight: o.weight })),
+    ).selected ?? pool[0]!;
+    const income = rng.nextInt('character', birthYearCE, `birth_occ_income_${npcId}`, picked.incomeTHB[0], picked.incomeTHB[1]);
+    const cash = rng.nextInt('character', birthYearCE, `birth_occ_cash_${npcId}`, picked.cashTHB[0], picked.cashTHB[1]);
+    return { def: picked, income, cash };
+  };
+
   const makeNpc = (params: {
     id: string;
     first: string;
@@ -209,7 +223,9 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
     roleFromPlayer: Relationship['roleBtoA'];
     cat: Relationship['relationCategory'];
     spouseId?: string | null;
+    withOccupation?: boolean;
   }) => {
+    const occ = params.withOccupation ? rollOccupation(params.id) : null;
     const npcBirthYear = birthYearCE - params.age;
     const npc: Person = {
       id: params.id,
@@ -288,9 +304,10 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       disabilities: [],
       npcAutonomy: {
         goals: ['family_care'],
-        cashTHB: 25000,
-        annualIncomeTHB: 240000,
+        cashTHB: occ ? occ.cash : 25000,
+        annualIncomeTHB: occ ? occ.income : 240000,
         wealthTier: mapSocioToWealthTier(socioTier),
+        ...(occ ? { occupationTH: occ.def.occupationTH, isPrestigeOccupation: occ.def.prestige === true } : {}),
         knownFactMemoryIds: [],
         lastSimulatedYear: birthYearCE,
       },
@@ -342,6 +359,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       roleToPlayer: 'biological_parent',
       roleFromPlayer: 'child',
       cat: 'family',
+      withOccupation: true,
       spouseId: 'npc_parent_2',
     });
     makeNpc({
@@ -354,6 +372,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       roleToPlayer: 'biological_parent',
       roleFromPlayer: 'child',
       cat: 'family',
+      withOccupation: true,
       spouseId: 'npc_parent_1',
     });
     biologicalParentIds.push('npc_parent_1', 'npc_parent_2');
@@ -372,6 +391,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       roleToPlayer: 'biological_parent',
       roleFromPlayer: 'child',
       cat: 'family',
+      withOccupation: true,
     });
     biologicalParentIds.push('npc_parent_1');
     guardianIds.push('npc_parent_1');
@@ -387,6 +407,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       roleToPlayer: 'guardian',
       roleFromPlayer: 'grandchild',
       cat: 'family',
+      withOccupation: true,
     });
     guardianIds.push('npc_guardian_1');
   } else {
@@ -401,6 +422,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       roleToPlayer: 'adoptive_parent',
       roleFromPlayer: 'child',
       cat: 'family',
+      withOccupation: true,
     });
     adoptiveParentIds.push('npc_adoptive_1');
     guardianIds.push('npc_adoptive_1');
@@ -641,7 +663,8 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
                 const par = people[pid];
                 if (!par) return null;
                 const prefix = par.birthSex === 'male' ? 'คุณพ่อ' : 'คุณแม่';
-                return `${prefix}${par.firstNameTH} (อายุ ${par.age} ปี)`;
+                const occTH = par.npcAutonomy?.occupationTH;
+                return `${prefix}${par.firstNameTH} (อายุ ${par.age} ปี${occTH ? ` · อาชีพ${occTH}` : ''})`;
               })
               .filter(Boolean)
               .join(' และ ');
@@ -650,16 +673,17 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
               guardianIds
                 .map((gid) => {
                   const g = people[gid];
-                  return g ? `ผู้ปกครอง${g.firstNameTH} (อายุ ${g.age} ปี)` : null;
+                  return g ? `ผู้ปกครอง${g.firstNameTH} (อายุ ${g.age} ปี${g.npcAutonomy?.occupationTH ? ` · อาชีพ${g.npcAutonomy.occupationTH}` : ''})` : null;
                 })
                 .filter(Boolean)
                 .join(' และ ') ||
               'สถานสงเคราะห์เด็ก';
+            const householdIncome = guardianIds.reduce((sum, gid) => sum + (people[gid]?.npcAutonomy?.annualIncomeTHB ?? 0), 0);
             const sibNames = Object.values(people)
               .filter((x) => x.id.startsWith('npc_sibling_'))
               .map((x) => `${x.birthSex === 'male' ? 'พี่ชาย' : 'พี่สาว'}${x.firstNameTH} (${x.age} ปี)`);
             const sibPart = sibNames.length > 0 ? ` · มีพี่น้อง: ${sibNames.join(', ')}` : '';
-            return `ถือกำเนิดในจังหวัด${province.nameTH} ชื่อ ${firstNameTH} ${lastNameTH} · ครอบครัวฐานะ${tierLabel[socioTier] ?? socioTier} · ${guardianDesc}${sibPart}`;
+            return `ถือกำเนิดในจังหวัด${province.nameTH} ชื่อ ${firstNameTH} ${lastNameTH} · ครอบครัวฐานะ${tierLabel[socioTier] ?? socioTier} (รายได้ครัวเรือนประมาณ ${formatTHBShort(householdIncome)}/ปี) · ${guardianDesc}${sibPart}`;
           })(),
         },
       ],

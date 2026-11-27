@@ -161,6 +161,8 @@ export const PersonSchema = z
         annualIncomeTHB: NonNegativeTHBSchema,
         wealthTier: WealthTierSchema,
         occupationId: NonEmptyIdSchema.nullable().optional(),
+        occupationTH: z.string().optional(),
+        isPrestigeOccupation: z.boolean().optional(),
         rankId: NonEmptyIdSchema.nullable().optional(),
         knownFactMemoryIds: z.array(NonEmptyIdSchema),
         lastSimulatedYear: z.number().int(),

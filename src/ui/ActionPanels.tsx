@@ -382,6 +382,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {getRoleLabelTH(rel, prot, other)}
                   </span>
                 </div>
+                {other.npcAutonomy?.occupationTH && (
+                  <div className="mt-1 text-[13px] text-slate-600 dark:text-slate-300">
+                    {other.npcAutonomy.isPrestigeOccupation ? '🏛️' : '💼'} อาชีพ: {other.npcAutonomy.occupationTH}
+                  </div>
+                )}
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
                   <span>❤️ สนิท {rel.closeness}%</span>
                   <span>🤝 ไว้ใจ {rel.trust}%</span>

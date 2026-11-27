@@ -234,3 +234,27 @@ describe('age-25 education cutoff and expanded graduate catalog', () => {
     expect(getEducationReturnBlockTH(inMaster)).toBeNull();
   });
 });
+
+describe('family background occupations', () => {
+  it('gives guardians occupations and includes prestige roles across seeds', () => {
+    const seen = new Set<string>();
+    let prestige = 0;
+    for (let i = 0; i < 400; i++) {
+      const s = createNewLife({ lifeSeed: `fam_${i}`, birthYearCE: 2000 });
+      for (const gid of s.people[s.protagonistId]!.guardianIds) {
+        const a = s.people[gid]!.npcAutonomy!;
+        expect(a.occupationTH).toBeTruthy();
+        seen.add(a.occupationTH!);
+        if (a.isPrestigeOccupation) prestige += 1;
+      }
+    }
+    expect(seen.size).toBeGreaterThan(30);
+    expect(prestige).toBeGreaterThan(0);
+  });
+  it('can start as a prime-minister family via billionaire scenario seeds', () => {
+    const found = Array.from({ length: 300 }, (_, i) =>
+      createNewLife({ lifeSeed: `pm_${i}`, birthYearCE: 2000, mode: 'scenario', scenarioId: 'billionaire_heir' }),
+    ).some((s) => s.people[s.protagonistId]!.guardianIds.some((g) => s.people[g]!.npcAutonomy?.occupationTH === 'นายกรัฐมนตรี'));
+    expect(found).toBe(true);
+  });
+});
