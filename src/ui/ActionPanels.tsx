@@ -1,4 +1,6 @@
-import type { GameState } from '../domain/index.ts';
+import { useState } from 'react';
+import type { GameState, MinigameType } from '../domain/index.ts';
+import { HOUSING_CATALOG, INSURANCE_CATALOG, VEHICLE_CATALOG } from '../data/assets/index.ts';
 import { getOccupationById, PART_TIME_JOBS } from '../data/careers/index.ts';
 import { EDUCATION_PROGRAM_BY_ID, EDUCATION_PROGRAMS_CATALOG } from '../data/education/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
@@ -10,6 +12,7 @@ interface ActionPanelsProps {
   tab: TabId;
   state: GameState;
   onAction: (moduleId: string, actionId: string, cost: number, payload?: Record<string, unknown>) => void;
+  onOpenMinigame: (minigameId: MinigameType, nameTH: string) => void;
 }
 
 const RELATION_TH: Record<string, string> = {
@@ -24,11 +27,10 @@ const APP_STAGE_TH: Record<string, string> = {
   submitted: 'ยื่นใบสมัครแล้ว',
   screening: 'รอคัดกรองเอกสาร',
   interview: 'นัดสัมภาษณ์',
-  skill_test: 'ทดสอบทักษะ',
-  offer_received: 'ได้รับข้อเสนองาน!',
   exam_called: 'เรียกสอบคัดเลือก',
   pending_result: 'รอประกาศผล',
-  accepted: 'ตอบรับงานแล้ว',
+  skill_test: 'ทดสอบทักษะ',
+  offer_received: 'ได้รับข้อเสนองาน!',
   rejected: 'ไม่ผ่านคัดเลือก',
   withdrawn: 'ถอนใบสมัคร',
 };
@@ -44,7 +46,17 @@ const ACHIEVEMENT_TH: Record<string, string> = {
   achievement_dynasty_heir: 'ผู้สืบทอดตระกูล',
 };
 
-export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
+const PRACTICE_SKILLS: readonly { code: string; label: string }[] = [
+  { code: 'communication', label: 'การสื่อสาร' },
+  { code: 'english', label: 'ภาษาอังกฤษ' },
+  { code: 'digital_literacy', label: 'ทักษะดิจิทัล' },
+  { code: 'finance_literacy', label: 'การเงิน' },
+  { code: 'leadership', label: 'ภาวะผู้นำ' },
+];
+
+export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPanelsProps) {
+  const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic'>('all');
+  const [selectedSkill, setSelectedSkill] = useState('communication');
   const prot = state.people[state.protagonistId];
   const age = prot?.age ?? 0;
   const ap = state.meta.remainingTimePoints;
@@ -76,22 +88,30 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
   }
 
   if (tab === 'family') {
-    const rels = Object.values(state.relationships).filter(
+    const allRels = Object.values(state.relationships).filter(
       (r) => r.personAId === state.protagonistId || r.personBId === state.protagonistId,
     );
+    const rels = allRels.filter((r) => {
+      if (relFilter === 'all') return true;
+      if (relFilter === 'friends') return r.relationCategory === 'school' || r.relationCategory === 'social';
+      return r.relationCategory === relFilter;
+    });
+    const pets = Object.values(state.ventures.pets).filter((p) => p.status === 'alive');
+    const spouse = prot?.spouseId ? state.people[prot.spouseId] : null;
+
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัว เพื่อน และคอนเนกชัน ({rels.length})</h3>
+          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัว เพื่อน และคอนเนกชัน ({allRels.length})</h3>
           <div className="flex flex-wrap gap-1.5">
             {state.education.enrolledProgramIds.length > 0 && (
               <button
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'school' })}
-                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+                className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
               >
-                หาเพื่อนที่โรงเรียน (1 AP)
+                หาเพื่อนโรงเรียน (1 AP)
               </button>
             )}
             {age >= 6 && (
@@ -99,7 +119,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'social' })}
-                className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                className="rounded-lg bg-teal-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
               >
                 หาเพื่อนใหม่ (1 AP)
               </button>
@@ -109,17 +129,17 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'workplace' })}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
               >
                 สร้างคอนเนกชัน (1 AP)
               </button>
             )}
-            {age >= 18 && (
+            {age >= 15 && (
               <button
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('family', 'meet_romantic_partner', 1, {})}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
+                className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
               >
                 หาคนรัก (1 AP)
               </button>
@@ -129,13 +149,92 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                 type="button"
                 disabled={ap < 1}
                 onClick={() => onAction('family', 'adopt_pet', 1, { species: 'cat', nameTH: 'ส้ม' })}
-                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
+                className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
               >
                 รับเลี้ยงสัตว์ (1 AP)
               </button>
             )}
+            {age >= 18 && (
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'move_out_household', 1, { housingType: 'rented_room' })}
+                className="rounded-lg bg-slate-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
+              >
+                ย้ายออกแยกบ้าน (1 AP)
+              </button>
+            )}
           </div>
         </div>
+
+        {/* Filter pills */}
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              ['all', 'ทั้งหมด'],
+              ['family', 'ครอบครัว'],
+              ['friends', 'เพื่อน'],
+              ['workplace', 'คอนเนกชัน'],
+              ['romantic', 'คนรัก'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setRelFilter(id)}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                relFilter === id
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {spouse && spouse.isAlive && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 text-xs dark:border-rose-900 dark:bg-rose-950/30">
+            <span className="font-semibold">คู่สมรส: {spouse.firstNameTH} {spouse.lastNameTH}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {age >= 20 && age <= 45 && (
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('family', 'conceive_pregnancy', 1, { partnerId: spouse.id })}
+                  className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
+                >
+                  วางแผนมีบุตร (1 AP)
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'divorce_spouse', 1, { spouseId: spouse.id })}
+                className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
+              >
+                หย่าร้าง
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pets.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {pets.map((pet) => (
+              <button
+                key={pet.id}
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'care_pet', 1, { petId: pet.id })}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              >
+                🐾 ดูแล {pet.nameTH} (สุขภาพ {pet.health}%)
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="grid gap-2">
           {rels.map((rel) => {
             const otherId = rel.personAId === state.protagonistId ? rel.personBId : rel.personAId;
@@ -207,7 +306,19 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                         ให้ของขวัญ (฿300)
                       </button>
                     )}
-                    {rel.relationCategory === 'romantic' && age >= 18 && (
+                    {rel.relationCategory === 'romantic' && rel.romanticAxes?.stage === 'talking' && (
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() =>
+                          onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'dating' })
+                        }
+                        className="rounded bg-pink-600 px-2.5 py-1 text-xs text-white hover:bg-pink-700 disabled:opacity-40"
+                      >
+                        ขอคบเป็นแฟน (1 AP)
+                      </button>
+                    )}
+                    {rel.relationCategory === 'romantic' && age >= 18 && prot?.spouseId !== other.id && (
                       <button
                         type="button"
                         disabled={ap < 2}
@@ -302,6 +413,24 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                 >
                   ทำการบ้าน (1 AP)
                 </button>
+                <button
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'take_exam' })}
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                >
+                  สอบวัดผล (1 AP)
+                </button>
+                {state.finance.cashTHB >= 1500 && (
+                  <button
+                    type="button"
+                    disabled={ap < 1}
+                    onClick={() => onAction('education', 'school_action', 1, { schoolAction: 'tutor_cram' })}
+                    className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-700 disabled:opacity-40"
+                  >
+                    เรียนพิเศษ (฿1,500)
+                  </button>
+                )}
               </div>
             )}
 
@@ -325,14 +454,26 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             )}
 
             {age >= 6 && (
-              <div className="pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <select
+                  aria-label="เลือกทักษะ"
+                  value={selectedSkill}
+                  onChange={(e) => setSelectedSkill(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                >
+                  {PRACTICE_SKILLS.map((sk) => (
+                    <option key={sk.code} value={sk.code}>
+                      {sk.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   disabled={ap < 1}
-                  onClick={() => onAction('education', 'practice_skill', 1, { skillCode: 'communication' })}
+                  onClick={() => onAction('education', 'practice_skill', 1, { skillCode: selectedSkill })}
                   className="rounded-lg bg-slate-700 px-3 py-1 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
                 >
-                  ฝึกทักษะการสื่อสาร (1 AP)
+                  ฝึกทักษะ (1 AP)
                 </button>
               </div>
             )}
@@ -352,6 +493,35 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
         <div>
           <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">อาชีพและการทำงาน</h3>
 
+          {prot?.birthSex === 'male' && age === 21 && !state.career.conscriptionStatus && (
+            <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/40">
+              <div className="mb-1.5 font-bold text-amber-900 dark:text-amber-200">เกณฑ์ทหาร (อายุครบ 21 ปี)</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'draw_lot' })}
+                  className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700"
+                >
+                  จับใบดำ-ใบแดง
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'volunteer' })}
+                  className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
+                >
+                  สมัครใจรับราชการทหาร
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'defer_study' })}
+                  className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700"
+                >
+                  ขอผ่อนผันการเรียน
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeContracts.length > 0 && (
             <div className="mb-3 space-y-2">
               {activeContracts.map((c) => {
@@ -367,14 +537,31 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                         รายได้ ฿{c.payRateTHB.toLocaleString()} · ผลงาน {c.lastYearPerformance}%
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={ap < 2}
-                      onClick={() => onAction('career', 'work_normal', 2, { contractId: c.id })}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
-                    >
-                      ตั้งใจทำงาน (2 AP)
-                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={ap < 2}
+                        onClick={() => onAction('career', 'work_normal', 2, { contractId: c.id })}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+                      >
+                        ทำงานเต็มที่ (2 AP)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() => onAction('career', 'request_raise', 1, { contractId: c.id })}
+                        className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
+                      >
+                        ขอขึ้นเงินเดือน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAction('career', 'resign', 0, { contractId: c.id })}
+                        className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+                      >
+                        ลาออก
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -391,15 +578,24 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                     <div>
                       <span className="font-semibold">{occName}</span> · {APP_STAGE_TH[app.status] ?? app.status}
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
                       {app.status === 'offer_received' ? (
-                        <button
-                          type="button"
-                          onClick={() => onAction('career', 'accept_offer', 0, { applicationId: app.id })}
-                          className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
-                        >
-                          รับข้อเสนองาน
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onAction('career', 'accept_offer', 0, { applicationId: app.id })}
+                            className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
+                          >
+                            รับข้อเสนองาน
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onAction('career', 'negotiate_offer', 0, { applicationId: app.id, requestedIncreasePct: 10 })}
+                            className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700"
+                          >
+                            ต่อรอง +10%
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"
@@ -472,6 +668,58 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                     </div>
                   </div>
                 )}
+
+                {age >= 15 && (
+                  <div>
+                    <div className="mb-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">เส้นทางอาชีพพิเศษ (1 AP):</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() => onAction('specialCareers', 'publish_creator_content', 1, { platform: 'video', topicTH: 'ไลฟ์สไตล์ไทย' })}
+                        className="rounded-lg bg-pink-600 px-2.5 py-1.5 text-xs text-white hover:bg-pink-700 disabled:opacity-40"
+                      >
+                        🎬 ทำคอนเทนต์
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() => onAction('specialCareers', 'release_music_project', 1, { titleTH: 'ซิงเกิลแรก', projectType: 'single' })}
+                        className="rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs text-white hover:bg-purple-700 disabled:opacity-40"
+                      >
+                        🎵 ออกเพลง
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() => onAction('specialCareers', 'train_athlete', 1, { sportCode: 'football' })}
+                        className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
+                      >
+                        ⚽ ฝึกนักกีฬา
+                      </button>
+                      {age >= 18 && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={ap < 1}
+                            onClick={() => onAction('specialCareers', 'create_freelance_quote', 1, { serviceNameTH: 'งานออกแบบกราฟิก', quotedFeeTHB: 4500 })}
+                            className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
+                          >
+                            💻 รับงานฟรีแลนซ์
+                          </button>
+                          <button
+                            type="button"
+                            disabled={ap < 2}
+                            onClick={() => onAction('specialCareers', 'run_political_election', 2, { officeLevel: 'local_council' })}
+                            className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+                          >
+                            🏛️ ลงเลือกตั้งท้องถิ่น
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -481,7 +729,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
   }
 
   if (tab === 'finance') {
-    const assets = Object.values(state.finance.assets);
+    const assets = Object.values(state.finance.assets).filter((a) => a.status === 'owned' || a.status === 'mortgaged');
     const recentLedger = [...state.finance.ledger].reverse().slice(0, 12);
     return (
       <div className="space-y-4">
@@ -503,7 +751,8 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             <div className="font-bold text-purple-600">{assets.length} รายการ</div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             disabled={state.finance.cashTHB < 1000}
@@ -520,10 +769,91 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
           >
             ถอนเงิน ฿1,000
           </button>
+          {age >= 18 && (
+            <>
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('finance', 'obtain_driver_license', 1, { licenseCode: 'LIC_CAR' })}
+                className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+              >
+                ทำใบขับขี่รถยนต์
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('finance', 'apply_loan', 0, { liabilityType: 'personal_loan', principalTHB: 20000, termMonths: 24, monthlyIncomeTHB: 15000 })}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
+              >
+                กู้สินเชื่อ ฿20,000
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('legacy', 'write_will', 1, { charityShare: 0.1 })}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+              >
+                เขียนพินัยกรรม
+              </button>
+            </>
+          )}
         </div>
+
+        {age >= 18 && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+            <div className="font-semibold text-slate-700 dark:text-slate-300">ซื้อทรัพย์สินและประกัน</div>
+            <div className="flex flex-wrap gap-1.5">
+              {VEHICLE_CATALOG.slice(0, 2).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => onAction('finance', 'buy_vehicle', 1, { templateId: v.id, useAutoLoan: true, downPaymentRatio: 0.2, termMonths: 48, monthlyIncomeTHB: 20000 })}
+                  className="rounded bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600"
+                >
+                  🚗 {v.nameTH} (฿{v.purchasePriceTHB.toLocaleString()})
+                </button>
+              ))}
+              {HOUSING_CATALOG.filter((h) => h.purchasePriceTHB > 0).slice(0, 2).map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => onAction('finance', 'buy_real_estate', 1, { templateId: h.id, useMortgage: true, downPaymentRatio: 0.15, termMonths: 240, monthlyIncomeTHB: 25000 })}
+                  className="rounded bg-teal-700 px-2.5 py-1 text-white hover:bg-teal-600"
+                >
+                  🏠 {h.nameTH} (฿{h.purchasePriceTHB.toLocaleString()})
+                </button>
+              ))}
+              {INSURANCE_CATALOG.slice(0, 2).map((ins) => (
+                <button
+                  key={ins.insuranceType}
+                  type="button"
+                  onClick={() => onAction('finance', 'purchase_insurance', 0, { insuranceType: ins.insuranceType })}
+                  className="rounded bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600"
+                >
+                  🛡️ {ins.nameTH}
+                </button>
+              ))}
+            </div>
+            {assets.length > 0 && (
+              <div className="space-y-1 border-t border-slate-200 pt-2 dark:border-slate-800">
+                {assets.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between">
+                    <span>{a.nameTH} (฿{a.currentMarketValueTHB.toLocaleString()})</span>
+                    <button
+                      type="button"
+                      onClick={() => onAction('finance', 'sell_asset', 1, { assetId: a.id })}
+                      className="rounded bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700"
+                    >
+                      ขาย
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div>
           <h4 className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">บัญชีรายรับ-รายจ่ายล่าสุด</h4>
-          <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+          <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
             {recentLedger.length === 0 ? (
               <div className="text-slate-500">ยังไม่มีรายการเดินบัญชี</div>
             ) : (
@@ -553,19 +883,19 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 30000 || age < 18}
+              disabled={state.finance.cashTHB < 30000 || age < 18 || ap < 2}
               onClick={() => onAction('ventures', 'found_business', 2, { nameTH: 'ร้านอาหารไทย' })}
               className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
             >
-              เปิดกิจการ (฿30,000)
+              เปิดกิจการ (฿30,000 · 2 AP)
             </button>
             <button
               type="button"
-              disabled={state.finance.cashTHB < 25000 || age < 18}
+              disabled={state.finance.cashTHB < 25000 || age < 18 || ap < 2}
               onClick={() => onAction('ventures', 'buy_farm_plot', 2, {})}
               className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
             >
-              ซื้อแปลงเกษตร (฿25,000)
+              ซื้อแปลงเกษตร (฿25,000 · 2 AP)
             </button>
           </div>
           <div className="mt-2 text-xs text-slate-600 dark:text-slate-400">
@@ -578,7 +908,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={state.finance.cashTHB < 500 || age < 18}
+              disabled={state.finance.cashTHB < 500 || age < 18 || ap < 1}
               onClick={() => onAction('law', 'sue', 1, {})}
               className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
             >
@@ -586,7 +916,7 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             </button>
             <button
               type="button"
-              disabled={state.finance.cashTHB < 2000 || age < 18}
+              disabled={state.finance.cashTHB < 2000 || age < 18 || ap < 1}
               onClick={() => onAction('law', 'defend', 1, {})}
               className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
             >
@@ -596,14 +926,14 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกม (9 ประเภท)</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกมโต้ตอบ (9 ประเภท · 1 AP)</h3>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {ALL_MINIGAME_TYPES.map((mg) => (
               <button
                 key={mg.id}
                 type="button"
                 disabled={ap < 1}
-                onClick={() => onAction('meta', 'play_minigame', 1, { minigameId: mg.id, autoResolve: false })}
+                onClick={() => onOpenMinigame(mg.id, mg.nameTH)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs hover:bg-rose-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-rose-950"
               >
                 <div className="font-semibold">{mg.nameTH}</div>
@@ -630,11 +960,12 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
   }
 
   const conditions = Object.values(state.health.conditions).filter((c) => c.status !== 'cured');
+  const exerciseActivityId = age >= 18 ? 'act_adult_exercise_fitness' : age >= 6 ? 'act_child_play_friends' : 'act_infant_play_toys';
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+      <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div>
-          <div>สุขภาพจิต: {state.health.mentalHealthScore}%</div>
+          <div className="font-semibold">สุขภาพจิต: {state.health.mentalHealthScore}%</div>
           <div className="text-xs text-slate-500">
             โรค/อาการปัจจุบัน: {conditions.length === 0 ? 'แข็งแรงดี' : conditions.map((c) => c.nameTH).join(', ')}
           </div>
@@ -651,19 +982,56 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
           <button
             type="button"
             disabled={ap < 1}
-            onClick={() => onAction('education', 'perform_activity', 1, { activityId: 'act_exercise_park' })}
+            onClick={() => onAction('health', 'mental_health_therapy', 1, {})}
+            className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+          >
+            บำบัดสุขภาพจิต (1 AP)
+          </button>
+          <button
+            type="button"
+            disabled={ap < 1}
+            onClick={() => onAction('education', 'perform_activity', 1, { activityId: exerciseActivityId, guardianConsented: true, playerConsented: true })}
             className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
           >
-            ออกกำลังกาย (1 AP)
+            {age >= 18 ? 'ออกกำลังกาย (1 AP)' : 'เล่นสนุก/ออกกำลัง (1 AP)'}
           </button>
+          {age >= 18 && (
+            <button
+              type="button"
+              disabled={ap < 1}
+              onClick={() => onAction('education', 'perform_activity', 1, { activityId: 'act_adult_rest_relax', playerConsented: true })}
+              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+            >
+              พักผ่อนคลายเครียด (1 AP)
+            </button>
+          )}
         </div>
+        {conditions.length > 0 && (
+          <div className="space-y-1.5 border-t border-slate-200 pt-2 dark:border-slate-800">
+            <div className="text-xs font-semibold text-rose-600">เข้ารับการรักษาโรค:</div>
+            <div className="flex flex-wrap gap-1.5">
+              {conditions.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={ap < 1}
+                  onClick={() => onAction('health', 'start_treatment', 1, { conditionId: c.id, hospitalTier: 'public' })}
+                  className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
+                >
+                  รักษา {c.nameTH} (1 AP)
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="mb-2 font-semibold">ย้ายจังหวัดที่อยู่อาศัย (1 AP)</div>
+
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="font-semibold">ย้ายจังหวัดที่อยู่อาศัย (1 AP · ค่าขนย้าย ฿12,000)</div>
         <select
           aria-label="ย้ายจังหวัด"
           value={state.world.currentLocationId}
-          onChange={(e) => onAction('world', 'world:relocate_province', 1, { locationId: e.target.value })}
+          onChange={(e) => onAction('world', 'world:relocate_province', 1, { targetProvinceId: e.target.value })}
           className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         >
           {THAI_PROVINCES_77.map((p) => (
@@ -672,6 +1040,26 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
             </option>
           ))}
         </select>
+        {age >= 18 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <button
+              type="button"
+              disabled={ap < 1}
+              onClick={() => onAction('world', 'world:travel_domestic', 1, { destinationLocationId: 'TH-50' })}
+              className="rounded-lg bg-amber-600 px-2.5 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+            >
+              ✈️ เที่ยวเชียงใหม่ (1 AP)
+            </button>
+            <button
+              type="button"
+              disabled={ap < 2}
+              onClick={() => onAction('world', 'world:travel_abroad', 2, { destinationLocationId: 'INT-JP' })}
+              className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
+            >
+              🌏 เที่ยวญี่ปุ่น (2 AP)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -435,6 +435,9 @@ export function processAnnualHealthProgression(state: GameState, yearCE: number)
       if (alreadyHas) continue;
 
       let prob = tmpl.baseAnnualOnsetProb;
+      if (tmpl.isChronic && protagonist.age < 45) {
+        prob *= 0.35;
+      }
       if (tmpl.category === 'mental_health' && protagonist.secondaryStats.stress > 70) {
         prob *= 2.0;
       }

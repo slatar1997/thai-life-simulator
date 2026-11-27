@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import type { EventInstance, GameState } from '../domain/index.ts';
+import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
 import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
 import { GameController } from '../game/GameController.ts';
 import { SaveManager } from '../persistence/SaveManager.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
 import { EventModal } from './EventModal.tsx';
+import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
 
 const STAGE_TH: Record<string, string> = {
@@ -30,6 +31,8 @@ export function ThaiLifeApp() {
 
   const [state, setState] = useState<GameState>(() => controller.newGame({ birthYearCE: 2000 }));
   const [activeEvent, setActiveEvent] = useState<EventInstance | null>(null);
+  const [activeMinigame, setActiveMinigame] = useState<{ id: MinigameType; nameTH: string } | null>(null);
+  const [slotId, setSlotId] = useState<'slot1' | 'slot2' | 'slot3'>('slot1');
   const [tab, setTab] = useState<TabId>('life');
   const [dark, setDark] = useState(false);
   const [showNewLife, setShowNewLife] = useState(false);
@@ -73,26 +76,38 @@ export function ThaiLifeApp() {
   const handleStartNewLife = (opts: CreateNewLifeOptions) => {
     setState(controller.newGame(opts));
     setActiveEvent(null);
+    setActiveMinigame(null);
     setShowNewLife(false);
     setTab('life');
     setNotice('เริ่มต้นชีวิตใหม่เรียบร้อยแล้ว');
   };
 
   const handleSave = async () => {
-    await saveManager.saveCheckpoint('slot1', state);
-    setNotice('บันทึกเกมลง Slot 1 เรียบร้อยแล้ว');
+    await saveManager.saveCheckpoint(slotId, state);
+    setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
   };
 
   const handleLoad = async () => {
-    const res = await saveManager.loadAndRecoverSlot('slot1');
+    const res = await saveManager.loadAndRecoverSlot(slotId);
     if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
       setState(res.state);
       const pending = Object.values(res.state.events.instances).find((e) => e.status === 'awaiting_choice') ?? null;
       setActiveEvent(pending);
-      setNotice('โหลดเกมจาก Slot 1 เรียบร้อยแล้ว');
+      setNotice(`โหลดเกมจาก Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
     } else {
-      setNotice('ไม่พบข้อมูลเซฟใน Slot 1');
+      setNotice(`ไม่พบข้อมูลเซฟใน Slot ${slotId.slice(-1)}`);
     }
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `thai-life-${slotId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setNotice('ส่งออกไฟล์เซฟ JSON เรียบร้อยแล้ว');
   };
 
   const avatarEmoji = !isAlive ? '🕊️' : age <= 2 ? '👶' : age <= 11 ? '🧒' : age <= 17 ? '🧑' : age <= 59 ? '🧑‍💼' : '🧓';
@@ -106,9 +121,7 @@ export function ThaiLifeApp() {
   return (
     <div className={dark ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-200 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:py-4">
-        {/* BitLife-inspired centered mobile-first shell */}
         <div className="mx-auto flex min-h-screen max-w-xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900 sm:min-h-[calc(100vh-2rem)] sm:rounded-3xl sm:border sm:border-slate-300 dark:sm:border-slate-800">
-          {/* Top BitLife-style Crimson Banner */}
           <header className="bg-gradient-to-r from-rose-700 via-red-700 to-rose-800 px-4 py-3 text-white shadow">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -130,14 +143,27 @@ export function ThaiLifeApp() {
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
-              <button type="button" onClick={() => setDark((d) => !d)} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                {dark ? 'สว่าง' : 'มืด'}
-              </button>
+              <select
+                aria-label="เลือกสล็อตเซฟ"
+                value={slotId}
+                onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
+                className="rounded-full bg-black/25 px-2 py-0.5 text-[11px] text-white"
+              >
+                <option value="slot1" className="text-slate-900">Slot 1</option>
+                <option value="slot2" className="text-slate-900">Slot 2</option>
+                <option value="slot3" className="text-slate-900">Slot 3</option>
+              </select>
               <button type="button" onClick={handleSave} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 บันทึก
               </button>
               <button type="button" onClick={handleLoad} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 โหลด
+              </button>
+              <button type="button" onClick={handleExportJson} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
+                JSON
+              </button>
+              <button type="button" onClick={() => setDark((d) => !d)} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
+                {dark ? 'สว่าง' : 'มืด'}
               </button>
               <button type="button" onClick={() => setShowNewLife(true)} className="rounded-full bg-amber-400 px-2.5 py-0.5 font-semibold text-slate-900 hover:bg-amber-300">
                 ชีวิตใหม่
@@ -145,7 +171,6 @@ export function ThaiLifeApp() {
             </div>
           </header>
 
-          {/* Main Scrollable Content Area (Life Timeline / Active Panel) */}
           <main className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5 dark:bg-slate-950">
             {notice && (
               <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
@@ -189,11 +214,15 @@ export function ThaiLifeApp() {
             )}
 
             <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <ActionPanels tab={tab} state={state} onAction={handleAction} />
+              <ActionPanels
+                tab={tab}
+                state={state}
+                onAction={handleAction}
+                onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })}
+              />
             </section>
           </main>
 
-          {/* BitLife-style Pinned 4 Stat Bars + Secondary Pill Strip */}
           <section className="border-t border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
             <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
               {stats.map((s) => (
@@ -219,7 +248,6 @@ export function ThaiLifeApp() {
             </div>
           </section>
 
-          {/* BitLife-style Bottom Action Dock + Prominent Green Age Button */}
           <footer className="border-t border-slate-200 bg-slate-100 px-2 py-2 dark:border-slate-800 dark:bg-slate-950">
             <div className="flex flex-col items-center gap-2">
               <button
@@ -243,7 +271,7 @@ export function ThaiLifeApp() {
                     }`}
                   >
                     <span aria-hidden="true" className="text-sm leading-none">{t.icon}</span>
-                    <span className="mt-1 truncate max-w-full">{t.label}</span>
+                    <span className="mt-1 max-w-full truncate">{t.label}</span>
                   </button>
                 ))}
               </nav>
@@ -257,6 +285,18 @@ export function ThaiLifeApp() {
             cashTHB={state.finance.cashTHB}
             timePointsRemaining={state.meta.remainingTimePoints}
             onChoose={handleChoose}
+          />
+        )}
+        {activeMinigame && (
+          <MinigameModal
+            minigameId={activeMinigame.id}
+            nameTH={activeMinigame.nameTH}
+            onCancel={() => setActiveMinigame(null)}
+            onFinish={(score, autoResolve) => {
+              const id = activeMinigame.id;
+              setActiveMinigame(null);
+              handleAction('meta', 'play_minigame', 1, { minigameId: id, score, autoResolve });
+            }}
           />
         )}
         {showNewLife && <NewLifeModal onStart={handleStartNewLife} onClose={() => setShowNewLife(false)} />}

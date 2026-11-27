@@ -38,6 +38,7 @@ test('playable UI: auto-enrolls school, study_hard works, Thai job names (no raw
   // Switch tabs, play minigame, save & load
   await page.getByRole('button', { name: 'ธุรกิจ/มินิเกม', exact: true }).click();
   await page.getByRole('button', { name: /ทดสอบความจำ/ }).click();
+  await page.getByRole('button', { name: '2025' }).click();
   await expect(page.getByText(/เล่นมินิเกม/)).toBeVisible();
 
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();

@@ -15,6 +15,13 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       external: ['onnxruntime-node', 'sharp'],
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'data-careers': ['./src/data/careers/index.ts'],
+          'data-events': ['./src/data/events/index.ts'],
+        },
+      },
     },
   },
 });
