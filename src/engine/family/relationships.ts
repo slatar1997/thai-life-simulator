@@ -361,8 +361,18 @@ export function applyAnnualRelationshipDecay(state: GameState, currentYearCE: nu
       }
     }
 
+    // เด็ก (≤12 ปี) ต้องสนิทกับครอบครัวมาก และไม่มีข้อขัดแย้ง
+    const protagonistAge = state.people[state.protagonistId]?.age ?? 0;
+    const childFamily = rel.relationCategory === 'family' && protagonistAge <= 12;
+    if (childFamily) {
+      nextCloseness = Math.max(nextCloseness, 85);
+      nextStatus = 'active';
+    }
+
     nextRels[rel.id] = {
       ...rel,
+      conflict: childFamily ? 0 : rel.conflict,
+      trust: childFamily ? Math.max(rel.trust, 85) : rel.trust,
       closeness: nextCloseness,
       status: nextStatus,
       annualInteractionCount: 0,

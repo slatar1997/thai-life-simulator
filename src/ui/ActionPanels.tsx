@@ -23,7 +23,6 @@ import { evaluateHardRequirements } from '../engine/career/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
 import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
 import { generateOfflineNpcDialogue } from '../engine/world/index.ts';
-import { getRemainingAnnualActionCount } from '../game/GameController.ts';
 
 export type TabId = 'life' | 'family' | 'career' | 'finance' | 'health' | 'ventures';
 
@@ -138,7 +137,7 @@ const PRACTICE_SKILLS: readonly { code: string; label: string }[] = CORE_DECAYAB
 const CAREER_GROUP_LIST = Object.values(CAREER_GROUPS);
 
 export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPanelsProps) {
-  const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic'>('all');
+  const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic' | 'inactive'>('all');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState('communication');
   const [eduFunding, setEduFunding] = useState<'family' | 'loan_scholarship' | 'self'>('family');
@@ -192,7 +191,23 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     const allRels = Object.values(state.relationships).filter(
       (r) => r.personAId === state.protagonistId || r.personBId === state.protagonistId,
     );
+    const isInactiveRel = (r: (typeof allRels)[number]): boolean => {
+      if (r.relationCategory === 'family') return false;
+      const oid = r.personAId === state.protagonistId ? r.personBId : r.personAId;
+      const o = state.people[oid];
+      return (
+        r.status === 'distant' ||
+        r.status === 'estranged' ||
+        r.status === 'blocked' ||
+        r.status === 'divorced_ended' ||
+        r.status === 'deceased_historical' ||
+        (o ? !o.isAlive : false)
+      );
+    };
+    const inactiveCount = allRels.filter(isInactiveRel).length;
     const rels = allRels.filter((r) => {
+      if (relFilter === 'inactive') return isInactiveRel(r);
+      if (isInactiveRel(r)) return false;
       if (relFilter === 'all') return true;
       if (relFilter === 'friends') return r.relationCategory === 'school' || r.relationCategory === 'social';
       return r.relationCategory === relFilter;
@@ -203,13 +218,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัว เพื่อน และคอนเนกชัน ({allRels.length})</h3>
+          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัว เพื่อน และคอนเนกชัน ({allRels.length - inactiveCount})</h3>
           <div className="flex flex-wrap gap-1.5">
             {state.education.enrolledProgramIds.length > 0 && (
               <button
                 type="button"
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'school' })}
-                className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+                className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-sky-700 disabled:opacity-40"
               >
                 หาเพื่อนโรงเรียน
               </button>
@@ -218,7 +233,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'social' })}
-                className="rounded-lg bg-teal-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+                className="rounded-lg bg-teal-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-teal-700 disabled:opacity-40"
               >
                 หาเพื่อนใหม่
               </button>
@@ -227,7 +242,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'make_friend', 1, { channel: 'workplace' })}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
               >
                 สร้างคอนเนกชัน
               </button>
@@ -236,7 +251,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'meet_romantic_partner', 1, { channel: 'activity' })}
-                className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
+                className="rounded-lg bg-rose-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-rose-700 disabled:opacity-40"
               >
                 หาคนคุย/คนรัก
               </button>
@@ -245,7 +260,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'meet_romantic_partner', 1, { channel: 'dating_app' })}
-                className="rounded-lg bg-pink-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-pink-700 disabled:opacity-40"
+                className="rounded-lg bg-pink-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-pink-700 disabled:opacity-40"
               >
                 📱 แอปหาคู่ (18+)
               </button>
@@ -254,7 +269,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'adopt_pet', 1, { species: 'cat', nameTH: 'ส้ม' })}
-                className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
+                className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-amber-700 disabled:opacity-40"
               >
                 รับเลี้ยงสัตว์
               </button>
@@ -263,7 +278,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'move_out_household', 1, { housingType: 'rented_room' })}
-                className="rounded-lg bg-slate-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-600 disabled:opacity-40"
+                className="rounded-lg bg-slate-700 px-3 py-2 text-[13px] font-medium text-white hover:bg-slate-600 disabled:opacity-40"
               >
                 ย้ายออกแยกบ้าน
               </button>
@@ -280,13 +295,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               ['friends', 'เพื่อน'],
               ['workplace', 'คอนเนกชัน'],
               ['romantic', 'คนรัก'],
+              ['inactive', `ห่างเหิน/เลิกคบ (${inactiveCount})`],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setRelFilter(id)}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                 relFilter === id
                   ? 'bg-rose-600 text-white'
                   : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -305,7 +321,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 <button
                   type="button"
                   onClick={() => onAction('family', 'conceive_pregnancy', 1, { coParentPersonId: spouse.id })}
-                  className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
                 >
                   วางแผนมีบุตร
                 </button>
@@ -313,7 +329,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               <button
                 type="button"
                 onClick={() => onAction('family', 'divorce_spouse', 1, { partnerId: spouse.id })}
-                className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
+                className="rounded-lg bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
               >
                 หย่าร้าง
               </button>
@@ -328,7 +344,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 key={pet.id}
                 type="button"
                 onClick={() => onAction('family', 'care_pet', 1, { petId: pet.id })}
-                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900 hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
               >
                 🐾 ดูแล {pet.nameTH} (สุขภาพ {pet.health}%)
               </button>
@@ -342,8 +358,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             const other = state.people[otherId];
             if (!other) return null;
             const isExpanded = selectedPersonId === other.id;
-            const npcCap = getRemainingAnnualActionCount(state, 'family', 'interpersonal', { targetPersonId: other.id });
-            const dialogue = isExpanded && other.isAlive ? generateOfflineNpcDialogue(state, other.id, 'greeting') : null;
+                        const dialogue = isExpanded && other.isAlive ? generateOfflineNpcDialogue(state, other.id, 'greeting') : null;
             return (
               <div
                 key={rel.id}
@@ -366,15 +381,15 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {getRoleLabelTH(rel, prot, other)}
                   </span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-400">
-                  <span>สนิท {rel.closeness}%</span>
-                  <span>ไว้ใจ {rel.trust}%</span>
-                  <span>นับถือ {rel.respect}%</span>
-                  {rel.conflict > 0 && <span className="text-rose-600">ขัดแย้ง {rel.conflict}%</span>}
-                  {npcCap && <span className="text-slate-400">โต้ตอบปีนี้ {npcCap.remaining}/{npcCap.limit}</span>}
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
+                  <span>❤️ สนิท {rel.closeness}%</span>
+                  <span>🤝 ไว้ใจ {rel.trust}%</span>
+                  <span>🙏 นับถือ {rel.respect}%</span>
+                  {rel.conflict > 0 ? <span className="font-medium text-rose-600">⚡ ขัดแย้ง {rel.conflict}%</span> : <span className="text-emerald-600">☮️ ไม่มีข้อขัดแย้ง</span>}
+                  {rel.status !== 'active' && <span className="col-span-2 text-slate-500">สถานะ: {rel.status === 'distant' ? 'ห่างเหิน' : rel.status === 'estranged' ? 'เลิกคบ' : rel.status === 'blocked' ? 'บล็อก' : rel.status === 'divorced_ended' ? 'จบความสัมพันธ์' : 'ล่วงลับ'}</span>}
                 </div>
                 {dialogue && (
-                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[13px] italic text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                     💬 “{dialogue.lineTH}”
                   </div>
                 )}
@@ -385,7 +400,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'talk_chat', targetPersonId: other.id })
                       }
-                      className="rounded bg-teal-600 px-2.5 py-1 text-xs text-white hover:bg-teal-700 disabled:opacity-40"
+                      className="rounded-lg bg-teal-600 px-3 py-2 text-[13px] text-white hover:bg-teal-700 disabled:opacity-40"
                     >
                       พูดคุย
                     </button>
@@ -394,7 +409,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'spend_time', targetPersonId: other.id })
                       }
-                      className="rounded bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
+                      className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] text-white hover:bg-sky-700 disabled:opacity-40"
                     >
                       {age >= 15 ? 'ใช้เวลาร่วมกัน (฿200)' : 'ใช้เวลาร่วมกัน'}
                     </button>
@@ -403,7 +418,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       onClick={() =>
                         onAction('family', 'interpersonal', 1, { interpersonalAction: 'ask_advice', targetPersonId: other.id })
                       }
-                      className="rounded bg-indigo-600 px-2.5 py-1 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-[13px] text-white hover:bg-indigo-700 disabled:opacity-40"
                     >
                       ขอคำปรึกษา
                     </button>
@@ -417,7 +432,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             amountTHB: age < 15 ? 300 : 1000,
                           })
                         }
-                        className="rounded bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700 disabled:opacity-40"
+                        className="rounded-lg bg-emerald-600 px-3 py-2 text-[13px] text-white hover:bg-emerald-700 disabled:opacity-40"
                       >
                         ขอเงินช่วยเหลือ (฿{age < 15 ? '300' : '1,000'})
                       </button>
@@ -432,7 +447,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             amountTHB: 500,
                           })
                         }
-                        className="rounded bg-emerald-700 px-2.5 py-1 text-xs text-white hover:bg-emerald-800 disabled:opacity-40"
+                        className="rounded-lg bg-emerald-700 px-3 py-2 text-[13px] text-white hover:bg-emerald-800 disabled:opacity-40"
                       >
                         ให้เงิน ฿500
                       </button>
@@ -447,7 +462,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             amountTHB: 2000,
                           })
                         }
-                        className="rounded bg-emerald-800 px-2.5 py-1 text-xs text-white hover:bg-emerald-900 disabled:opacity-40"
+                        className="rounded-lg bg-emerald-800 px-3 py-2 text-[13px] text-white hover:bg-emerald-900 disabled:opacity-40"
                       >
                         ให้เงิน ฿2,000
                       </button>
@@ -462,7 +477,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             amountTHB: 300,
                           })
                         }
-                        className="rounded bg-amber-600 px-2.5 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+                        className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] text-white hover:bg-amber-700 disabled:opacity-40"
                       >
                         ให้ของขวัญ (฿300)
                       </button>
@@ -477,7 +492,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                               targetPersonId: other.id,
                             })
                           }
-                          className="rounded bg-cyan-600 px-2.5 py-1 text-xs text-white hover:bg-cyan-700"
+                          className="rounded-lg bg-cyan-600 px-3 py-2 text-[13px] text-white hover:bg-cyan-700"
                         >
                           ช่วยเหลือ/ดูแล
                         </button>
@@ -489,7 +504,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                               targetPersonId: other.id,
                             })
                           }
-                          className="rounded bg-orange-600 px-2.5 py-1 text-xs text-white hover:bg-orange-700"
+                          className="rounded-lg bg-orange-600 px-3 py-2 text-[13px] text-white hover:bg-orange-700"
                         >
                           โต้เถียง
                         </button>
@@ -502,7 +517,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                                 targetPersonId: other.id,
                               })
                             }
-                            className="rounded bg-lime-600 px-2.5 py-1 text-xs text-white hover:bg-lime-700"
+                            className="rounded-lg bg-lime-600 px-3 py-2 text-[13px] text-white hover:bg-lime-700"
                           >
                             ขอโทษ/คืนดี
                           </button>
@@ -511,7 +526,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           <button
                             type="button"
                             onClick={() => onAction('family', 'couples_counseling', 1, { partnerId: other.id })}
-                            className="rounded bg-violet-600 px-2.5 py-1 text-xs text-white hover:bg-violet-700"
+                            className="rounded-lg bg-violet-600 px-3 py-2 text-[13px] text-white hover:bg-violet-700"
                           >
                             ปรึกษาชีวิตคู่
                           </button>
@@ -525,7 +540,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                                 targetPersonId: other.id,
                               })
                             }
-                            className="rounded bg-slate-600 px-2.5 py-1 text-xs text-white hover:bg-slate-700"
+                            className="rounded-lg bg-slate-600 px-3 py-2 text-[13px] text-white hover:bg-slate-700"
                           >
                             กลับมาติดต่อใหม่
                           </button>
@@ -538,7 +553,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                                 targetPersonId: other.id,
                               })
                             }
-                            className="rounded bg-slate-500 px-2.5 py-1 text-xs text-white hover:bg-slate-600"
+                            className="rounded-lg bg-slate-500 px-3 py-2 text-[13px] text-white hover:bg-slate-600"
                           >
                             ห่างเหิน/บล็อก
                           </button>
@@ -555,7 +570,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                               protectedIntimacy: true,
                             })
                           }
-                          className="rounded bg-fuchsia-600 px-2.5 py-1 text-xs text-white hover:bg-fuchsia-700"
+                          className="rounded-lg bg-fuchsia-600 px-3 py-2 text-[13px] text-white hover:bg-fuchsia-700"
                         >
                           ❤️ ใกล้ชิด (18+ ป้องกัน)
                         </button>
@@ -568,7 +583,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                                 protectedIntimacy: false,
                               })
                             }
-                            className="rounded bg-fuchsia-800 px-2.5 py-1 text-xs text-white hover:bg-fuchsia-900"
+                            className="rounded-lg bg-fuchsia-800 px-3 py-2 text-[13px] text-white hover:bg-fuchsia-900"
                           >
                             ❤️ ใกล้ชิด (18+ ไม่ป้องกัน)
                           </button>
@@ -582,7 +597,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <button
                           type="button"
                           onClick={() => onAction('family', 'flirt_person', 1, { targetPersonId: other.id })}
-                          className="rounded bg-pink-500 px-2.5 py-1 text-xs text-white hover:bg-pink-600 disabled:opacity-40"
+                          className="rounded-lg bg-pink-500 px-3 py-2 text-[13px] text-white hover:bg-pink-600 disabled:opacity-40"
                         >
                           💕 {rel.relationCategory === 'romantic' ? 'จีบ/ชวนเดต' : 'จีบ'}
                         </button>
@@ -593,7 +608,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'dating' })
                         }
-                        className="rounded bg-pink-600 px-2.5 py-1 text-xs text-white hover:bg-pink-700 disabled:opacity-40"
+                        className="rounded-lg bg-pink-600 px-3 py-2 text-[13px] text-white hover:bg-pink-700 disabled:opacity-40"
                       >
                         ขอคบเป็นแฟน
                       </button>
@@ -604,7 +619,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'exclusive' })
                         }
-                        className="rounded bg-pink-700 px-2.5 py-1 text-xs text-white hover:bg-pink-800 disabled:opacity-40"
+                        className="rounded-lg bg-pink-700 px-3 py-2 text-[13px] text-white hover:bg-pink-800 disabled:opacity-40"
                       >
                         คบจริงจัง
                       </button>
@@ -616,7 +631,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           onClick={() =>
                             onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'cohabiting' })
                           }
-                          className="rounded bg-purple-600 px-2.5 py-1 text-xs text-white hover:bg-purple-700 disabled:opacity-40"
+                          className="rounded-lg bg-purple-600 px-3 py-2 text-[13px] text-white hover:bg-purple-700 disabled:opacity-40"
                         >
                           ชวนอยู่ด้วยกัน
                         </button>
@@ -625,7 +640,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           onClick={() =>
                             onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
                           }
-                          className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
+                          className="rounded-lg bg-rose-500 px-3 py-2 text-[13px] text-white hover:bg-rose-600 disabled:opacity-40"
                         >
                           ขอหมั้น
                         </button>
@@ -637,7 +652,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         onClick={() =>
                           onAction('family', 'advance_romantic_stage', 1, { partnerId: other.id, targetStage: 'engaged' })
                         }
-                        className="rounded bg-rose-500 px-2.5 py-1 text-xs text-white hover:bg-rose-600 disabled:opacity-40"
+                        className="rounded-lg bg-rose-500 px-3 py-2 text-[13px] text-white hover:bg-rose-600 disabled:opacity-40"
                       >
                         ขอหมั้น
                       </button>
@@ -646,7 +661,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       <button
                         type="button"
                         onClick={() => onAction('family', 'marry_partner', 2, { partnerId: other.id })}
-                        className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
+                        className="rounded-lg bg-rose-600 px-3 py-2 text-[13px] text-white hover:bg-rose-700 disabled:opacity-40"
                       >
                         💍 แต่งงาน
                       </button>
@@ -784,9 +799,6 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-bold text-rose-700 dark:text-rose-300">การศึกษา (เลือกสาย/คณะได้อย่างอิสระ)</h3>
-            <span className="text-[11px] text-slate-500">
-              เรียน {getRemainingAnnualActionCount(state, 'education', 'school_action')?.remaining ?? 4}/4 · ฝึกทักษะ {getRemainingAnnualActionCount(state, 'education', 'practice_skill')?.remaining ?? 4}/4 ครั้งปีนี้
-            </span>
           </div>
           <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
             <div>
@@ -934,7 +946,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     value={eduSearch}
                     onChange={(e) => setEduSearch(e.target.value)}
                     placeholder="ค้นหาสาย ม.ปลาย, ปวช., ปวส. หรือคณะมหาวิทยาลัย..."
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                   />
                 )}
 
@@ -1030,21 +1042,21 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   <button
                     type="button"
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'lottery_draw' })}
-                    className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700 disabled:opacity-40"
+                    className="rounded-lg bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700 disabled:opacity-40"
                   >
                     จับใบดำ-ใบแดง
                   </button>
                   <button
                     type="button"
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'voluntary_enlistment' })}
-                    className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-40"
                   >
                     สมัครใจรับราชการทหาร
                   </button>
                   <button
                     type="button"
                     onClick={() => onAction('career', 'resolve_conscription', 1, { choice: 'student_or_rotc_deferment' })}
-                    className="rounded bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
+                    className="rounded-lg bg-slate-600 px-2.5 py-1 text-white hover:bg-slate-700 disabled:opacity-40"
                   >
                     ขอผ่อนผันการเรียน
                   </button>
@@ -1071,28 +1083,28 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       <button
                         type="button"
                         onClick={() => onAction('career', 'work_hard', 2, { contractId: c.id })}
-                        className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+                        className="rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                       >
                         ทำงานเต็มที่
                       </button>
                       <button
                         type="button"
                         onClick={() => onAction('career', 'request_promotion', 1, { contractId: c.id })}
-                        className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+                        className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-sky-700 disabled:opacity-40"
                       >
                         ขอเลื่อนตำแหน่ง
                       </button>
                       <button
                         type="button"
                         onClick={() => onAction('career', 'request_raise', 1, { contractId: c.id })}
-                        className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-40"
+                        className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-amber-700 disabled:opacity-40"
                       >
                         ขอขึ้นเงินเดือน
                       </button>
                       <button
                         type="button"
                         onClick={() => onAction('career', 'resign', 0, { contractId: c.id })}
-                        className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+                        className="rounded-lg bg-rose-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-rose-700"
                       >
                         ลาออก
                       </button>
@@ -1119,14 +1131,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           <button
                             type="button"
                             onClick={() => onAction('career', 'accept_offer', 0, { applicationId: app.id })}
-                            className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
+                            className="rounded-lg bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700"
                           >
                             รับข้อเสนองาน
                           </button>
                           <button
                             type="button"
                             onClick={() => onAction('career', 'negotiate_offer', 0, { applicationId: app.id, requestedIncreasePct: 10 })}
-                            className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700"
+                            className="rounded-lg bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-700"
                           >
                             ต่อรอง +10%
                           </button>
@@ -1135,7 +1147,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <button
                           type="button"
                           onClick={() => onAction('career', 'advance_application', 0, { applicationId: app.id })}
-                          className="rounded bg-sky-600 px-2.5 py-1 text-white hover:bg-sky-700"
+                          className="rounded-lg bg-sky-600 px-2.5 py-1 text-white hover:bg-sky-700"
                         >
                           เข้าสัมภาษณ์/ติดตามผล
                         </button>
@@ -1143,7 +1155,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       <button
                         type="button"
                         onClick={() => onAction('career', 'withdraw_application', 0, { applicationId: app.id })}
-                        className="rounded bg-slate-500 px-2 py-1 text-white hover:bg-slate-600"
+                        className="rounded-lg bg-slate-500 px-2 py-1 text-white hover:bg-slate-600"
                       >
                         ยกเลิก
                       </button>
@@ -1180,7 +1192,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         key={pt.id}
                         type="button"
                         onClick={() => onAction('career', 'start_part_time', pt.timePointsCost, { partTimeJobId: pt.id })}
-                        className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+                        className="rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
                       >
                         {pt.nameTH} (฿{pt.hourlyOrShiftPayTHB}/วัน)
                       </button>
@@ -1229,7 +1241,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           setCareerGroup(e.target.value as 'all' | CareerGroupId);
                           setCareerVisibleCount(20);
                         }}
-                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-950"
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] font-medium dark:border-slate-700 dark:bg-slate-950"
                       >
                         <option value="all">ทุกหมวดหมู่ ({OCCUPATIONS.length} อาชีพ)</option>
                         {CAREER_GROUP_LIST.map((grp) => (
@@ -1246,7 +1258,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           setCareerVisibleCount(20);
                         }}
                         placeholder="ค้นหาอาชีพ เช่น แพทย์, โปรแกรมเมอร์, เชฟ, ทนาย..."
-                        className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                        className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
 
@@ -1414,7 +1426,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             niche: 'lifestyle',
                           })
                         }
-                        className="rounded-lg bg-pink-600 px-2.5 py-1.5 text-xs text-white hover:bg-pink-700 disabled:opacity-40"
+                        className="rounded-lg bg-pink-600 px-3 py-2 text-[13px] text-white hover:bg-pink-700 disabled:opacity-40"
                       >
                         🎬 ทำคอนเทนต์
                       </button>
@@ -1426,14 +1438,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             projectType: 'music_single',
                           })
                         }
-                        className="rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs text-white hover:bg-purple-700 disabled:opacity-40"
+                        className="rounded-lg bg-purple-600 px-3 py-2 text-[13px] text-white hover:bg-purple-700 disabled:opacity-40"
                       >
                         🎵 ออกเพลง
                       </button>
                       <button
                         type="button"
                         onClick={() => onAction('specialCareers', 'train_athlete', 1, { regime: 'balanced' })}
-                        className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
+                        className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] text-white hover:bg-sky-700 disabled:opacity-40"
                       >
                         ⚽ ฝึกนักกีฬา
                       </button>
@@ -1445,7 +1457,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                               officeTier: 'local_politician',
                             })
                           }
-                          className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+                          className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] text-white hover:bg-amber-700 disabled:opacity-40"
                         >
                           🏛️ ลงเลือกตั้งท้องถิ่น (฿50,000)
                         </button>
@@ -1470,7 +1482,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           onClick={() =>
                             onAction('specialCareers', 'create_freelance_quote', 1, { serviceId: selectedFreelanceId })
                           }
-                          className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
+                          className="rounded-lg bg-indigo-600 px-3 py-2 text-[13px] text-white hover:bg-indigo-700 disabled:opacity-40"
                         >
                           💻 รับงานฟรีแลนซ์
                         </button>
@@ -1491,7 +1503,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                               onClick={() =>
                                 onAction('specialCareers', 'deliver_freelance_project', 1, { projectId: wp.id })
                               }
-                              className="rounded bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-700 disabled:opacity-40"
+                              className="rounded-lg bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-700 disabled:opacity-40"
                             >
                               ส่งงานฟรีแลนซ์
                             </button>
@@ -1641,7 +1653,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       monthlyIncomeTHB,
                     })
                   }
-                  className="rounded bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600 disabled:opacity-40"
+                  className="rounded-lg bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600 disabled:opacity-40"
                 >
                   🚗 {v.nameTH} (฿{v.purchasePriceTHB.toLocaleString()})
                 </button>
@@ -1659,7 +1671,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       monthlyIncomeTHB,
                     })
                   }
-                  className="rounded bg-teal-700 px-2.5 py-1 text-white hover:bg-teal-600 disabled:opacity-40"
+                  className="rounded-lg bg-teal-700 px-2.5 py-1 text-white hover:bg-teal-600 disabled:opacity-40"
                 >
                   🏠 {h.nameTH} (฿{h.purchasePriceTHB.toLocaleString()})
                 </button>
@@ -1669,7 +1681,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   key={ins.insuranceType}
                   type="button"
                   onClick={() => onAction('finance', 'purchase_insurance', 0, { insuranceType: ins.insuranceType })}
-                  className="rounded bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600"
+                  className="rounded-lg bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600"
                 >
                   🛡️ {ins.nameTH}
                 </button>
@@ -1683,7 +1695,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     <button
                       type="button"
                       onClick={() => onAction('finance', 'sell_asset', 1, { assetId: a.id })}
-                      className="rounded bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700 disabled:opacity-40"
+                      className="rounded-lg bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700 disabled:opacity-40"
                     >
                       ขาย
                     </button>
@@ -1772,7 +1784,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         </div>
 
         <div>
-          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกมโต้ตอบ (9 ประเภท) · เหลือ {getRemainingAnnualActionCount(state, 'meta', 'play_minigame')?.remaining ?? 4}/4 ครั้งปีนี้</h3>
+          <h3 className="mb-2 font-bold text-rose-700 dark:text-rose-300">มินิเกมโต้ตอบ (9 ประเภท)</h3>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {ALL_MINIGAME_TYPES.map((mg) => (
               <button
@@ -1813,7 +1825,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   return (
     <div className="space-y-4">
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="font-bold text-rose-700 dark:text-rose-300">🎯 กิจกรรมและงานอดิเรกตามช่วงวัย ({eligibleActivities.length}) · เหลือ {getRemainingAnnualActionCount(state, 'education', 'perform_activity')?.remaining ?? 5}/5 ครั้งปีนี้</div>
+        <div className="font-bold text-rose-700 dark:text-rose-300">🎯 กิจกรรมและงานอดิเรกตามช่วงวัย ({eligibleActivities.length})</div>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {eligibleActivities.map((act) => {
             const costCash = act.gates.minCashTHB ?? 0;
@@ -1901,7 +1913,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   key={c.id}
                   type="button"
                   onClick={() => onAction('health', 'start_treatment', 1, { conditionId: c.id, hospitalTier })}
-                  className="rounded bg-rose-600 px-2.5 py-1 text-xs text-white hover:bg-rose-700 disabled:opacity-40"
+                  className="rounded-lg bg-rose-600 px-3 py-2 text-[13px] text-white hover:bg-rose-700 disabled:opacity-40"
                 >
                   รักษา {c.nameTH}
                 </button>
@@ -1944,14 +1956,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             <button
               type="button"
               onClick={() => onAction('world', 'world:travel_domestic', 1, { destinationLocationId: 'TH-50' })}
-              className="rounded-lg bg-amber-600 px-2.5 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+              className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] text-white hover:bg-amber-700 disabled:opacity-40"
             >
               ✈️ เที่ยวเชียงใหม่
             </button>
             <button
               type="button"
               onClick={() => onAction('world', 'world:travel_abroad', 2, { destinationLocationId: 'JP-TYO' })}
-              className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs text-white hover:bg-sky-700 disabled:opacity-40"
+              className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] text-white hover:bg-sky-700 disabled:opacity-40"
             >
               🌏 เที่ยวญี่ปุ่น
             </button>
