@@ -2,7 +2,7 @@ import type { EventFamily } from '../familyTypes.ts';
 
 export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
   {
-    id: 'school_club', category: 'education', stages: ['child', 'teen'], tone: 'positive', rarity: 'common', weight: 12,
+    id: 'school_club', category: 'education', stages: ['child', 'teen'], minAge: 7, tone: 'positive', rarity: 'common', weight: 12,
     intro: 'โรงเรียนเปิดรับสมาชิกใหม่ของกิจกรรมพิเศษ',
     variants: [
       ['music', 'ชมรมดนตรี', 'เพื่อนชวนไปลองเล่นเครื่องดนตรีหลังเลิกเรียน'],
@@ -23,7 +23,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'exam_pressure', category: 'education', stages: ['child', 'teen'], tone: 'neutral_mixed', rarity: 'common', weight: 14,
+    id: 'exam_pressure', category: 'education', stages: ['child', 'teen'], minAge: 7, tone: 'neutral_mixed', rarity: 'common', weight: 14,
     intro: 'ใกล้สอบปลายภาคแล้ว',
     variants: [
       ['thai', 'วิชาภาษาไทย', 'ต้องท่องบทอาขยานและเขียนเรียงความ'],
@@ -44,7 +44,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'playground_moment', category: 'family', stages: ['infant', 'child'], tone: 'positive', rarity: 'common', weight: 14,
+    id: 'playground_moment', category: 'family', stages: ['infant', 'child'], minAge: 2, maxAge: 10, tone: 'positive', rarity: 'common', weight: 14,
     intro: 'ช่วงเวลาเล่นสนุกในวัยเด็ก',
     variants: [
       ['sand', 'ก่อปราสาททราย', 'คุณและเพื่อนบ้านสร้างปราสาทหลังใหญ่ในสนามเด็กเล่น'],
@@ -65,7 +65,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'school_friendship', category: 'relationship', stages: ['child', 'teen'], tone: 'neutral_mixed', rarity: 'common', weight: 12,
+    id: 'school_friendship', category: 'relationship', stages: ['child', 'teen'], minAge: 7, tone: 'neutral_mixed', rarity: 'common', weight: 12,
     intro: 'เรื่องราวระหว่างเพื่อนในโรงเรียน',
     variants: [
       ['new_seat', 'ย้ายที่นั่งใหม่', 'ครูจัดที่นั่งใหม่และคุณได้นั่งใกล้คนที่ไม่สนิท'],
@@ -86,7 +86,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'school_bullying', category: 'education', stages: ['child', 'teen'], tone: 'negative', rarity: 'uncommon', weight: 8, cooldown: 4,
+    id: 'school_bullying', category: 'education', stages: ['teen'], minAge: 12, tone: 'negative', rarity: 'uncommon', weight: 8, cooldown: 4,
     intro: 'คุณเจอเหตุการณ์ที่ทำให้ไม่สบายใจในโรงเรียน',
     variants: [
       ['nickname', 'ถูกตั้งฉายา', 'มีเพื่อนตั้งฉายาล้อเลียนคุณต่อหน้าคนอื่น'],
@@ -107,7 +107,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'teacher_moment', category: 'education', stages: ['child', 'teen'], tone: 'positive', rarity: 'common', weight: 10,
+    id: 'teacher_moment', category: 'education', stages: ['child', 'teen'], minAge: 7, tone: 'positive', rarity: 'common', weight: 10,
     intro: 'ครูคนหนึ่งสังเกตเห็นตัวคุณ',
     variants: [
       ['praise', 'ได้รับคำชม', 'ครูชมผลงานของคุณต่อหน้าเพื่อนทั้งห้อง'],
@@ -149,7 +149,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'hobby_discovery', category: 'leisure', stages: ['child', 'teen'], tone: 'positive', rarity: 'common', weight: 10,
+    id: 'hobby_discovery', category: 'leisure', stages: ['child', 'teen'], minAge: 6, tone: 'positive', rarity: 'common', weight: 10,
     intro: 'คุณค้นพบสิ่งที่ชอบ',
     variants: [
       ['drawing', 'การวาดรูป', 'คุณเริ่มวาดการ์ตูนในสมุดหลังเลิกเรียน'],
@@ -170,7 +170,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'thai_festival', category: 'culture', stages: ['child', 'teen', 'adult', 'senior'], tone: 'positive', rarity: 'common', weight: 12, cooldown: 2,
+    id: 'thai_festival', category: 'culture', stages: ['child', 'teen', 'adult', 'senior'], minAge: 5, tone: 'positive', rarity: 'common', weight: 12, cooldown: 2,
     intro: 'ถึงช่วงเทศกาลสำคัญของไทย',
     variants: [
       ['songkran', 'สงกรานต์', 'ผู้คนสาดน้ำและรดน้ำดำหัวผู้ใหญ่ทั่วเมือง'],
@@ -191,7 +191,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'pocket_money', category: 'finance', stages: ['child', 'teen'], tone: 'neutral_mixed', rarity: 'common', weight: 10,
+    id: 'pocket_money', category: 'finance', stages: ['child', 'teen'], minAge: 7, tone: 'neutral_mixed', rarity: 'common', weight: 10,
     intro: 'เรื่องเงินค่าขนมของคุณ',
     variants: [
       ['save', 'อยากเก็บเงินซื้อของ', 'คุณอยากได้ของชิ้นหนึ่งและต้องรอเก็บหลายสัปดาห์'],
@@ -212,7 +212,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'first_crush', category: 'relationship', stages: ['teen'], tone: 'neutral_mixed', rarity: 'common', weight: 10, cooldown: 3,
+    id: 'first_crush', category: 'relationship', stages: ['teen'], minAge: 13, tone: 'neutral_mixed', rarity: 'common', weight: 10, cooldown: 3,
     intro: 'หัวใจของคุณเต้นแรงขึ้นเมื่อได้ใกล้ใครบางคน',
     variants: [
       ['classmate', 'เพื่อนร่วมห้อง', 'คุณแอบมองเพื่อนร่วมห้องที่นั่งอยู่แถวหน้า'],
@@ -233,7 +233,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'entrance_exam', category: 'education', stages: ['teen'], tone: 'neutral_mixed', rarity: 'uncommon', weight: 9, cooldown: 2,
+    id: 'entrance_exam', category: 'education', stages: ['teen'], minAge: 15, tone: 'neutral_mixed', rarity: 'uncommon', weight: 9, cooldown: 2,
     intro: 'ใกล้ถึงเวลาเลือกเส้นทางเรียนต่อ',
     variants: [
       ['tcas', 'ระบบ TCAS', 'คุณต้องวางแผนรอบพอร์ตและรอบรับตรงให้ดี'],
@@ -254,7 +254,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'teen_social_media', category: 'social', stages: ['teen'], tone: 'neutral_mixed', rarity: 'common', weight: 10,
+    id: 'teen_social_media', category: 'social', stages: ['teen'], minAge: 13, tone: 'neutral_mixed', rarity: 'common', weight: 10,
     intro: 'ชีวิตออนไลน์ของคุณมีเรื่องใหม่',
     variants: [
       ['viral_clip', 'คลิปที่คนแชร์', 'คลิปสั้นของคุณถูกแชร์ในหมู่เพื่อน'],
@@ -275,7 +275,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'teen_part_time', category: 'career', stages: ['teen'], tone: 'neutral_mixed', rarity: 'common', weight: 9,
+    id: 'teen_part_time', category: 'career', stages: ['teen'], minAge: 15, tone: 'neutral_mixed', rarity: 'common', weight: 9,
     intro: 'โอกาสหารายได้เสริมในช่วงวัยรุ่น',
     variants: [
       ['cafe', 'ร้านกาแฟ', 'ร้านกาแฟใกล้บ้านต้องการผู้ช่วยวันเสาร์'],
@@ -296,7 +296,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'sports_competition', category: 'leisure', stages: ['child', 'teen'], tone: 'positive', rarity: 'uncommon', weight: 8,
+    id: 'sports_competition', category: 'leisure', stages: ['child', 'teen'], minAge: 7, tone: 'positive', rarity: 'uncommon', weight: 8,
     intro: 'มีการแข่งขันกีฬาที่คุณมีสิทธิ์เข้าร่วม',
     variants: [
       ['football', 'ฟุตบอลรอบคัดเลือก', 'ทีมโรงเรียนจะแข่งกับโรงเรียนใกล้เคียง'],
@@ -317,7 +317,7 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'child_minor_illness', category: 'health', stages: ['infant', 'child'], tone: 'negative', rarity: 'common', weight: 12, cooldown: 1,
+    id: 'child_minor_illness', category: 'health', stages: ['infant', 'child'], minAge: 1, tone: 'negative', rarity: 'common', weight: 12, cooldown: 1,
     intro: 'คุณไม่ค่อยสบาย',
     variants: [
       ['cold', 'เป็นหวัด', 'คุณมีน้ำมูกไหลและไอตอนกลางคืน'],
@@ -335,6 +335,28 @@ export const CHILDHOOD_EDUCATION_FAMILIES: readonly EventFamily[] = [
       { id: 'see_doctor', label: 'ไปพบแพทย์ทันที', cost: 1, pOk: 90, ok: ['แพทย์รักษา{t}ได้ตรงจุดและคุณหายเร็ว', { hl: 4, st: -2, '$': -200 }], bad: ['ต้องรอคิวนานและเหนื่อยพอสมควร', { hl: 2, en: -3, '$': -200 }] },
       { id: 'rest_home', label: 'พักผ่อนที่บ้านและดื่มน้ำมากๆ', pOk: 70, ok: ['ได้พักและอาการค่อยๆ ดีขึ้น', { hl: 2, st: -1 }], bad: ['อาการไม่ดีขึ้นและต้องไปหาหมอภายหลัง', { hl: -3, st: 3 }] },
       { id: 'ignore', label: 'ฝืนไปโรงเรียนตามปกติ', pOk: 30, ok: ['อาการเบาและหายไปเอง', { hl: 1 }], bad: ['อาการหนักขึ้นและแพร่ให้เพื่อน', { hl: -6, st: 4, co: -1 }] },
+    ],
+  },
+
+  {
+    id: 'toddler_milestone', category: 'family', stages: ['infant', 'child'], minAge: 1, maxAge: 6, tone: 'positive', rarity: 'common', weight: 15,
+    intro: 'ก้าวสำคัญในวัยอนุบาลและปฐมวัยของคุณ',
+    variants: [
+      ['first_steps', 'หัดเดินและทรงตัว', 'คุณกำลังฝึกเดินและวิ่งเล่นรอบบ้านอย่างคล่องแคล่ว'],
+      ['kindergarten', 'ไปโรงเรียนอนุบาลวันแรก', 'คุณตื่นเต้นกับการใส่ชุดนักเรียนอนุบาลและเจอเพื่อนใหม่'],
+      ['crayon', 'ระบายสีด้วยสีเทียน', 'คุณหยิบสีเทียนมาระบายรูปสัตว์และบ้านในสมุด'],
+      ['share_toy', 'แบ่งของเล่นให้เพื่อน', 'เพื่อนบ้านมาเล่นที่บ้านและมองของเล่นชิ้นโปรดของคุณ'],
+      ['nap_time', 'เวลานอนกลางวัน', 'ครูอนุบาลเปิดเพลงกล่อมให้เด็กๆ นอนกลางวัน'],
+      ['abc_song', 'หัดท่อง ก-ฮ', 'ผู้ใหญ่ในบ้านช่วยกันสอนคุณอ่านพยัญชนะไทย'],
+      ['eat_veggies', 'ลองกินผักครั้งแรก', 'บนจานข้าวมีผักสีเขียวที่คุณไม่เคยลองมาก่อน'],
+      ['brush_teeth', 'หัดแปรงฟันเอง', 'พ่อแม่สอนคุณบีบยาสีฟันและแปรงฟันก่อนนอน'],
+      ['story_book', 'อ่านนิทานภาพ', 'คุณชี้รูปภาพในหนังสือนิทานแล้วถามคำถามไม่หยุด'],
+      ['zoo_visit', 'ไปเที่ยวสวนสัตว์', 'ครอบครัวพาคุณไปดูช้างและยีราฟเป็นครั้งแรก'],
+    ],
+    choices: [
+      { id: 'curious', label: 'ลองทำด้วยความตื่นเต้น', cost: 1, pOk: 88, ok: ['คุณสนุกกับ{t}และเรียนรู้ได้ไว', { h: 5, sm: 3, ls: 2 }], bad: ['คุณงอแงเล็กน้อยแต่ก็ผ่านไปได้', { h: 1, st: 2 }] },
+      { id: 'with_parent', label: 'ให้พ่อแม่ช่วยอยู่ใกล้ๆ', pOk: 95, ok: ['คุณรู้สึกปลอดภัยและอบอุ่นใจ', { h: 4, st: -2 }], bad: ['-', {}] },
+      { id: 'shy', label: 'ขอดูเงียบๆ ก่อน', pOk: 90, ok: ['คุณค่อยๆ ปรับตัวตามจังหวะของตัวเอง', { sm: 1, st: -1 }], bad: ['-', {}] },
     ],
   },
 ];

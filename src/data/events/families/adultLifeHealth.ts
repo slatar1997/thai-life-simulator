@@ -170,7 +170,7 @@ export const ADULT_LIFE_HEALTH_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'minor_accident', category: 'health', stages: ['teen', 'adult', 'senior'], tone: 'negative', rarity: 'uncommon', weight: 7, cooldown: 2,
+    id: 'minor_accident', category: 'health', stages: ['teen', 'adult', 'senior'], minAge: 12, tone: 'negative', rarity: 'uncommon', weight: 7, cooldown: 2,
     intro: 'เกิดอุบัติเหตุเล็กน้อยกับคุณ',
     variants: [
       ['slip', 'ลื่นล้มในห้องน้ำ', 'พื้นเปียกทำให้คุณลื่นและเข่ากระแทกพื้น'],
@@ -212,7 +212,7 @@ export const ADULT_LIFE_HEALTH_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'fitness_challenge', category: 'health', stages: ['teen', 'adult', 'senior'], tone: 'positive', rarity: 'common', weight: 8,
+    id: 'fitness_challenge', category: 'health', stages: ['teen', 'adult', 'senior'], minAge: 12, tone: 'positive', rarity: 'common', weight: 8,
     intro: 'คุณอยากดูแลสุขภาพมากขึ้น',
     variants: [
       ['run', 'วิ่งสวนสาธารณะ', 'เพื่อนชวนวิ่งยามเช้าที่สวนใกล้บ้าน'],
@@ -254,7 +254,7 @@ export const ADULT_LIFE_HEALTH_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'travel_trip', category: 'leisure', stages: ['teen', 'adult', 'senior'], tone: 'positive', rarity: 'common', weight: 9, cooldown: 2,
+    id: 'travel_trip', category: 'leisure', stages: ['teen', 'adult', 'senior'], minAge: 12, tone: 'positive', rarity: 'common', weight: 9, cooldown: 2,
     intro: 'คุณมีโอกาสเดินทางท่องเที่ยว',
     variants: [
       ['chiangmai', 'เชียงใหม่', 'อากาศเย็นและวัฒนธรรมล้านนาชวนให้ไปเยือน'],
@@ -317,7 +317,7 @@ export const ADULT_LIFE_HEALTH_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'pet_event', category: 'daily', stages: ['child', 'teen', 'adult', 'senior'], tone: 'neutral_mixed', rarity: 'common', weight: 8,
+    id: 'pet_event', category: 'daily', stages: ['child', 'teen', 'adult', 'senior'], minAge: 6, tone: 'neutral_mixed', rarity: 'common', weight: 8,
     intro: 'สัตว์เลี้ยงหรือสัตว์ในละแวกมีเรื่องราว',
     variants: [
       ['adopt', 'รับเลี้ยงลูกหมา', 'คุณพบลูกสุนัขจรจัดใต้ต้นไม้หน้าบ้าน'],

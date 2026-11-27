@@ -21,6 +21,8 @@ export interface EventFamily {
   id: string;
   category: string;
   stages: LifeStage[];
+  minAge?: number;
+  maxAge?: number;
   tone: 'positive' | 'neutral_mixed' | 'negative';
   rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
   weight: number;

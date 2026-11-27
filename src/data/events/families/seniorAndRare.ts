@@ -170,7 +170,7 @@ export const SENIOR_AND_RARE_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'natural_event', category: 'world', stages: ['child', 'teen', 'adult', 'senior'], tone: 'negative', rarity: 'uncommon', weight: 6, cooldown: 2,
+    id: 'natural_event', category: 'world', stages: ['child', 'teen', 'adult', 'senior'], minAge: 6, tone: 'negative', rarity: 'uncommon', weight: 6, cooldown: 2,
     intro: 'สภาพอากาศและธรรมชาติส่งผลต่อชีวิตของคุณ',
     variants: [
       ['flood', 'น้ำท่วมขัง', 'น้ำจากแม่น้ำเอ่อล้นเข้าซอยหน้าบ้าน'],
@@ -212,7 +212,7 @@ export const SENIOR_AND_RARE_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'scam_attempt', category: 'law', stages: ['teen', 'adult', 'senior'], tone: 'negative', rarity: 'common', weight: 8, cooldown: 1,
+    id: 'scam_attempt', category: 'law', stages: ['adult', 'senior'], minAge: 18, tone: 'negative', rarity: 'common', weight: 8, cooldown: 1,
     intro: 'คุณถูกติดต่อด้วยวิธีที่น่าสงสัย',
     variants: [
       ['call_police', 'โทรอ้างเป็นตำรวจ', 'ปลายสายอ้างว่าคุณเกี่ยวข้องกับคดีและให้โอนเงิน'],
@@ -254,7 +254,7 @@ export const SENIOR_AND_RARE_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'mentor_encounter', category: 'career', stages: ['teen', 'adult'], tone: 'positive', rarity: 'uncommon', weight: 6, cooldown: 4,
+    id: 'mentor_encounter', category: 'career', stages: ['teen', 'adult'], minAge: 15, tone: 'positive', rarity: 'uncommon', weight: 6, cooldown: 4,
     intro: 'คุณพบผู้ใหญ่ที่อยากช่วยชี้ทาง',
     variants: [
       ['chef', 'เชฟมืออาชีพ', 'เชฟร้านอาหารชื่อดังสังเกตเห็นฝีมือของคุณ'],
@@ -296,7 +296,7 @@ export const SENIOR_AND_RARE_FAMILIES: readonly EventFamily[] = [
     ],
   },
   {
-    id: 'creative_award', category: 'leisure', stages: ['child', 'teen', 'adult', 'senior'], tone: 'positive', rarity: 'rare', weight: 3, cooldown: 5,
+    id: 'creative_award', category: 'leisure', stages: ['child', 'teen', 'adult', 'senior'], minAge: 8, tone: 'positive', rarity: 'rare', weight: 3, cooldown: 5,
     intro: 'ผลงานสร้างสรรค์ของคุณได้รับความสนใจ',
     variants: [
       ['paint', 'ภาพวาด', 'ภาพวาดของคุณได้แสดงในนิทรรศการท้องถิ่น'],

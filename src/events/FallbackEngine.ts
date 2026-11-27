@@ -22,6 +22,7 @@ export const BASELINE_APPROVED_TEMPLATES: readonly EventTemplate[] = [
     rarity: 'common',
     tone: 'positive',
     allowedLifeStages: ['child', 'teen'],
+    minAge: 8,
     requiresFantasyMode: false,
     requiresOutdoorMode: false,
     cooldownYears: 3,

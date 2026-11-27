@@ -98,6 +98,8 @@ export function buildTemplatesFromFamily(f: EventFamily): EventTemplate[] {
       rarity: f.rarity,
       tone: f.tone,
       allowedLifeStages: f.stages,
+      ...(f.minAge !== undefined ? { minAge: f.minAge } : {}),
+      ...(f.maxAge !== undefined ? { maxAge: f.maxAge } : {}),
       requiresFantasyMode: false,
       requiresOutdoorMode: false,
       cooldownYears: f.cooldown ?? 3,

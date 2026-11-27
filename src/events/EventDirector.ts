@@ -25,6 +25,8 @@ export class EventDirector {
     const prot = state.people[state.protagonistId];
     if (!prot || !prot.isAlive) return false;
     if (!tpl.allowedLifeStages.includes(prot.lifeStage)) return false;
+    if (tpl.minAge !== undefined && prot.age < tpl.minAge) return false;
+    if (tpl.maxAge !== undefined && prot.age > tpl.maxAge) return false;
     if (tpl.requiresFantasyMode && !state.meta.fantasyEnabled) return false;
     if (tpl.requiresOutdoorMode && !state.meta.outdoorEnabled) return false;
     if (tpl.effectiveStartYear !== undefined && yearCE < tpl.effectiveStartYear) return false;

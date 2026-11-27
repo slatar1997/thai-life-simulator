@@ -74,6 +74,8 @@ export const EventTemplateSchema = z.object({
   rarity: z.enum(['common', 'uncommon', 'rare', 'epic', 'legendary']),
   tone: z.enum(['positive', 'neutral_mixed', 'negative']),
   allowedLifeStages: z.array(LifeStageSchema).min(1),
+  minAge: z.number().int().min(0).max(120).optional(),
+  maxAge: z.number().int().min(0).max(120).optional(),
   requiresFantasyMode: z.boolean().default(false),
   requiresOutdoorMode: z.boolean().default(false),
   cooldownYears: z.number().int().min(0).default(3),

@@ -25,3 +25,27 @@ describe('approved event catalog', () => {
     }
   });
 });
+
+import { EventDirector } from '../../src/events/EventDirector.ts';
+import { createNewLife } from '../../src/engine/core/index.ts';
+
+describe('event age appropriateness', () => {
+  it('enforces minAge/maxAge so teen/adult events never fire for young children', () => {
+    const dir = new EventDirector();
+    const base = createNewLife({ lifeSeed: 'age_check', birthYearCE: 2000 });
+    const child5 = {
+      ...base,
+      meta: { ...base.meta, calendarYearCE: 2005 },
+      people: {
+        ...base.people,
+        [base.protagonistId]: { ...base.people[base.protagonistId]!, age: 5, lifeStage: 'child' as const },
+      },
+    };
+    const bullying = APPROVED_EVENT_CATALOG.find((t) => t.id.startsWith('tpl_school_bullying_'))!;
+    const scam = APPROVED_EVENT_CATALOG.find((t) => t.id.startsWith('tpl_scam_attempt_'))!;
+    const toddler = APPROVED_EVENT_CATALOG.find((t) => t.id.startsWith('tpl_toddler_milestone_'))!;
+    expect(dir.isTemplateEligible(child5, bullying, 2005)).toBe(false);
+    expect(dir.isTemplateEligible(child5, scam, 2005)).toBe(false);
+    expect(dir.isTemplateEligible(child5, toddler, 2005)).toBe(true);
+  });
+});
