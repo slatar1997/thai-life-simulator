@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import type { EducationMilestonePrompt } from '../engine/education/index.ts';
+
+export type TuitionFundingMode = 'family' | 'loan_scholarship' | 'self';
+
+interface EducationChoiceModalProps {
+  prompt: EducationMilestonePrompt;
+  cashTHB: number;
+  errorTH: string | null;
+  onSelectProgram: (programId: string, funding: TuitionFundingMode) => void;
+  onSkip: () => void;
+}
+
+export function EducationChoiceModal({
+  prompt,
+  cashTHB,
+  errorTH,
+  onSelectProgram,
+  onSkip,
+}: EducationChoiceModalProps) {
+  const hasPaidOption = prompt.options.some((o) => o.tuitionTHB > 0);
+  const hasLoanOption = prompt.options.some((o) => o.supportsLoan);
+  const [funding, setFunding] = useState<TuitionFundingMode>('family');
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edu-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+    >
+      <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div>
+          <h2 id="edu-modal-title" className="text-lg font-bold text-rose-700 dark:text-rose-300">
+            {prompt.titleTH}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{prompt.subtitleTH}</p>
+        </div>
+
+        {hasPaidOption && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+            <div className="mb-1.5 font-semibold text-slate-700 dark:text-slate-300">
+              วิธีชำระค่าเล่าเรียน (เงินสดคุณ: ฿{cashTHB.toLocaleString()})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFunding('family')}
+                className={`rounded-lg px-2.5 py-1 font-medium ${
+                  funding === 'family'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                👨‍👩‍👧 ผู้ปกครอง/รัฐสนับสนุน
+              </button>
+              {hasLoanOption && (
+                <button
+                  type="button"
+                  onClick={() => setFunding('loan_scholarship')}
+                  className={`rounded-lg px-2.5 py-1 font-medium ${
+                    funding === 'loan_scholarship'
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  🎓 ขอทุน + กู้ กยศ.
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFunding('self')}
+                className={`rounded-lg px-2.5 py-1 font-medium ${
+                  funding === 'self'
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                💵 จ่ายเอง
+              </button>
+            </div>
+          </div>
+        )}
+
+        {errorTH && (
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+            {errorTH}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          {prompt.options.map((opt) => (
+            <button
+              key={opt.programId}
+              type="button"
+              onClick={() => onSelectProgram(opt.programId, funding)}
+              className="w-full rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/60"
+            >
+              <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <span>{opt.labelTH}</span>
+                <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  {opt.tuitionTHB === 0 ? 'ฟรี' : `฿${opt.tuitionTHB.toLocaleString()}/เทอม`}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{opt.descriptionTH}</div>
+            </button>
+          ))}
+        </div>
+
+        {prompt.allowSkip && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="w-full rounded-xl border border-slate-300 bg-slate-100 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            {prompt.skipLabelTH}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

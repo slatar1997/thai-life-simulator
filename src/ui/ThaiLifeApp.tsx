@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
 import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
+import { getPendingEducationMilestone } from '../engine/education/index.ts';
 import { GameController } from '../game/GameController.ts';
 import { SaveManager } from '../persistence/SaveManager.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
+import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoiceModal.tsx';
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
@@ -37,12 +39,15 @@ export function ThaiLifeApp() {
   const [dark, setDark] = useState(false);
   const [showNewLife, setShowNewLife] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dismissedEduIds, setDismissedEduIds] = useState<Set<string>>(() => new Set());
+  const [eduModalError, setEduModalError] = useState<string | null>(null);
 
   const prot = state.people[state.protagonistId];
   const province = getThaiProvinceOrDefault(state.world.currentLocationId);
   const age = prot?.age ?? 0;
   const isAlive = prot?.isAlive ?? false;
   const heirs = !isAlive ? controller.getEligibleHeirs(state) : [];
+  const pendingEdu = !activeEvent && !activeMinigame && isAlive ? getPendingEducationMilestone(state, dismissedEduIds) : null;
 
   const handleNextYear = () => {
     if (!isAlive || activeEvent) return;
@@ -77,6 +82,8 @@ export function ThaiLifeApp() {
     setState(controller.newGame(opts));
     setActiveEvent(null);
     setActiveMinigame(null);
+    setDismissedEduIds(new Set());
+    setEduModalError(null);
     setShowNewLife(false);
     setTab('life');
     setNotice('เริ่มต้นชีวิตใหม่เรียบร้อยแล้ว');
@@ -252,7 +259,7 @@ export function ThaiLifeApp() {
             <div className="flex flex-col items-center gap-2">
               <button
                 type="button"
-                disabled={!isAlive || Boolean(activeEvent)}
+                disabled={!isAlive || Boolean(activeEvent) || Boolean(pendingEdu)}
                 onClick={handleNextYear}
                 className="w-full max-w-xs rounded-full bg-gradient-to-b from-emerald-500 to-emerald-600 px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:from-emerald-400 hover:to-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:from-slate-400 disabled:to-slate-500"
               >
@@ -296,6 +303,32 @@ export function ThaiLifeApp() {
               const id = activeMinigame.id;
               setActiveMinigame(null);
               handleAction('meta', 'play_minigame', 1, { minigameId: id, score, autoResolve });
+            }}
+          />
+        )}
+        {pendingEdu && (
+          <EducationChoiceModal
+            prompt={pendingEdu}
+            cashTHB={state.finance.cashTHB}
+            errorTH={eduModalError}
+            onSelectProgram={(programId: string, funding: TuitionFundingMode) => {
+              const res = controller.dispatchAction(state, 'education', 'enroll_program', 0, {
+                programId,
+                familySupport: funding === 'family',
+                applyScholarship: funding === 'loan_scholarship',
+                useStudentLoan: funding === 'loan_scholarship',
+              });
+              if (res.ok) {
+                setState(res.state);
+                setEduModalError(null);
+                setNotice(res.messageTH ?? 'ลงทะเบียนเรียนเรียบร้อยแล้ว');
+              } else {
+                setEduModalError(res.messageTH ?? 'ไม่สามารถลงทะเบียนหลักสูตรนี้ได้');
+              }
+            }}
+            onSkip={() => {
+              setDismissedEduIds((prev) => new Set([...prev, pendingEdu.milestoneId]));
+              setEduModalError(null);
             }}
           />
         )}

@@ -46,6 +46,7 @@ export class EducationModule implements SimulationModule {
         const res = enrollInProgram(workingState, String(payload.programId ?? ''), {
           useStudentLoan: Boolean(payload.useStudentLoan),
           applyScholarship: Boolean(payload.applyScholarship),
+          familySupport: payload.familySupport !== false,
           isTransfer: Boolean(payload.isTransfer),
         });
         return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };

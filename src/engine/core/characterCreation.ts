@@ -626,7 +626,41 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
           subMonth: 1,
           age: 0,
           category: 'birth',
-          textTH: `ถือกำเนิดในจังหวัด${province.nameTH} (${firstNameTH} ${lastNameTH})`,
+          textTH: (() => {
+            const tierLabel: Record<string, string> = {
+              destitute: 'ขัดสนมาก',
+              poor: 'รายได้น้อย',
+              working_class: 'หาเช้ากินค่ำ',
+              middle_class: 'ชนชั้นกลาง',
+              upper_middle: 'ฐานะดี',
+              wealthy: 'มั่งคั่ง',
+              billionaire_heir: 'มหาเศรษฐี',
+            };
+            const parentDesc = biologicalParentIds
+              .map((pid) => {
+                const par = people[pid];
+                if (!par) return null;
+                const prefix = par.birthSex === 'male' ? 'คุณพ่อ' : 'คุณแม่';
+                return `${prefix}${par.firstNameTH} (อายุ ${par.age} ปี)`;
+              })
+              .filter(Boolean)
+              .join(' และ ');
+            const guardianDesc =
+              parentDesc ||
+              guardianIds
+                .map((gid) => {
+                  const g = people[gid];
+                  return g ? `ผู้ปกครอง${g.firstNameTH} (อายุ ${g.age} ปี)` : null;
+                })
+                .filter(Boolean)
+                .join(' และ ') ||
+              'สถานสงเคราะห์เด็ก';
+            const sibNames = Object.values(people)
+              .filter((x) => x.id.startsWith('npc_sibling_'))
+              .map((x) => `${x.birthSex === 'male' ? 'พี่ชาย' : 'พี่สาว'}${x.firstNameTH} (${x.age} ปี)`);
+            const sibPart = sibNames.length > 0 ? ` · มีพี่น้อง: ${sibNames.join(', ')}` : '';
+            return `ถือกำเนิดในจังหวัด${province.nameTH} ชื่อ ${firstNameTH} ${lastNameTH} · ครอบครัวฐานะ${tierLabel[socioTier] ?? socioTier} · ${guardianDesc}${sibPart}`;
+          })(),
         },
       ],
     },

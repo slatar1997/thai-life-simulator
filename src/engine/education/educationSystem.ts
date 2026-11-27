@@ -100,6 +100,7 @@ export function enrollInProgram(
   options: {
     useStudentLoan?: boolean;
     applyScholarship?: boolean;
+    familySupport?: boolean;
     isTransfer?: boolean;
   } = {},
 ): { ok: boolean; state: GameState; examLabelTH?: string; messageTH: string } {
@@ -201,7 +202,40 @@ export function enrollInProgram(
     ? 0
     : roundTHB(program.tuitionPerTermTHB * (1 - scholarshipRatio));
 
+  let fundingNoteTH = '';
   if (tuitionDue > 0) {
+    const isBasicPublicSubsidized =
+      (program.level === 'preschool' ||
+        program.level === 'primary' ||
+        program.level === 'lower_secondary' ||
+        program.level === 'upper_secondary' ||
+        program.level === 'vocational_cert_pwc' ||
+        program.level === 'non_formal_nfe') &&
+      tuitionDue <= 5000;
+
+    const livingGuardians = [...new Set([...protagonist.guardianIds, ...protagonist.biologicalParentIds])]
+      .map((gid) => nextState.people[gid])
+      .filter((g): g is NonNullable<typeof g> => Boolean(g && g.isAlive));
+
+    const hh = protagonist.householdId ? nextState.households[protagonist.householdId] : undefined;
+    const wealthCapMap: Record<string, number> = {
+      destitute: 3500,
+      low_income: 5000,
+      working_class: 15000,
+      middle_class: 35000,
+      upper_middle: 85000,
+      wealthy: 200000,
+      ultra_wealthy: 500000,
+    };
+    const familyCap = wealthCapMap[hh?.wealthTier ?? 'working_class'] ?? 15000;
+    const shouldTryFamily =
+      options.familySupport === true ||
+      (options.familySupport !== false &&
+        !useStudentLoan &&
+        protagonist.age <= 22 &&
+        nextState.finance.cashTHB < tuitionDue &&
+        nextState.finance.bankBalanceTHB < tuitionDue);
+
     if (useStudentLoan) {
       const loanRes = originateLoan(nextState, {
         liabilityType: 'student_loan_slf',
@@ -218,6 +252,36 @@ export function enrollInProgram(
               loanRes.state.education.studentLoanBalanceTHB + tuitionDue,
             ),
           },
+        };
+        fundingNoteTH = ' (ใช้เงินกู้ กยศ.)';
+      }
+    } else if (shouldTryFamily && (livingGuardians.length > 0 || isBasicPublicSubsidized)) {
+      if (tuitionDue <= familyCap || isBasicPublicSubsidized) {
+        const payer = livingGuardians[0];
+        if (payer && payer.npcAutonomy) {
+          nextState = {
+            ...nextState,
+            people: {
+              ...nextState.people,
+              [payer.id]: {
+                ...payer,
+                npcAutonomy: {
+                  ...payer.npcAutonomy,
+                  cashTHB: Math.max(0, roundTHB(payer.npcAutonomy.cashTHB - tuitionDue)),
+                },
+              },
+            },
+          };
+          fundingNoteTH = ` (${payer.birthSex === 'male' ? 'คุณพ่อ' : 'คุณแม่'}${payer.firstNameTH}ช่วยจ่ายค่าเทอม)`;
+        } else {
+          fundingNoteTH = ' (ได้รับเงินอุดหนุนเรียนฟรี 15 ปี)';
+        }
+      } else {
+        return {
+          ok: false,
+          state,
+          examLabelTH,
+          messageTH: `ค่าเทอม ฿${tuitionDue.toLocaleString('th-TH')} เกินกำลังครอบครัว (รับไหวสูงสุด ฿${familyCap.toLocaleString('th-TH')}/เทอม) — ลองเลือกโรงเรียนรัฐ หรือใช้ตัวเลือกกู้ กยศ./ขอทุน`,
         };
       }
     } else {
@@ -237,7 +301,7 @@ export function enrollInProgram(
           ok: false,
           state,
           examLabelTH,
-          messageTH: `เงินไม่เพียงพอสำหรับค่าเล่าเรียน (${tuitionDue.toLocaleString('th-TH')} บาท)`,
+          messageTH: `เงินไม่เพียงพอสำหรับค่าเล่าเรียน (฿${tuitionDue.toLocaleString('th-TH')}) — สามารถเลือก "ผู้ปกครองช่วยจ่าย" หรือ "กู้ กยศ. + ขอทุน" ได้`,
         };
       }
       nextState = led.state;
@@ -289,7 +353,7 @@ export function enrollInProgram(
         enrolledProgramIds: nextEnrolled,
       },
     },
-    messageTH: `สมัครเข้าเรียน ${program.nameTH} สำเร็จ (${examLabelTH})${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
+    messageTH: `สมัครเข้าเรียน ${program.nameTH}${fundingNoteTH} สำเร็จ${program.entranceExam.required ? ` (${examLabelTH})` : ''}${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
   };
 }
 
@@ -539,9 +603,7 @@ export function autoEnrollCompulsoryEducation(state: GameState): GameState {
 export function processAnnualEducationProgression(state: GameState, yearCE: number): GameState {
   const protagonist = state.people[state.protagonistId];
   if (!protagonist || !protagonist.isAlive) return state;
-  if (state.education.enrolledProgramIds.length === 0) {
-    return autoEnrollCompulsoryEducation(state);
-  }
+  if (state.education.enrolledProgramIds.length === 0) return state;
 
   let nextState = state;
   const progressMap = { ...getEduProgressMap(nextState) };
@@ -636,4 +698,228 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
       currentGPA: latestGPA,
     },
   };
+}
+
+export interface EducationMilestoneOption {
+  programId: string;
+  labelTH: string;
+  descriptionTH: string;
+  tuitionTHB: number;
+  supportsLoan: boolean;
+}
+
+export interface EducationMilestonePrompt {
+  milestoneId: 'preschool' | 'primary' | 'lower_secondary' | 'upper_secondary' | 'higher_education';
+  titleTH: string;
+  subtitleTH: string;
+  allowSkip: boolean;
+  skipLabelTH: string;
+  options: EducationMilestoneOption[];
+}
+
+export function getPendingEducationMilestone(
+  state: GameState,
+  dismissedIds: ReadonlySet<string>,
+): EducationMilestonePrompt | null {
+  const prot = state.people[state.protagonistId];
+  if (!prot || !prot.isAlive) return null;
+  if (state.education.enrolledProgramIds.length > 0) return null;
+
+  const completed = getCompletedEducationLevels(state);
+  const age = prot.age;
+
+  if (age >= 3 && age <= 5 && !completed.has('preschool') && !dismissedIds.has('preschool')) {
+    return {
+      milestoneId: 'preschool',
+      titleTH: '🎒 ถึงวัยเข้าเรียนอนุบาลแล้ว!',
+      subtitleTH: `ตอนนี้อายุ ${age} ปี เลือกเส้นทางปฐมวัยของคุณ`,
+      allowSkip: true,
+      skipLabelTH: 'อยู่บ้านให้ครอบครัวดูแลไปก่อน',
+      options: [
+        {
+          programId: 'edu_preschool_public',
+          labelTH: 'เข้าเรียนอนุบาล (โรงเรียนรัฐ)',
+          descriptionTH: 'เรียนฟรี ฝึกทักษะพื้นฐานและเจอเพื่อนวัยเดียวกัน',
+          tuitionTHB: 0,
+          supportsLoan: false,
+        },
+      ],
+    };
+  }
+
+  if (age >= 6 && age <= 11 && !completed.has('primary') && !dismissedIds.has('primary')) {
+    return {
+      milestoneId: 'primary',
+      titleTH: '🏫 ถึงวัยเข้าเรียนประถมศึกษา (ป.1–ป.6)',
+      subtitleTH: `ตอนนี้อายุ ${age} ปี เลือกโรงเรียนประถมที่ต้องการ`,
+      allowSkip: false,
+      skipLabelTH: '',
+      options: [
+        {
+          programId: 'edu_primary_public',
+          labelTH: 'ประถมศึกษา โรงเรียนรัฐบาล',
+          descriptionTH: 'เรียนฟรีตามสิทธิการศึกษาขั้นพื้นฐานของไทย',
+          tuitionTHB: 0,
+          supportsLoan: false,
+        },
+        {
+          programId: 'edu_primary_private',
+          labelTH: 'ประถมศึกษา โรงเรียนเอกชน',
+          descriptionTH: 'เน้นภาษาและวิชาการ (ผู้ปกครองช่วยจ่ายตามฐานะครอบครัว)',
+          tuitionTHB: 18000,
+          supportsLoan: false,
+        },
+      ],
+    };
+  }
+
+  if (age >= 12 && age <= 14 && completed.has('primary') && !completed.has('lower_secondary') && !dismissedIds.has('lower_secondary')) {
+    return {
+      milestoneId: 'lower_secondary',
+      titleTH: '📚 ขึ้นชั้นมัธยมศึกษาตอนต้น (ม.1–ม.3)',
+      subtitleTH: `จบชั้นประถมแล้ว! ตอนนี้อายุ ${age} ปี เลือกโรงเรียน ม.ต้น`,
+      allowSkip: false,
+      skipLabelTH: '',
+      options: [
+        {
+          programId: 'edu_lower_sec_public',
+          labelTH: 'มัธยมต้น โรงเรียนรัฐบาล',
+          descriptionTH: 'เรียนฟรี เน้นพื้นฐานวิทย์-คณิต-ภาษา และกิจกรรมชมรม',
+          tuitionTHB: 0,
+          supportsLoan: false,
+        },
+        {
+          programId: 'edu_lower_sec_intl',
+          labelTH: 'มัธยมต้น โรงเรียนนานาชาติ',
+          descriptionTH: 'หลักสูตรภาษาอังกฤษเข้มข้น (เหมาะกับครอบครัวฐานะดี)',
+          tuitionTHB: 140000,
+          supportsLoan: false,
+        },
+      ],
+    };
+  }
+
+  if (
+    age >= 15 &&
+    age <= 17 &&
+    completed.has('lower_secondary') &&
+    !completed.has('upper_secondary') &&
+    !completed.has('vocational_cert_pwc') &&
+    !dismissedIds.has('upper_secondary')
+  ) {
+    return {
+      milestoneId: 'upper_secondary',
+      titleTH: '🎓 จบ ม.3 แล้ว! เลือกสายการเรียนต่อ',
+      subtitleTH: 'เลือกสายสามัญ (ม.ปลาย) เพื่อต่อมหาวิทยาลัย หรือสายอาชีพ (ปวช.) เพื่อทักษะวิชาชีพ',
+      allowSkip: true,
+      skipLabelTH: 'ยังไม่เรียนต่อ (ออกมาทำงานพาร์ตไทม์ก่อน)',
+      options: [
+        {
+          programId: 'edu_upper_sec_sci_math',
+          labelTH: 'ม.ปลาย สายวิทย์-คณิต (ม.4–ม.6)',
+          descriptionTH: 'เปิดทางสู่วิศวะ แพทย์ ไอที และวิทยาศาสตร์ (ผู้ปกครอง/รัฐสนับสนุน)',
+          tuitionTHB: 1500,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_upper_sec_arts_lang',
+          labelTH: 'ม.ปลาย สายศิลป์-ภาษา (ม.4–ม.6)',
+          descriptionTH: 'เน้นภาษา นิเทศ นิติศาสตร์ บริหาร และศิลปะ (ผู้ปกครอง/รัฐสนับสนุน)',
+          tuitionTHB: 1500,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_pwc_industrial',
+          labelTH: 'ปวช. ช่างอุตสาหกรรม (สายอาชีพ)',
+          descriptionTH: 'ฝึกปฏิบัติจริงด้านช่างและอุตสาหกรรม',
+          tuitionTHB: 3500,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_pwc_business',
+          labelTH: 'ปวช. พาณิชยการและบัญชี (สายอาชีพ)',
+          descriptionTH: 'ฝึกทักษะบัญชี การค้า และงานสำนักงาน',
+          tuitionTHB: 3500,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_nfe_equivalency',
+          labelTH: 'กศน. / GED เทียบวุฒิ ม.ปลาย',
+          descriptionTH: 'เรียนยืดหยุ่น ทำงานควบคู่ได้',
+          tuitionTHB: 1200,
+          supportsLoan: false,
+        },
+      ],
+    };
+  }
+
+  if (
+    age >= 18 &&
+    age <= 20 &&
+    (completed.has('upper_secondary') || completed.has('vocational_cert_pwc') || completed.has('non_formal_nfe')) &&
+    !completed.has('bachelor') &&
+    !completed.has('vocational_diploma_pws') &&
+    !dismissedIds.has('higher_education')
+  ) {
+    return {
+      milestoneId: 'higher_education',
+      titleTH: '🏛️ เลือกเส้นทางอุดมศึกษาหรือทำงาน',
+      subtitleTH: 'คุณสามารถให้ผู้ปกครองช่วยจ่ายค่าเทอม หรือขอทุน + กู้ กยศ. ได้โดยไม่ต้องมีเงินสดก่อน',
+      allowSkip: true,
+      skipLabelTH: 'ไม่เรียนต่อ — ออกหางานประจำทำเลย',
+      options: [
+        {
+          programId: 'edu_bachelor_computer_science',
+          labelTH: 'ปริญญาตรี วิทยาการคอมพิวเตอร์',
+          descriptionTH: 'สายเทคโนโลยีและซอฟต์แวร์ (4 ปี · GPA ≥ 2.5)',
+          tuitionTHB: 22000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_bachelor_engineering',
+          labelTH: 'ปริญญาตรี วิศวกรรมศาสตร์',
+          descriptionTH: 'สายวิศวกรและออกแบบ (4 ปี · GPA ≥ 2.75)',
+          tuitionTHB: 26000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_bachelor_business_admin',
+          labelTH: 'ปริญญาตรี บริหารธุรกิจ',
+          descriptionTH: 'สายบริหาร ธุรกิจ และการตลาด (4 ปี · GPA ≥ 2.0)',
+          tuitionTHB: 18000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_bachelor_accounting',
+          labelTH: 'ปริญญาตรี การบัญชี',
+          descriptionTH: 'สายบัญชีและการเงิน (4 ปี · GPA ≥ 2.25)',
+          tuitionTHB: 18000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_bachelor_law',
+          labelTH: 'ปริญญาตรี นิติศาสตร์',
+          descriptionTH: 'สายกฎหมาย ทนาย อัยการ ผู้พิพากษา (4 ปี · GPA ≥ 2.0)',
+          tuitionTHB: 14000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_bachelor_political_science',
+          labelTH: 'ปริญญาตรี รัฐศาสตร์ (ม.เปิด)',
+          descriptionTH: 'ค่าเทอมประหยัด เหมาะกับสายราชการและปกครอง (4 ปี)',
+          tuitionTHB: 12000,
+          supportsLoan: true,
+        },
+        {
+          programId: 'edu_pws_industrial',
+          labelTH: 'ปวส. เทคนิคอุตสาหกรรม (2 ปี)',
+          descriptionTH: 'สายอาชีวะขั้นสูง จบไวเข้าสู่ตลาดแรงงานได้เร็ว',
+          tuitionTHB: 6500,
+          supportsLoan: true,
+        },
+      ],
+    };
+  }
+
+  return null;
 }

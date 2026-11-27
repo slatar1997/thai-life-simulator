@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GameState, MinigameType } from '../domain/index.ts';
+import type { GameState, MinigameType, Person, Relationship } from '../domain/index.ts';
 import { ACTIVITIES_CATALOG } from '../data/activities/index.ts';
 import { HOUSING_CATALOG, INSURANCE_CATALOG, VEHICLE_CATALOG } from '../data/assets/index.ts';
 import { getOccupationById, PART_TIME_JOBS } from '../data/careers/index.ts';
@@ -56,17 +56,60 @@ const ACHIEVEMENT_TH: Record<string, string> = {
   achievement_dynasty_heir: 'ผู้สืบทอดตระกูล',
 };
 
+function getRoleLabelTH(rel: Relationship, protagonist: Person | undefined, other: Person): string {
+  const roleOfOther = rel.personAId === other.id ? rel.roleAtoB : rel.roleBtoA;
+  const isMale = other.birthSex === 'male';
+  switch (roleOfOther) {
+    case 'biological_parent':
+      return isMale ? 'คุณพ่อ' : 'คุณแม่';
+    case 'adoptive_parent':
+      return isMale ? 'พ่อบุญธรรม' : 'แม่บุญธรรม';
+    case 'step_parent':
+      return isMale ? 'พ่อเลี้ยง' : 'แม่เลี้ยง';
+    case 'guardian':
+      return isMale ? 'ผู้ปกครอง (ปู่/ตา/ลุง)' : 'ผู้ปกครอง (ย่า/ยาย/ป้า)';
+    case 'grandparent':
+      return isMale ? 'คุณปู่/คุณตา' : 'คุณย่า/คุณยาย';
+    case 'sibling': {
+      const older = protagonist ? other.age >= protagonist.age : true;
+      if (older) return isMale ? 'พี่ชาย' : 'พี่สาว';
+      return isMale ? 'น้องชาย' : 'น้องสาว';
+    }
+    case 'child':
+      return isMale ? 'ลูกชาย' : 'ลูกสาว';
+    case 'spouse':
+      return isMale ? 'สามี (คู่สมรส)' : 'ภรรยา (คู่สมรส)';
+    case 'classmate':
+      return 'เพื่อนร่วมห้อง';
+    case 'coworker':
+      return 'คอนเนกชันที่ทำงาน';
+    case 'friend':
+    case 'best_friend':
+      return roleOfOther === 'best_friend' ? 'เพื่อนสนิท' : 'เพื่อน';
+    default: {
+      const base = RELATION_TH[rel.relationCategory] ?? rel.relationCategory;
+      return rel.romanticAxes?.stage
+        ? `${base} (${ROMANTIC_STAGE_TH[rel.romanticAxes.stage] ?? rel.romanticAxes.stage})`
+        : base;
+    }
+  }
+}
+
 const PRACTICE_SKILLS: readonly { code: string; label: string }[] = [
   { code: 'communication', label: 'การสื่อสาร' },
-  { code: 'english', label: 'ภาษาอังกฤษ' },
-  { code: 'digital_literacy', label: 'ทักษะดิจิทัล' },
-  { code: 'finance_literacy', label: 'การเงิน' },
-  { code: 'leadership', label: 'ภาวะผู้นำ' },
+  { code: 'language', label: 'ภาษาต่างประเทศ' },
+  { code: 'computing', label: 'คอมพิวเตอร์และไอที' },
+  { code: 'accounting_finance', label: 'การเงินและบัญชี' },
+  { code: 'management', label: 'การบริหารจัดการ' },
+  { code: 'music', label: 'ดนตรี' },
+  { code: 'sports', label: 'กีฬา' },
+  { code: 'cooking', label: 'ทำอาหาร' },
 ];
 
 export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPanelsProps) {
   const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic'>('all');
   const [selectedSkill, setSelectedSkill] = useState('communication');
+  const [eduFunding, setEduFunding] = useState<'family' | 'loan_scholarship' | 'self'>('family');
   const prot = state.people[state.protagonistId];
   const age = prot?.age ?? 0;
   const ap = state.meta.remainingTimePoints;
@@ -260,7 +303,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {other.firstNameTH} {other.lastNameTH} {!other.isAlive ? '(ล่วงลับ)' : `(${other.age} ปี)`}
                   </span>
                   <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">
-                    {RELATION_TH[rel.relationCategory] ?? rel.relationCategory}{rel.romanticAxes?.stage ? ` (${ROMANTIC_STAGE_TH[rel.romanticAxes.stage] ?? rel.romanticAxes.stage})` : ''}
+                    {getRoleLabelTH(rel, prot, other)}
                   </span>
                 </div>
                 <div className="mt-1.5 flex gap-3 text-xs text-slate-600 dark:text-slate-400">
@@ -300,6 +343,22 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     >
                       ขอคำปรึกษา (1 AP)
                     </button>
+                    {(prot?.guardianIds.includes(other.id) || prot?.biologicalParentIds.includes(other.id)) && (
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() =>
+                          onAction('family', 'interpersonal', 1, {
+                            interpersonalAction: 'ask_money',
+                            targetPersonId: other.id,
+                            amountTHB: age < 15 ? 300 : 1000,
+                          })
+                        }
+                        className="rounded bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700 disabled:opacity-40"
+                      >
+                        ขอเงินช่วยเหลือ (฿{age < 15 ? '300' : '1,000'})
+                      </button>
+                    )}
                     {state.finance.cashTHB >= 300 && (
                       <button
                         type="button"
@@ -419,13 +478,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         .filter((c) => c.status === 'active' && c.educationLevel)
         .map((c) => c.educationLevel!),
     );
-    const enrollablePrograms = !isEnrolled && age >= 15
+    const enrollablePrograms = !isEnrolled && age >= 3
       ? EDUCATION_PROGRAMS_CATALOG.filter(
           (p) =>
             age >= p.minAge &&
+            (p.maxAge == null || age <= p.maxAge) &&
             !completedLevels.has(p.level) &&
             p.prerequisiteLevels.every((req) => completedLevels.has(req)),
-        ).slice(0, 6)
+        ).slice(0, 8)
       : [];
 
     const activeContracts = Object.values(state.career.contracts).filter(
@@ -506,18 +566,37 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             )}
 
             {enrollablePrograms.length > 0 && (
-              <div className="pt-1">
-                <div className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-400">สมัครเรียนต่อ:</div>
+              <div className="space-y-1.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">สมัครเรียนต่อ:</span>
+                  <select
+                    aria-label="วิธีชำระค่าเล่าเรียน"
+                    value={eduFunding}
+                    onChange={(e) => setEduFunding(e.target.value as 'family' | 'loan_scholarship' | 'self')}
+                    className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="family">ผู้ปกครอง/รัฐสนับสนุน</option>
+                    <option value="loan_scholarship">ขอทุน + กู้ กยศ.</option>
+                    <option value="self">จ่ายด้วยเงินตัวเอง</option>
+                  </select>
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {enrollablePrograms.map((prog) => (
                     <button
                       key={prog.id}
                       type="button"
                       disabled={ap < 1}
-                      onClick={() => onAction('education', 'enroll_program', 1, { programId: prog.id })}
+                      onClick={() =>
+                        onAction('education', 'enroll_program', 1, {
+                          programId: prog.id,
+                          familySupport: eduFunding === 'family',
+                          applyScholarship: eduFunding === 'loan_scholarship',
+                          useStudentLoan: eduFunding === 'loan_scholarship',
+                        })
+                      }
                       className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
                     >
-                      สมัคร {prog.nameTH}
+                      สมัคร {prog.nameTH} ({prog.tuitionPerTermTHB === 0 ? 'ฟรี' : `฿${prog.tuitionPerTermTHB.toLocaleString()}`})
                     </button>
                   ))}
                 </div>
