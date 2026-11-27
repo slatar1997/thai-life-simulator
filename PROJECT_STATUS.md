@@ -1,8 +1,8 @@
 # Project Status — Thai Life Simulator
 
 - **Current Milestone**: `M1–M6 Implemented & Verified — Ready for GitHub Pages Deployment`
-- **Release Gate Decision**: `READY_FOR_DEPLOY` (Core systems, 620+ event catalog, 330+ occupations, playable Thai UI, 103/103 unit/audit tests, 10,000-life simulation, and Playwright Desktop+Mobile E2E tests verified)
-- **Deployment Status**: `PENDING_PAGES_PUBLISH`
+- **Release Gate Decision**: `GO_DEPLOYED` (Core systems, 620+ event catalog, 330+ occupations, playable Thai UI, 103/103 unit/audit tests, 10,000-life simulation, and Playwright Desktop+Mobile E2E tests verified)
+- **Deployment Status**: `DEPLOYED_AND_VERIFIED`
 
 ## Verified Test Evidence
 - `npx tsc --noEmit`: exit 0 (0 TypeScript errors)

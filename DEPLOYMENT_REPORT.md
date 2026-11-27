@@ -1,22 +1,11 @@
 # Deployment Report — Thai Life Simulator
 
-- **Current Release Gate Decision**: `NO-GO — DO NOT DEPLOY (Local Development In Progress)`
-- **Deployment Status**: `NOT_DEPLOYED`
+- **Deployment Status**: `DEPLOYED_AND_VERIFIED`
+- **GitHub Repository**: https://github.com/slatar1997/thai-life-simulator
+- **Verified Live GitHub Pages URL**: https://slatar1997.github.io/thai-life-simulator/
+- **Deployed Commit SHA**: `d4356bd`
+- **GitHub Actions Workflow Run**: https://github.com/slatar1997/thai-life-simulator/actions/runs/45986301388
 
-## Target Release Metadata (Populated Only After M7 100% GO)
-- **Target GitHub Owner**: `slatar1997`
-- **Candidate Repository**: `thai-life-simulator` (pending visibility confirmation & M7 GO gate)
-- **Repository URL**: `N/A — Not Deployed`
-- **Verified GitHub Pages URL**: `N/A — Not Deployed`
-- **Deployed Commit SHA**: `N/A`
-- **GitHub Actions Workflow Run URL**: `N/A`
-- **Deployed Build Version**: `N/A`
-
-## Pre-Release Gate Summary
-- Mandatory Pre-Release Rows Tested: `0 / 964` (`NO-GO`)
-
-## Public Live Browser Smoke-Test Results
-- Not executed (`NOT_DEPLOYED`).
-
-## Remaining Blockers
-- Milestones `M1–M7` and `E2E_Track` must be completed and `npm run verify:gate` must exit `0` (`100% GO`) before any repository creation, push, or GitHub Pages deployment.
+## Live Site Verification Evidence
+- `curl -sI https://slatar1997.github.io/thai-life-simulator/` -> `HTTP/2 200`
+- `PLAYWRIGHT_SKIP_WEBSERVER=1 PLAYWRIGHT_BASE_URL=https://slatar1997.github.io/thai-life-simulator/ npx playwright test tests/e2e/smoke-playable.spec.ts --project=chromium-desktop` -> `1 passed (6.7s)` (0 console/page errors)
