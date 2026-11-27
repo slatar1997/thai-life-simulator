@@ -117,8 +117,54 @@ export function postFinanceLedger(
   if (amount <= 0) return state;
 
   // Idempotency guard
-  if (state.finance.ledger.some((e) => e.transactionId === params.transactionId)) {
+  if (
+    state.finance.ledger.some(
+      (e) =>
+        e.transactionId === params.transactionId ||
+        e.transactionId === `${params.transactionId}-part1` ||
+        e.transactionId === `${params.transactionId}-part2`,
+    )
+  ) {
     return state;
+  }
+
+  const subMonth = params.subMonth ?? state.meta.subMonth;
+
+  if (
+    params.direction === 'outflow' &&
+    (params.accountScope === 'personal_cash' || params.accountScope === 'bank_deposit')
+  ) {
+    const availCash = Math.max(0, state.finance.cashTHB);
+    const availBank = Math.max(0, state.finance.bankBalanceTHB);
+    if (roundTHB(availCash + availBank) < amount) {
+      return state;
+    }
+
+    const primaryAvail = params.accountScope === 'personal_cash' ? availCash : availBank;
+    if (primaryAvail < amount) {
+      const otherScope: LedgerEntry['accountScope'] =
+        params.accountScope === 'personal_cash' ? 'bank_deposit' : 'personal_cash';
+      const firstPart = roundTHB(primaryAvail);
+      const secondPart = roundTHB(amount - firstPart);
+      let splitState = state;
+      if (firstPart > 0) {
+        splitState = postFinanceLedger(splitState, {
+          ...params,
+          accountScope: params.accountScope,
+          amountTHB: firstPart,
+          transactionId: `${params.transactionId}-part1`,
+        });
+      }
+      if (secondPart > 0) {
+        splitState = postFinanceLedger(splitState, {
+          ...params,
+          accountScope: otherScope,
+          amountTHB: secondPart,
+          transactionId: `${params.transactionId}-part2`,
+        });
+      }
+      return splitState;
+    }
   }
 
   let nextCash = state.finance.cashTHB;
@@ -133,7 +179,6 @@ export function postFinanceLedger(
     balanceAfter = nextBank;
   }
 
-  const subMonth = params.subMonth ?? state.meta.subMonth;
   const entry: LedgerEntry = {
     id: `LED-${state.meta.calendarYearCE}-${subMonth}-${state.finance.ledger.length + 1}`,
     version: 1,

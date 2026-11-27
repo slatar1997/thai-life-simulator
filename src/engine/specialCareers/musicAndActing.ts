@@ -47,14 +47,29 @@ export function createAndReleaseMusicProject(params: {
 
   let nextState = state;
   if (budgetTHB > 0) {
-    nextState = postFinanceLedger(nextState, {
-      accountScope: nextState.finance.bankBalanceTHB >= budgetTHB ? 'bank_deposit' : 'personal_cash',
-      direction: 'outflow',
-      category: 'music_production_cost',
-      amountTHB: budgetTHB,
-      descriptionTH: `ลงทุนผลิตผลงานเพลง: ${titleTH}`,
-      transactionId: `TX-MUS-PROD-${yearCE}-${subMonth}-${Object.keys(nextState.career.workProjects).length + 1}`,
-    });
+    const baseTxId = `TX-MUS-PROD-${yearCE}-${subMonth}-${Object.keys(nextState.career.workProjects).length + 1}`;
+    const cashPart = roundTHB(Math.min(Math.max(0, nextState.finance.cashTHB), budgetTHB));
+    const bankPart = roundTHB(budgetTHB - cashPart);
+    if (cashPart > 0) {
+      nextState = postFinanceLedger(nextState, {
+        accountScope: 'personal_cash',
+        direction: 'outflow',
+        category: 'music_production_cost',
+        amountTHB: cashPart,
+        descriptionTH: `ลงทุนผลิตผลงานเพลง: ${titleTH}`,
+        transactionId: bankPart > 0 ? `${baseTxId}-cash` : baseTxId,
+      });
+    }
+    if (bankPart > 0) {
+      nextState = postFinanceLedger(nextState, {
+        accountScope: 'bank_deposit',
+        direction: 'outflow',
+        category: 'music_production_cost',
+        amountTHB: bankPart,
+        descriptionTH: `ลงทุนผลิตผลงานเพลง: ${titleTH}`,
+        transactionId: cashPart > 0 ? `${baseTxId}-bank` : baseTxId,
+      });
+    }
   }
 
   const rng = createCareerRng(nextState);

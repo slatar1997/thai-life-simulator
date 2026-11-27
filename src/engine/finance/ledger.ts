@@ -198,6 +198,7 @@ export function computeAnnualCashFlowSummary(
 
   const TAXABLE_CATEGORIES = new Set([
     'salary',
+    'salary_income',
     'wage',
     'bonus',
     'business_dividend',

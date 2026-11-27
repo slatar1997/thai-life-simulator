@@ -49,7 +49,19 @@ export class EducationModule implements SimulationModule {
           familySupport: payload.familySupport !== false,
           isTransfer: Boolean(payload.isTransfer),
         });
-        return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };
+        const failedState: GameState =
+          res.state.events.rngCursors !== workingState.events.rngCursors ||
+          res.state.events.rngRecords !== workingState.events.rngRecords
+            ? {
+                ...state,
+                events: {
+                  ...state.events,
+                  rngCursors: res.state.events.rngCursors,
+                  rngRecords: res.state.events.rngRecords,
+                },
+              }
+            : state;
+        return { ok: res.ok, state: res.ok ? res.state : failedState, messageTH: res.messageTH };
       }
 
       case 'school_action': {

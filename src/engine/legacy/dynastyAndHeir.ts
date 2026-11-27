@@ -102,7 +102,7 @@ export function takeoverAsLivingHeir(
   // Heir starts with their ACTUAL current cash (npcAutonomy.cashTHB, which already includes estate distribution — zero duplication!)
   const heirActualCash = roundTHB(currentHeir.npcAutonomy?.cashTHB ?? 0);
 
-  // Transfer deceased's remaining non-sold physical assets to heir if heir received >0 or is primary heir
+  // Transfer deceased's remaining non-sold physical assets to heir
   const nextAssets = { ...settledState.finance.assets };
   for (const asset of Object.values(nextAssets)) {
     if (
@@ -116,6 +116,30 @@ export function takeoverAsLivingHeir(
     }
   }
 
+  // Isolate heir's own credentials & career contracts so deceased's state does not leak
+  const heirCredentials: typeof settledState.education.credentials = {};
+  for (const [cid, cred] of Object.entries(settledState.education.credentials)) {
+    if (cred.holderPersonId === heirId || cred.ownerId === heirId) {
+      heirCredentials[cid] = cred;
+    }
+  }
+  const heirCredentialIds = Object.keys(heirCredentials);
+
+  const heirContracts: typeof settledState.career.contracts = {};
+  for (const [cid, contract] of Object.entries(settledState.career.contracts)) {
+    if (contract.employeePersonId === heirId) {
+      heirContracts[cid] = contract;
+    }
+  }
+
+  const nextPrimaryContractId =
+    currentHeir.primaryContractId && heirContracts[currentHeir.primaryContractId]
+      ? currentHeir.primaryContractId
+      : null;
+  const nextSecondaryContractIds = currentHeir.secondaryContractIds.filter(
+    (cid) => Boolean(heirContracts[cid]),
+  );
+
   const nextPeople = {
     ...settledState.people,
     [deceased.id]: {
@@ -127,8 +151,14 @@ export function takeoverAsLivingHeir(
       ...currentHeir,
       isPlayer: true,
       simulationTier: 'protagonist' as const,
+      credentialIds: heirCredentialIds,
+      primaryContractId: nextPrimaryContractId,
+      secondaryContractIds: nextSecondaryContractIds,
     },
   };
+
+  const nextWorldFlags = { ...settledState.world.flags };
+  delete nextWorldFlags.educationProgressByProgramId;
 
   return {
     ok: true,
@@ -143,6 +173,37 @@ export function takeoverAsLivingHeir(
       },
       protagonistId: heirId,
       people: nextPeople,
+      education: {
+        ...settledState.education,
+        enrolledProgramIds: [],
+        credentialIds: heirCredentialIds,
+        credentials: heirCredentials,
+        currentGPA: null,
+        studentLoanBalanceTHB: 0,
+        clubIds: [],
+      },
+      career: {
+        ...settledState.career,
+        contracts: heirContracts,
+        applications: {},
+        civilServiceStatus: null,
+        conscriptionStatus: null,
+        licenseCredentialIds: [],
+      },
+      health: {
+        ...settledState.health,
+        conditions: {},
+        treatments: {},
+        mentalHealthScore: 75,
+        addictions: [],
+      },
+      law: {
+        ...settledState.law,
+        cases: {},
+        criminalRecordCodes: [],
+        isIncarcerated: false,
+        paroleActive: false,
+      },
       finance: {
         ...settledState.finance,
         cashTHB: heirActualCash,
@@ -152,6 +213,7 @@ export function takeoverAsLivingHeir(
       world: {
         ...settledState.world,
         currentLocationId: currentHeir.residencyLocationId,
+        flags: nextWorldFlags,
       },
       dynasty: {
         ...settledState.dynasty,

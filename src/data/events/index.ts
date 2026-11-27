@@ -83,7 +83,7 @@ function buildChoice(c: ChoiceDef, title: string, dependant: boolean) {
 }
 
 export function buildTemplatesFromFamily(f: EventFamily): EventTemplate[] {
-  const dependant = f.stages.includes('infant') || f.stages.includes('child');
+  const dependant = f.stages.every((s) => s === 'infant' || s === 'child');
   return f.variants.map(([key, title, flavor]) =>
     EventTemplateSchema.parse({
       id: `tpl_${f.id}_${key}`,

@@ -81,7 +81,7 @@ describe('Crash-Safe IndexedDB Persistence (F07)', () => {
               tier: 'success',
               weight: 1,
               narrativeTH: 'ได้รับ 2,500 บาท',
-              effects: [{ domain: 'finance', op: 'grant_cash', amount: 2500 }],
+              effects: [{ domain: 'finance', op: 'add_cash', amount: 2500 }],
             },
           ],
         },
@@ -312,7 +312,7 @@ describe('Crash-Safe IndexedDB Persistence (F07)', () => {
       expect(migRes.state.meta.calendarYearCE).toBe(2000);
       expect(migRes.state.meta.lifeSeed).toBe('migrated-v0-life_v0-2000');
       expect(migRes.state.events.instances['ev_legacy_money']?.choices[0]?.outcomes[0]?.effects[0]?.op).toBe(
-        'grant_cash',
+        'add_cash',
       );
       expect(migRes.state.events.instances['ev_retired']?.status).toBe('cancelled');
       expect(migRes.state.events.instances['ev_retired']?.cancelReason).toBe(

@@ -8,12 +8,29 @@ interface NewLifeModalProps {
   onClose?: () => void;
 }
 
+const THAI_REGION_TH: Record<string, string> = {
+  bangkok: 'กรุงเทพมหานคร',
+  central: 'ภาคกลาง',
+  east: 'ภาคตะวันออก',
+  northeast: 'ภาคตะวันออกเฉียงเหนือ',
+  north: 'ภาคเหนือ',
+  west: 'ภาคตะวันตก',
+  south: 'ภาคใต้',
+};
+
+const SCENARIO_PRESETS: readonly { id: 'poverty' | 'homeless_start' | 'billionaire_heir'; label: string }[] = [
+  { id: 'poverty', label: 'เริ่มต้นจากความยากจน (ฐานะลำบาก)' },
+  { id: 'homeless_start', label: 'เริ่มต้นไร้บ้าน (สู้ชีวิตจากศูนย์)' },
+  { id: 'billionaire_heir', label: 'ทายาทมหาเศรษฐี (เกิดบนกองเงินกองทอง)' },
+];
+
 export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
   const [firstNameTH, setFirstNameTH] = useState('');
   const [lastNameTH, setLastNameTH] = useState('');
   const [genderIdentity, setGenderIdentity] = useState<'male' | 'female' | 'non_binary'>('male');
-  const [provinceId, setProvinceId] = useState('bangkok');
+  const [provinceId, setProvinceId] = useState('TH-10');
   const [mode, setMode] = useState<GameMode>('normal');
+  const [scenarioId, setScenarioId] = useState<'poverty' | 'homeless_start' | 'billionaire_heir'>('poverty');
   const [lifeSeed, setLifeSeed] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -24,6 +41,7 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
       genderIdentity,
       birthProvinceId: provinceId,
       mode,
+      scenarioId: mode === 'scenario' ? scenarioId : null,
       lifeSeed: lifeSeed.trim() || undefined,
     });
   };
@@ -89,6 +107,22 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
             </select>
           </label>
         </div>
+        {mode === 'scenario' && (
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+            สถานการณ์เริ่มต้น (Scenario)
+            <select
+              value={scenarioId}
+              onChange={(e) => setScenarioId(e.target.value as 'poverty' | 'homeless_start' | 'billionaire_heir')}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              {SCENARIO_PRESETS.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
           จังหวัดเกิด (77 จังหวัด)
           <select
@@ -98,7 +132,7 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
           >
             {THAI_PROVINCES_77.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nameTH} ({p.region})
+                {p.nameTH} ({THAI_REGION_TH[p.region] ?? p.region})
               </option>
             ))}
           </select>

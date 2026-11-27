@@ -711,6 +711,15 @@ export function processCareerYearEnd(state: GameState): GameState {
         },
       },
     };
+
+    if (nextStatus === 'terminated') {
+      nextState = updateProtagonist(nextState, (p) => ({
+        ...p,
+        primaryContractId: p.primaryContractId === cid ? null : p.primaryContractId,
+        secondaryContractIds: p.secondaryContractIds.filter((id) => id !== cid),
+        employmentStatus: p.primaryContractId === cid ? 'terminated' : p.employmentStatus,
+      }));
+    }
   }
 
   // Sync protagonist employmentStatus

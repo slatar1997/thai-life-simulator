@@ -7,6 +7,7 @@ import {
   type SimulationModule,
   type TurnContext,
 } from '../../domain/index.ts';
+import { postLedgerTransaction } from '../finance/index.ts';
 
 export interface VentureModuleResult {
   success: boolean;
@@ -17,20 +18,24 @@ export interface VentureModuleResult {
 export function processLandlordTurn(state: GameState): VentureModuleResult {
   let rentIncome = 0;
   for (const asset of Object.values(state.finance.assets)) {
-    if (asset.assetType === 'real_estate' && asset.isRentedOut) {
+    if (
+      asset.assetType === 'real_estate' &&
+      (asset.status === 'owned' || asset.status === 'mortgaged') &&
+      asset.isRentedOut &&
+      asset.monthlyRentalIncomeTHB > 0
+    ) {
       rentIncome += roundTHB(asset.monthlyRentalIncomeTHB * 12);
     }
   }
   if (rentIncome <= 0) {
     return { success: true, messageTH: 'เก็บค่าเช่าและจัดการอสังหาริมทรัพย์เรียบร้อย', updatedState: state };
   }
+  // FinanceModule.onSubMonthTick already credits monthlyRentalIncomeTHB 12x/year
+  // into bank_deposit via postLedgerTransaction; report annual summary without double-crediting.
   return {
     success: true,
-    messageTH: `เก็บค่าเช่าอสังหาริมทรัพย์รวม ฿${rentIncome.toLocaleString()}`,
-    updatedState: {
-      ...state,
-      finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB + rentIncome) },
-    },
+    messageTH: `สรุปรายได้ค่าเช่าอสังหาริมทรัพย์ประจำปีรวม ฿${rentIncome.toLocaleString()} (รับเข้าบัญชีรายเดือนแล้ว)`,
+    updatedState: state,
   };
 }
 
@@ -49,17 +54,32 @@ export function processBusinessTurn(state: GameState): VentureModuleResult {
       corporateCashTHB: roundTHB(nextCorpCash - payout),
     };
   }
+  let nextState: GameState = {
+    ...state,
+    ventures: { ...state.ventures, businesses },
+  };
+  if (ownerDividend > 0) {
+    const led = postLedgerTransaction(nextState, {
+      transactionId: `biz_dividend_${state.meta.calendarYearCE}`,
+      yearCE: state.meta.calendarYearCE,
+      subMonth: 12,
+      accountScope: 'personal_cash',
+      direction: 'inflow',
+      category: 'business_dividend',
+      amountTHB: ownerDividend,
+      descriptionTH: `เงินปันผลจากธุรกิจประจำปี ${state.meta.calendarYearCE}`,
+    });
+    if (led.ok) {
+      nextState = led.state;
+    }
+  }
   return {
     success: true,
     messageTH:
       ownerDividend > 0
         ? `ธุรกิจมีกำไร ปันผลเข้ากระเป๋า ฿${ownerDividend.toLocaleString()}`
         : 'ธุรกิจดำเนินการตามปกติ',
-    updatedState: {
-      ...state,
-      finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB + ownerDividend) },
-      ventures: { ...state.ventures, businesses },
-    },
+    updatedState: nextState,
   };
 }
 
@@ -69,13 +89,20 @@ export function processThaiFarmingTurn(state: GameState): VentureModuleResult {
     return { success: true, messageTH: 'การเกษตรตามฤดูกาลดำเนินการเรียบร้อย', updatedState: state };
   }
   const harvestTHB = plotCount * 18000;
+  const led = postLedgerTransaction(state, {
+    transactionId: `farm_harvest_${state.meta.calendarYearCE}`,
+    yearCE: state.meta.calendarYearCE,
+    subMonth: 12,
+    accountScope: 'personal_cash',
+    direction: 'inflow',
+    category: 'farming_income',
+    amountTHB: harvestTHB,
+    descriptionTH: `เก็บเกี่ยวผลผลิตการเกษตร ${plotCount} แปลง ประจำปี ${state.meta.calendarYearCE}`,
+  });
   return {
     success: true,
     messageTH: `เก็บเกี่ยวผลผลิตการเกษตร ${plotCount} แปลง รับเงิน ฿${harvestTHB.toLocaleString()}`,
-    updatedState: {
-      ...state,
-      finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB + harvestTHB) },
-    },
+    updatedState: led.ok ? led.state : state,
   };
 }
 
@@ -95,10 +122,21 @@ export class VenturesModule implements SimulationModule {
 
     if (action.actionId === 'found_business') {
       const capital = 30000;
-      if (state.finance.cashTHB < capital) {
+      const id = `biz_${state.meta.calendarYearCE}_${Object.keys(state.ventures.businesses).length + 1}`;
+      const nameTH = String(action.payload?.nameTH ?? 'ร้านค้าชุมชน');
+      const led = postLedgerTransaction(state, {
+        transactionId: `found_business_${id}`,
+        yearCE: state.meta.calendarYearCE,
+        subMonth: state.meta.subMonth,
+        accountScope: 'personal_cash',
+        direction: 'outflow',
+        category: 'business_investment',
+        amountTHB: capital,
+        descriptionTH: `เงินทุนเริ่มต้นเปิดกิจการ "${nameTH}"`,
+      });
+      if (!led.ok) {
         return { ok: false, state, errorCode: 'INSUFFICIENT_CASH', messageTH: `ต้องใช้เงินทุนเริ่มต้น ฿${capital.toLocaleString()}` };
       }
-      const id = `biz_${state.meta.calendarYearCE}_${Object.keys(state.ventures.businesses).length + 1}`;
       const biz: Business = {
         id,
         version: 1,
@@ -106,7 +144,7 @@ export class VenturesModule implements SimulationModule {
         startDate: { year: state.meta.calendarYearCE, subMonth: state.meta.subMonth },
         endDate: null,
         ownerId: prot.id,
-        nameTH: String(action.payload?.nameTH ?? 'ร้านค้าชุมชน'),
+        nameTH,
         sector: 'retail_food',
         locationId: state.world.currentLocationId,
         corporateCashTHB: capital,
@@ -120,9 +158,8 @@ export class VenturesModule implements SimulationModule {
       return {
         ok: true,
         state: {
-          ...state,
-          finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB - capital) },
-          ventures: { ...state.ventures, businesses: { ...state.ventures.businesses, [id]: biz } },
+          ...led.state,
+          ventures: { ...led.state.ventures, businesses: { ...led.state.ventures.businesses, [id]: biz } },
         },
         messageTH: `เปิดกิจการ "${biz.nameTH}" เรียบร้อยแล้ว`,
       };
@@ -130,16 +167,26 @@ export class VenturesModule implements SimulationModule {
 
     if (action.actionId === 'buy_farm_plot') {
       const cost = 25000;
-      if (state.finance.cashTHB < cost) {
+      const plotId = `farm_${state.ventures.farmPlots.length + 1}`;
+      const led = postLedgerTransaction(state, {
+        transactionId: `buy_farm_plot_${plotId}_${state.meta.calendarYearCE}_${state.meta.subMonth}`,
+        yearCE: state.meta.calendarYearCE,
+        subMonth: state.meta.subMonth,
+        accountScope: 'personal_cash',
+        direction: 'outflow',
+        category: 'farm_investment',
+        amountTHB: cost,
+        descriptionTH: 'ซื้อแปลงเกษตรเพื่อเพาะปลูกข้าวหอมมะลิ',
+      });
+      if (!led.ok) {
         return { ok: false, state, errorCode: 'INSUFFICIENT_CASH', messageTH: `ต้องใช้เงินซื้อแปลงเกษตร ฿${cost.toLocaleString()}` };
       }
-      const plot = { id: `farm_${state.ventures.farmPlots.length + 1}`, cropTH: 'ข้าวหอมมะลิ', yearCE: state.meta.calendarYearCE };
+      const plot = { id: plotId, cropTH: 'ข้าวหอมมะลิ', yearCE: state.meta.calendarYearCE };
       return {
         ok: true,
         state: {
-          ...state,
-          finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB - cost) },
-          ventures: { ...state.ventures, farmPlots: [...state.ventures.farmPlots, plot] },
+          ...led.state,
+          ventures: { ...led.state.ventures, farmPlots: [...led.state.ventures.farmPlots, plot] },
         },
         messageTH: 'ซื้อแปลงเกษตรและเริ่มเพาะปลูกข้าวหอมมะลิแล้ว',
       };

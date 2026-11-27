@@ -1,6 +1,6 @@
 import type { ActionExecutionResult, EventInstance, GameState, PlayerActionRequest } from '../domain/index.ts';
 import { careerModule } from '../engine/career/index.ts';
-import { createNewLife, SimulationModuleRegistry, spendTimePoints, TurnProcessor, type CreateNewLifeOptions, type TurnOptions, type TurnResult, CoreAgingAndVitalityModule } from '../engine/core/index.ts';
+import { createNewLife, SimulationModuleRegistry, spendTimePoints, TurnProcessor, type CreateNewLifeOptions, type TurnOptions, type TurnResult } from '../engine/core/index.ts';
 import { EducationModule } from '../engine/education/index.ts';
 import { FamilyModule } from '../engine/family/index.ts';
 import { FinanceModule } from '../engine/finance/index.ts';
@@ -20,6 +20,7 @@ export interface StepResult {
   status: TurnResult['status'];
   activeEvent: EventInstance | null;
   errorCode?: string;
+  outcomeNarrativeTH?: string;
 }
 
 /**
@@ -36,7 +37,6 @@ export class GameController {
 
   constructor() {
     const registry = new SimulationModuleRegistry();
-    registry.register(new CoreAgingAndVitalityModule());
     registry.register(new WorldModule());
     registry.register(new EducationModule());
     registry.register(careerModule);
@@ -51,7 +51,7 @@ export class GameController {
     registry.register(new EventsModule());
     this.processor = new TurnProcessor(registry);
     this.options = {
-      buildAnnualEvents: (state, ctx) => this.director.generateAnnualEvents(state, ctx.yearCE).queuedEvents,
+      generateAnnualEventsWithState: (state, ctx) => this.director.generateAnnualEvents(state, ctx.yearCE),
       revalidateQueuedEvent: (state, ev) => this.director.revalidateQueuedEvent(state, ev),
       applyOutcomeEffects: (state, p) => {
         const res = this.consequences.executeAtomicBundle(state, {
@@ -79,6 +79,10 @@ export class GameController {
 
   public nextYear(state: GameState): StepResult {
     return this.wrap(this.processor.startAnnualTurn(state, this.options));
+  }
+
+  public resumeTurn(state: GameState): StepResult {
+    return this.wrap(this.processor.resumeInterruptedTurn(state, this.options));
   }
 
   public choose(state: GameState, eventId: string, choiceId: string): StepResult {
@@ -128,6 +132,13 @@ export class GameController {
   }
 
   private wrap(r: TurnResult): StepResult {
-    return { ok: r.ok, state: r.state, status: r.status, activeEvent: r.activeEvent ?? null, errorCode: r.errorCode };
+    return {
+      ok: r.ok,
+      state: r.state,
+      status: r.status,
+      activeEvent: r.activeEvent ?? null,
+      errorCode: r.errorCode,
+      outcomeNarrativeTH: r.outcomeNarrativeTH,
+    };
   }
 }

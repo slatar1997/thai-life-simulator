@@ -1,11 +1,14 @@
 import {
+  type Asset,
   clampStat,
   type EffectDescriptor,
   type EffectDomain,
   type GameState,
   type LedgerEntry,
+  type LegalCase,
   roundTHB,
 } from '../domain/index.ts';
+import { getRankById } from '../data/careers/index.ts';
 
 export const HIGH_PRIVILEGE_EXCLUDED_OPS = new Set<string>([
   'mortality',
@@ -203,7 +206,7 @@ export class ActionEffectRegistry {
     ctx: EffectApplicationContext,
   ): EffectApplicationResult {
     const check = this.validateEffectDescriptor(eff, {
-      clampOutOfBounds: ctx.fromUntrustedSource === false ? false : false,
+      clampOutOfBounds: Boolean(ctx.fromUntrustedSource),
     });
     if (!check.ok || !check.normalized) {
       return {
@@ -367,6 +370,69 @@ export class ActionEffectRegistry {
           );
           return { ok: true, state: nextState };
         }
+        if (normalized.op === 'add_asset') {
+          const validAssetTypes: readonly Asset['assetType'][] = [
+            'real_estate',
+            'vehicle',
+            'investment_holding',
+            'collectible',
+            'equipment',
+          ];
+          const rawType = normalized.payload?.assetType;
+          const assetType: Asset['assetType'] =
+            typeof rawType === 'string' && validAssetTypes.includes(rawType as Asset['assetType'])
+              ? (rawType as Asset['assetType'])
+              : 'collectible';
+          const assetId =
+            normalized.targetId && normalized.targetId.trim().length > 0
+              ? normalized.targetId.trim()
+              : `asset_${ctx.yearCE}_${ctx.subMonth}_${Object.keys(state.finance.assets).length + 1}`;
+          const subType =
+            typeof normalized.payload?.subType === 'string' && normalized.payload.subType.trim().length > 0
+              ? normalized.payload.subType.trim()
+              : assetType;
+          const nameTH =
+            typeof normalized.payload?.nameTH === 'string' && normalized.payload.nameTH.trim().length > 0
+              ? normalized.payload.nameTH.trim()
+              : 'ทรัพย์สินจากเหตุการณ์';
+          const annualMaintenanceCostTHB =
+            typeof normalized.payload?.annualMaintenanceCostTHB === 'number' &&
+            Number.isFinite(normalized.payload.annualMaintenanceCostTHB) &&
+            normalized.payload.annualMaintenanceCostTHB >= 0
+              ? roundTHB(normalized.payload.annualMaintenanceCostTHB)
+              : 0;
+          const asset: Asset = {
+            id: assetId,
+            version: 1,
+            status: 'owned',
+            startDate: { year: ctx.yearCE, subMonth: ctx.subMonth },
+            endDate: null,
+            ownerId: prot.id,
+            assetType,
+            subType,
+            nameTH,
+            locationId: state.world.currentLocationId,
+            purchasePriceTHB: amt,
+            currentMarketValueTHB: amt,
+            annualMaintenanceCostTHB,
+            isRentedOut: false,
+            monthlyRentalIncomeTHB: 0,
+            linkedLiabilityId: null,
+          };
+          return {
+            ok: true,
+            state: {
+              ...state,
+              finance: {
+                ...state.finance,
+                assets: {
+                  ...state.finance.assets,
+                  [assetId]: asset,
+                },
+              },
+            },
+          };
+        }
         if (normalized.op === 'remove_asset') {
           const assetId = normalized.targetId!;
           const asset = state.finance.assets[assetId];
@@ -509,6 +575,66 @@ export class ActionEffectRegistry {
 
       case 'education': {
         const amt = normalized.amount ?? 0;
+        if (normalized.op === 'gain_study_xp') {
+          const smartsDelta = amt > 0 ? Math.max(1, Math.round(amt / 10)) : 0;
+          const prevStudyXp =
+            typeof state.world.flags.studyXp === 'number' && Number.isFinite(state.world.flags.studyXp)
+              ? state.world.flags.studyXp
+              : 0;
+
+          const rawProgress = state.world.flags.educationProgressByProgramId;
+          let nextProgressMap: Record<string, Record<string, unknown>> | undefined;
+          if (rawProgress && typeof rawProgress === 'object' && !Array.isArray(rawProgress)) {
+            nextProgressMap = { ...(rawProgress as Record<string, Record<string, unknown>>) };
+            const targetIds =
+              normalized.targetId && nextProgressMap[normalized.targetId]
+                ? [normalized.targetId]
+                : state.education.enrolledProgramIds.filter((pid) => Boolean(nextProgressMap![pid]));
+            for (const pid of targetIds) {
+              const rec = nextProgressMap[pid]!;
+              const prevCoursework = typeof rec.courseworkScore === 'number' ? rec.courseworkScore : 60;
+              nextProgressMap[pid] = {
+                ...rec,
+                courseworkScore: clampStat(prevCoursework + amt),
+              };
+            }
+          }
+
+          const hasEnrollment = state.education.enrolledProgramIds.length > 0;
+          const nextGpa =
+            hasEnrollment && amt > 0
+              ? Number(Math.min(4, (state.education.currentGPA ?? 2.5) + (amt / 50) * 0.25).toFixed(2))
+              : state.education.currentGPA;
+
+          return {
+            ok: true,
+            state: {
+              ...state,
+              people: {
+                ...state.people,
+                [prot.id]: {
+                  ...prot,
+                  stats: {
+                    ...prot.stats,
+                    smarts: clampStat(prot.stats.smarts + smartsDelta),
+                  },
+                },
+              },
+              education: {
+                ...state.education,
+                currentGPA: nextGpa,
+              },
+              world: {
+                ...state.world,
+                flags: {
+                  ...state.world.flags,
+                  studyXp: prevStudyXp + amt,
+                  ...(nextProgressMap ? { educationProgressByProgramId: nextProgressMap } : {}),
+                },
+              },
+            },
+          };
+        }
         if (normalized.op === 'adjust_gpa') {
           const cur = state.education.currentGPA ?? 2.5;
           const nextGpa = Number(Math.max(0, Math.min(4, cur + amt)).toFixed(2));
@@ -533,7 +659,6 @@ export class ActionEffectRegistry {
         if (normalized.op === 'drop_program') {
           const progId = normalized.targetId!;
           return {
-            ...state,
             ok: true,
             state: {
               ...state,
@@ -565,6 +690,29 @@ export class ActionEffectRegistry {
           updatedContract.currentPerformance = clampStat(contract.currentPerformance + amt);
         } else if (normalized.op === 'negotiate_pay') {
           updatedContract.payRateTHB = roundTHB(contract.payRateTHB * (1 + amt));
+        } else if (normalized.op === 'promote') {
+          const currentRank = contract.rankId ? getRankById(contract.rankId) : undefined;
+          const nextRankId =
+            normalized.targetId && currentRank?.nextRankIds.includes(normalized.targetId)
+              ? normalized.targetId
+              : currentRank?.nextRankIds[0];
+          const nextRank = nextRankId ? getRankById(nextRankId) : undefined;
+          if (currentRank && nextRank) {
+            const scaledPay = (contract.payRateTHB / currentRank.salaryMultiplier) * nextRank.salaryMultiplier;
+            updatedContract.rankId = nextRank.id;
+            updatedContract.payRateTHB = roundTHB(
+              Math.min(
+                nextRank.monthlySalaryCeilingTHB || contract.payRateTHB * 1.35,
+                Math.max(contract.payRateTHB * 1.1, scaledPay),
+              ),
+            );
+          } else {
+            if (normalized.targetId && normalized.targetId.trim().length > 0) {
+              updatedContract.rankId = normalized.targetId.trim();
+            }
+            updatedContract.payRateTHB = roundTHB(contract.payRateTHB * 1.15);
+          }
+          updatedContract.currentPerformance = clampStat(contract.currentPerformance + 5);
         } else if (normalized.op === 'resign' || normalized.op === 'terminate') {
           updatedContract.status = normalized.op === 'resign' ? 'resigned' : 'terminated';
           updatedContract.endDate = { year: ctx.yearCE, subMonth: ctx.subMonth };
@@ -603,21 +751,30 @@ export class ActionEffectRegistry {
         if (normalized.op === 'open_risk_flag' || normalized.op === 'diagnose_condition') {
           const cid = normalized.targetId!;
           const existing = state.health.conditions[cid];
-          const cond = existing ?? {
-            id: cid,
-            version: 1,
-            status: normalized.op === 'diagnose_condition' ? ('diagnosed' as const) : ('latent_undiagnosed' as const),
-            startDate: { year: ctx.yearCE, subMonth: ctx.subMonth },
-            endDate: null,
-            ownerId: prot.id,
-            conditionCode: cid,
-            nameTH: String(normalized.payload?.nameTH ?? 'ภาวะสุขภาพจากเหตุการณ์'),
-            category: 'chronic_physical' as const,
-            severity: clampStat(normalized.amount ?? 25),
-            isDiagnosedByDoctor: normalized.op === 'diagnose_condition',
-            annualMortalityHazardDelta: 0.005,
-            annualHealthDrain: 2,
-          };
+          const cond = existing
+            ? normalized.op === 'diagnose_condition'
+              ? {
+                  ...existing,
+                  status: existing.status === 'cured' ? ('cured' as const) : ('diagnosed' as const),
+                  isDiagnosedByDoctor: true,
+                  severity: normalized.amount !== undefined ? clampStat(normalized.amount) : existing.severity,
+                }
+              : existing
+            : {
+                id: cid,
+                version: 1,
+                status: normalized.op === 'diagnose_condition' ? ('diagnosed' as const) : ('latent_undiagnosed' as const),
+                startDate: { year: ctx.yearCE, subMonth: ctx.subMonth },
+                endDate: null,
+                ownerId: prot.id,
+                conditionCode: cid,
+                nameTH: String(normalized.payload?.nameTH ?? 'ภาวะสุขภาพจากเหตุการณ์'),
+                category: 'chronic_physical' as const,
+                severity: clampStat(normalized.amount ?? 25),
+                isDiagnosedByDoctor: normalized.op === 'diagnose_condition',
+                annualMortalityHazardDelta: 0.005,
+                annualHealthDrain: 2,
+              };
           return {
             ok: true,
             state: {
@@ -651,6 +808,62 @@ export class ActionEffectRegistry {
       }
 
       case 'law': {
+        if (normalized.op === 'file_case') {
+          const validCategories: readonly LegalCase['caseCategory'][] = [
+            'criminal',
+            'civil_family',
+            'civil_labor',
+            'civil_contract',
+            'civil_tort',
+            'civil_property',
+            'civil_defamation',
+          ];
+          const rawCat = normalized.payload?.caseCategory;
+          const caseCategory: LegalCase['caseCategory'] =
+            typeof rawCat === 'string' && validCategories.includes(rawCat as LegalCase['caseCategory'])
+              ? (rawCat as LegalCase['caseCategory'])
+              : 'civil_contract';
+          const caseId =
+            normalized.targetId && normalized.targetId.trim().length > 0
+              ? normalized.targetId.trim()
+              : `case_${ctx.yearCE}_${ctx.subMonth}_${Object.keys(state.law.cases).length + 1}`;
+          const titleTH =
+            typeof normalized.payload?.titleTH === 'string' && normalized.payload.titleTH.trim().length > 0
+              ? normalized.payload.titleTH.trim()
+              : 'คดีความจากเหตุการณ์';
+          const sentenceMonths =
+            typeof normalized.payload?.sentenceMonths === 'number' &&
+            Number.isFinite(normalized.payload.sentenceMonths) &&
+            normalized.payload.sentenceMonths >= 0
+              ? Math.floor(normalized.payload.sentenceMonths)
+              : 0;
+          const newCase: LegalCase = {
+            id: caseId,
+            version: 1,
+            status: 'charged_or_filed',
+            startDate: { year: ctx.yearCE, subMonth: ctx.subMonth },
+            endDate: null,
+            ownerId: prot.id,
+            caseCategory,
+            titleTH,
+            fineOrDamagesTHB: roundTHB(normalized.amount ?? 0),
+            sentenceMonths,
+            monthsServed: 0,
+          };
+          return {
+            ok: true,
+            state: {
+              ...state,
+              law: {
+                ...state.law,
+                cases: {
+                  ...state.law.cases,
+                  [caseId]: newCase,
+                },
+              },
+            },
+          };
+        }
         if (normalized.op === 'impose_fine') {
           const fine = roundTHB(normalized.amount ?? 0);
           const paid = Math.min(fine, state.finance.cashTHB);
@@ -686,7 +899,6 @@ export class ActionEffectRegistry {
         }
         if (normalized.op === 'set_probation') {
           return {
-            ...state,
             ok: true,
             state: {
               ...state,

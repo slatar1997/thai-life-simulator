@@ -8,11 +8,11 @@ test('playable UI: birth shows parents, family labels show คุณพ่อ/�
   await page.goto('./');
   await expect(page.getByText('พ.ศ.').first()).toBeVisible();
   // Birth Life Log must show family/parents info
-  await expect(page.getByText(/คุณพ่อ|คุณแม่|ผู้ปกครอง|สถานสงเคราะห์/)).toBeVisible();
+  await expect(page.getByText(/คุณพ่อ|คุณแม่|พ่อบุญธรรม|แม่บุญธรรม|ผู้ปกครอง|สถานสงเคราะห์/).first()).toBeVisible();
 
   // Check Family tab shows explicit role labels
   await page.getByRole('button', { name: 'ครอบครัว', exact: true }).click();
-  await expect(page.getByText(/คุณพ่อ|คุณแม่|ผู้ปกครอง/).first()).toBeVisible();
+  await expect(page.getByText(/คุณพ่อ|คุณแม่|พ่อบุญธรรม|แม่บุญธรรม|ผู้ปกครอง/).first()).toBeVisible();
   await page.getByRole('button', { name: 'ชีวิต', exact: true }).click();
 
   let resolvedEvents = 0;
@@ -50,8 +50,13 @@ test('playable UI: birth shows parents, family labels show คุณพ่อ/�
   // Switch to minigame tab & play quiz minigame
   await page.getByRole('button', { name: 'ธุรกิจ/มินิเกม', exact: true }).click();
   await page.getByRole('button', { name: /ทดสอบความจำ/ }).click();
-  await page.getByRole('button', { name: '2025' }).click();
+  await page.getByRole('dialog').locator('button').nth(1).click();
   await expect(page.getByText(/เล่นมินิเกม/)).toBeVisible();
+
+  // Test กิจกรรม/สุขภาพ tab -> ตรวจสุขภาพ (verifies HospitalTier crash is fixed)
+  await page.getByRole('button', { name: 'กิจกรรม/สุขภาพ', exact: true }).click();
+  await page.getByRole('button', { name: /ตรวจสุขภาพ/ }).first().click();
+  await expect(page.getByText(/ตรวจสุขภาพ/).first()).toBeVisible();
 
   // Save & Load
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();

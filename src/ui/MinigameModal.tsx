@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MinigameType } from '../domain/index.ts';
 
 interface MinigameModalProps {
@@ -8,52 +8,117 @@ interface MinigameModalProps {
   onCancel: () => void;
 }
 
-const QUIZ_BANK: Record<string, { q: string; options: string[]; answer: number }> = {
-  exam_memory_quiz: {
-    q: 'ปี พ.ศ. 2568 ตรงกับปี ค.ศ. ใด?',
-    options: ['2024', '2025', '2026', '2023'],
-    answer: 1,
-  },
-  business_allocation_puzzle: {
-    q: 'หากต้นทุนสินค้า 60 บาท ขาย 100 บาท อัตรากำไรขั้นต้นคือกี่เปอร์เซ็นต์?',
-    options: ['25%', '40%', '60%', '50%'],
-    answer: 1,
-  },
-  farming_weather_harvest: {
-    q: 'ข้าวหอมมะลิไทยนิยมปลูกหลักในฤดูกาลใด?',
-    options: ['ฤดูฝน (นาปี)', 'กลางฤดูร้อนจัด', 'ฤดูหนาวจัดเท่านั้น', 'ปลูกได้เฉพาะในเรือนกระจก'],
-    answer: 0,
-  },
-  debate_negotiation_logic: {
-    q: 'หลักการเจรจาแบบ Win-Win มุ่งเน้นสิ่งใดเป็นสำคัญ?',
-    options: ['กดราคาอีกฝ่ายให้ต่ำที่สุด', 'หาข้อตกลงที่ทั้งสองฝ่ายได้ประโยชน์ร่วมกัน', 'ยุติการคุยทันที', 'ไม่เปิดเผยข้อมูลใดๆ'],
-    answer: 1,
-  },
+interface QuizQuestion {
+  q: string;
+  options: string[];
+  answer: number;
+}
+
+const QUIZ_BANK: Record<string, readonly QuizQuestion[]> = {
+  exam_memory_quiz: [
+    {
+      q: 'ปี พ.ศ. 2568 ตรงกับปี ค.ศ. ใด?',
+      options: ['2024', '2025', '2026', '2023'],
+      answer: 1,
+    },
+    {
+      q: 'ประเทศไทยมีทั้งหมดกี่จังหวัด (รวมกรุงเทพมหานคร)?',
+      options: ['75 จังหวัด', '76 จังหวัด', '77 จังหวัด', '78 จังหวัด'],
+      answer: 2,
+    },
+    {
+      q: 'แม่น้ำสายหลักที่ไหลผ่านกรุงเทพมหานครคือแม่น้ำใด?',
+      options: ['แม่น้ำโขง', 'แม่น้ำเจ้าพระยา', 'แม่น้ำมูล', 'แม่น้ำตาปี'],
+      answer: 1,
+    },
+  ],
+  business_allocation_puzzle: [
+    {
+      q: 'หากต้นทุนสินค้า 60 บาท ขาย 100 บาท อัตรากำไรขั้นต้นคือกี่เปอร์เซ็นต์?',
+      options: ['25%', '40%', '60%', '50%'],
+      answer: 1,
+    },
+    {
+      q: 'ค่าใช้จ่ายใดต่อไปนี้จัดเป็น "ต้นทุนคงที่" (Fixed Cost) ของร้านอาหาร?',
+      options: ['ค่าวัตถุดิบสดตามยอดขาย', 'ค่าเช่าตึกต่อเดือน', 'ค่ากล่องบรรจุภัณฑ์ตามออเดอร์', 'ค่าน้ำมันส่งอาหารรายเที่ยว'],
+      answer: 1,
+    },
+    {
+      q: 'หากยอดขายต่อเดือน 200,000 บาท และต้นทุนรวม 150,000 บาท กำไรสุทธิก่อนภาษีคือเท่าใด?',
+      options: ['30,000 บาท', '50,000 บาท', '75,000 บาท', '150,000 บาท'],
+      answer: 1,
+    },
+  ],
+  farming_weather_harvest: [
+    {
+      q: 'ข้าวหอมมะลิไทยนิยมปลูกหลักในฤดูกาลใด?',
+      options: ['ฤดูฝน (นาปี)', 'กลางฤดูร้อนจัด', 'ฤดูหนาวจัดเท่านั้น', 'ปลูกได้เฉพาะในเรือนกระจก'],
+      answer: 0,
+    },
+    {
+      q: 'การทำเกษตรแบบผสมผสานช่วยลดความเสี่ยงด้านใดได้ดีที่สุด?',
+      options: ['ราคาพืชผลตกต่ำจากพืชเชิงเดี่ยว', 'ความสูงของพื้นที่เพาะปลูก', 'ระยะทางไปสนามบิน', 'อัตราแลกเปลี่ยนเงินตราต่างประเทศ'],
+      answer: 0,
+    },
+    {
+      q: 'เมื่อคาดการณ์ว่าจะมีพายุฝนตกหนักช่วงใกล้เก็บเกี่ยว เกษตรกรควรเตรียมรับมืออย่างไร?',
+      options: ['ขุดร่องระบายน้ำและวางแผนเก็บเกี่ยวล่วงหน้า', 'เติมน้ำเข้าแปลงให้เต็มตลอดเวลา', 'หว่านปุ๋ยเคมีเพิ่มสามเท่าทันที', 'ปล่อยผลผลิตทิ้งไว้กลางแจ้งโดยไม่ป้องกัน'],
+      answer: 0,
+    },
+  ],
+  debate_negotiation_logic: [
+    {
+      q: 'หลักการเจรจาแบบ Win-Win มุ่งเน้นสิ่งใดเป็นสำคัญ?',
+      options: ['กดราคาอีกฝ่ายให้ต่ำที่สุด', 'หาข้อตกลงที่ทั้งสองฝ่ายได้ประโยชน์ร่วมกัน', 'ยุติการคุยทันที', 'ไม่เปิดเผยข้อมูลใดๆ'],
+      answer: 1,
+    },
+    {
+      q: 'ในการโต้วาทีเชิงสร้างสรรค์ ข้อโต้แย้งที่น่าเชื่อถือที่สุดควรอ้างอิงสิ่งใด?',
+      options: ['การโจมตีตัวบุคคล', 'ข้อมูลและหลักฐานที่ตรวจสอบได้', 'การพูดเสียงดังกลบอีกฝ่าย', 'การเปลี่ยนประเด็นหนีคำถาม'],
+      answer: 1,
+    },
+    {
+      q: 'BATNA ในการเจรจาต่อรองหมายถึงข้อใด?',
+      options: ['ทางเลือกที่ดีที่สุดหากเจรจาไม่สำเร็จ', 'ราคาที่ต่ำที่สุดที่คู่แข่งเสนอ', 'ระยะเวลาพักการประชุม', 'จำนวนผู้เข้าร่วมห้องประชุม'],
+      answer: 0,
+    },
+  ],
 };
 
+const quizCursorByType: Record<string, number> = {};
+
+function pickRotatingQuiz(minigameId: string): QuizQuestion | null {
+  const pool = QUIZ_BANK[minigameId];
+  if (!pool || pool.length === 0) return null;
+  const idx = quizCursorByType[minigameId] ?? 0;
+  quizCursorByType[minigameId] = (idx + 1) % pool.length;
+  return pool[idx]!;
+}
+
 export function MinigameModal({ minigameId, nameTH, onFinish, onCancel }: MinigameModalProps) {
-  const quiz = QUIZ_BANK[minigameId];
+  const [quiz] = useState<QuizQuestion | null>(() => pickRotatingQuiz(minigameId));
   const [pos, setPos] = useState(10);
-  const [dir, setDir] = useState(1);
+  const dirRef = useRef(1);
 
   useEffect(() => {
     if (quiz) return;
+    dirRef.current = 1;
     const timer = setInterval(() => {
       setPos((p) => {
-        const next = p + dir * 6;
+        const next = p + dirRef.current * 6;
         if (next >= 94) {
-          setDir(-1);
+          dirRef.current = -1;
           return 94;
         }
         if (next <= 6) {
-          setDir(1);
+          dirRef.current = 1;
           return 6;
         }
         return next;
       });
     }, 45);
     return () => clearInterval(timer);
-  }, [dir, quiz]);
+  }, [quiz]);
 
   const handleStopTiming = () => {
     const dist = Math.abs(pos - 50);

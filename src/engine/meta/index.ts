@@ -1,6 +1,5 @@
 import {
   clampStat,
-  roundTHB,
   type ActionExecutionResult,
   type GameState,
   type MinigameType,
@@ -8,6 +7,8 @@ import {
   type SimulationModule,
   type TurnContext,
 } from '../../domain/index.ts';
+import { isStandardAchievementEligible } from '../core/modes.ts';
+import { postLedgerTransaction } from '../finance/index.ts';
 
 export interface MinigameResult {
   success: boolean;
@@ -38,6 +39,9 @@ export function playMinigame(_minigameId: string, autoResolve: boolean = false, 
 
 export function evaluateAchievements(state: GameState): string[] {
   const unlocked = new Set<string>(['achievement_starter', ...(state.dynasty?.unlockedAchievementIds ?? [])]);
+  if (!isStandardAchievementEligible(state.meta)) {
+    return [...unlocked];
+  }
   const prot = state.people[state.protagonistId];
   if (prot) {
     if (prot.age >= 18) unlocked.add('achievement_coming_of_age');
@@ -73,9 +77,8 @@ export class MetaModule implements SimulationModule {
       const mgMeta = ALL_MINIGAME_TYPES.find((m) => m.id === mgId);
       const statKey = mgMeta?.stat ?? 'happiness';
       const prevScores = (state.world.flags.minigameBestScores as Record<string, number> | undefined) ?? {};
-      const nextState: GameState = {
+      let nextState: GameState = {
         ...state,
-        finance: { ...state.finance, cashTHB: roundTHB(state.finance.cashTHB + res.rewardTHB) },
         people: {
           ...state.people,
           [prot.id]: {
@@ -91,6 +94,21 @@ export class MetaModule implements SimulationModule {
           },
         },
       };
+      if (res.rewardTHB > 0) {
+        const led = postLedgerTransaction(nextState, {
+          transactionId: `minigame_reward_${mgId}_${state.meta.calendarYearCE}_${state.meta.subMonth}_${state.finance.ledger.length + 1}`,
+          yearCE: state.meta.calendarYearCE,
+          subMonth: state.meta.subMonth,
+          accountScope: 'personal_cash',
+          direction: 'inflow',
+          category: 'minigame_reward',
+          amountTHB: res.rewardTHB,
+          descriptionTH: `รางวัลมินิเกม "${mgMeta?.nameTH ?? mgId}" (คะแนน ${res.score})`,
+        });
+        if (led.ok) {
+          nextState = led.state;
+        }
+      }
       return {
         ok: true,
         state: nextState,

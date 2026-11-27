@@ -72,7 +72,7 @@ export function migrateV0ToV1(rawEnvelope: Record<string, unknown>): Record<stri
           if (eff.op === 'legacy_add_money') {
             return {
               domain: 'finance',
-              op: 'grant_cash',
+              op: 'add_cash',
               amount: Number(eff.amount ?? 0),
             };
           }

@@ -9,6 +9,7 @@ import {
   TurnContext,
   TurnLockState,
 } from '../../domain/index.ts';
+import { EventChainEngine } from '../../events/EventChainEngine.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
 import { DEFAULT_ANNUAL_TIME_POINTS, SUB_MONTHS_PER_YEAR } from './calendar.ts';
 
@@ -162,12 +163,24 @@ export interface TurnResult {
   ok: boolean;
   state: GameState;
   status: 'completed' | 'awaiting_event_choice' | 'awaiting_ai' | 'life_ended' | 'rejected';
-  errorCode?: 'TURN_LOCKED' | 'PENDING_EVENT' | 'PROTAGONIST_DECEASED' | 'EVENT_NOT_FOUND' | 'CHOICE_NOT_FOUND' | 'EFFECT_REJECTED';
+  errorCode?:
+    | 'TURN_LOCKED'
+    | 'PENDING_EVENT'
+    | 'PROTAGONIST_DECEASED'
+    | 'EVENT_NOT_FOUND'
+    | 'EVENT_NOT_AWAITING_CHOICE'
+    | 'CHOICE_NOT_FOUND'
+    | 'EFFECT_REJECTED';
   activeEvent?: EventInstance | null;
+  outcomeNarrativeTH?: string;
 }
 
 export interface TurnOptions {
   buildAnnualEvents?: (state: GameState, ctx: TurnContext) => EventInstance[];
+  generateAnnualEventsWithState?: (
+    state: GameState,
+    ctx: TurnContext,
+  ) => { state: GameState; queuedEvents: EventInstance[] };
   revalidateQueuedEvent?: (state: GameState, event: EventInstance) => boolean;
   offlineFallbackForAi?: (state: GameState, lock: TurnLockState) => EventInstance;
   /**
@@ -329,6 +342,7 @@ export class TurnProcessor {
         ...state.meta,
         calendarYearCE: targetYearCE,
         subMonth: 1,
+        remainingTimePoints: DEFAULT_ANNUAL_TIME_POINTS,
         turnLock: {
           turnId,
           targetYearCE,
@@ -420,7 +434,14 @@ export class TurnProcessor {
       .filter((ev) => ev.yearCE === lock.targetYearCE && ev.status === 'queued')
       .map((ev) => ev.id);
 
-    const newEvents = options?.buildAnnualEvents ? options.buildAnnualEvents(nextState, ctxYear) : [];
+    let newEvents: EventInstance[] = [];
+    if (options?.generateAnnualEventsWithState) {
+      const generated = options.generateAnnualEventsWithState(nextState, ctxYear);
+      nextState = generated.state;
+      newEvents = generated.queuedEvents;
+    } else if (options?.buildAnnualEvents) {
+      newEvents = options.buildAnnualEvents(nextState, ctxYear);
+    }
     const instances = { ...nextState.events.instances };
     const queuedIds = [...existingQueued];
 
@@ -516,9 +537,30 @@ export class TurnProcessor {
       return { ok: false, state, status: 'rejected', errorCode: 'CHOICE_NOT_FOUND' };
     }
 
-    const transactionId = `${state.meta.saveId}:${state.meta.calendarYearCE}:${eventInstanceId}:${choiceId}`;
-    // Idempotency guard: never double-apply choice effects
-    if (state.events.appliedTransactionIds.includes(transactionId)) {
+    const transactionId = `${state.meta.saveId}:${state.meta.calendarYearCE}:${eventInstanceId}`;
+    const legacyChoiceTransactionId = `${transactionId}:${choiceId}`;
+    const alreadyApplied =
+      state.events.appliedTransactionIds.includes(transactionId) ||
+      state.events.appliedTransactionIds.includes(legacyChoiceTransactionId);
+
+    // Idempotency guard for exact duplicate click on the already-selected choice
+    if (ev.status === 'completed' && ev.selectedChoiceId === choiceId && alreadyApplied) {
+      const activeId = state.meta.turnLock?.activeEventInstanceId;
+      return {
+        ok: true,
+        state,
+        status: state.meta.turnLock ? 'awaiting_event_choice' : 'completed',
+        activeEvent: activeId ? state.events.instances[activeId] ?? null : null,
+      };
+    }
+
+    // Reject if event is not actively awaiting a choice (prevents resolving queued/cancelled/completed events or re-resolving with another choiceId)
+    if (ev.status !== 'awaiting_choice') {
+      return { ok: false, state, status: 'rejected', errorCode: 'EVENT_NOT_AWAITING_CHOICE' };
+    }
+
+    // Safety idempotency guard even if status was not transitioned
+    if (alreadyApplied) {
       const activeId = state.meta.turnLock?.activeEventInstanceId;
       return {
         ok: true,
@@ -602,6 +644,29 @@ export class TurnProcessor {
       },
     };
 
+    // Process followUpChainId via EventChainEngine if present
+    if (chosenOutcome.followUpChainId) {
+      const chainIdOrKey = chosenOutcome.followUpChainId;
+      const delayYears = chosenOutcome.nextChainStepDelayYears ?? 1;
+      const existingChain = nextState.events.chains[chainIdOrKey];
+      if (existingChain) {
+        const alreadyAdvancedThisTurn =
+          ev.templateId === `chain_${existingChain.chainKey}` &&
+          (existingChain.status === 'completed' || existingChain.nextDueYearCE > nextState.meta.calendarYearCE);
+        if (existingChain.status === 'active' && !alreadyAdvancedThisTurn) {
+          nextState = EventChainEngine.advanceChainStep(nextState, chainIdOrKey, delayYears);
+        }
+      } else {
+        const opened = EventChainEngine.openChain(nextState, {
+          chainKey: chainIdOrKey,
+          nextDueYearCE: nextState.meta.calendarYearCE + delayYears,
+        });
+        if (opened.ok) {
+          nextState = opened.state;
+        }
+      }
+    }
+
     // Re-validate queued events after prior choice
     if (nextState.meta.turnLock && options?.revalidateQueuedEvent) {
       const updatedInstances = { ...nextState.events.instances };
@@ -647,7 +712,11 @@ export class TurnProcessor {
       };
     }
 
-    return this.dequeueNextEventOrFinalize(nextState);
+    const nextRes = this.dequeueNextEventOrFinalize(nextState);
+    return {
+      ...nextRes,
+      outcomeNarrativeTH: chosenOutcome.narrativeTH,
+    };
   }
 
   public resumeInterruptedTurn(state: GameState, options?: TurnOptions): TurnResult {

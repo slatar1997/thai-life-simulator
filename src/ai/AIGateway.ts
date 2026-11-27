@@ -82,10 +82,16 @@ export class AIGateway {
     ].join('\n');
   }
 
-  private createFallbackEvent(state: GameState, suffix = 'ai_fb'): EventInstance {
+  private createFallbackEvent(
+    state: GameState,
+    suffix = 'ai_fb',
+  ): { event: EventInstance; state: GameState } {
     const dirRes = this.director.generateAnnualEvents(state, state.meta.calendarYearCE);
     if (dirRes.queuedEvents.length > 0) {
-      return { ...dirRes.queuedEvents[0]!, id: `ev_fb_${state.meta.calendarYearCE}_${suffix}` };
+      return {
+        event: { ...dirRes.queuedEvents[0]!, id: `ev_fb_${state.meta.calendarYearCE}_${suffix}` },
+        state: dirRes.state,
+      };
     }
     const rng = SeededRNGEngine.fromSerialized({
       lifeId: state.meta.saveId,
@@ -97,13 +103,24 @@ export class AIGateway {
     });
     const proc = FallbackEngine.generateProceduralEvent(state, rng, 0);
     if (this.validator.validate(state, proc, 'pre_queue').valid) {
-      return proc;
+      const serialized = rng.serialize(10, state.meta.calendarYearCE);
+      return {
+        event: proc,
+        state: {
+          ...state,
+          events: {
+            ...state.events,
+            rngRecords: serialized.records,
+            rngCursors: serialized.streamCursors,
+          },
+        },
+      };
     }
     const stat = FallbackEngine.generateStaticFallbackEvent(state, suffix);
     if (this.validator.validate(state, stat, 'pre_queue').valid) {
-      return stat;
+      return { event: stat, state };
     }
-    return FallbackEngine.generateAmbientEvent(state, suffix);
+    return { event: FallbackEngine.generateAmbientEvent(state, suffix), state };
   }
 
   public async generateEventOrFallback(
@@ -129,9 +146,9 @@ export class AIGateway {
       errorReason?: string,
       latePayloadDiscarded = false,
     ): AIGatewayResult => {
-      const fbEvent = this.createFallbackEvent(state);
+      const { event: fbEvent, state: fallbackState } = this.createFallbackEvent(state);
       const rec = AIGenerationRecordSchema.parse({
-        id: `airec_${yearCE}_${state.events.aiRecords.length + 1}`,
+        id: `airec_${yearCE}_${fallbackState.events.aiRecords.length + 1}`,
         version: 1,
         status,
         startDate: { year: yearCE, subMonth },
@@ -144,10 +161,10 @@ export class AIGateway {
         errorReason: errorReason ?? null,
       });
       const nextState: GameState = {
-        ...state,
+        ...fallbackState,
         events: {
-          ...state.events,
-          aiRecords: [...state.events.aiRecords, rec],
+          ...fallbackState.events,
+          aiRecords: [...fallbackState.events.aiRecords, rec],
         },
       };
       return {
@@ -193,27 +210,30 @@ export class AIGateway {
 
       const controller = new AbortController();
       let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, this.config.timeoutMs);
+      let timerId: ReturnType<typeof setTimeout> | undefined;
 
       try {
-        const rawJson = await Promise.race([
-          this.provider.generateEventProposal({
-            snapshot,
-            promptText: this.buildPrompt(snapshot),
-            signal: controller.signal,
-          }),
-          new Promise<never>((_, reject) => {
-            setTimeout(() => {
-              timedOut = true;
-              controller.abort();
-              reject(new Error('AI_TIMEOUT_8S'));
-            }, this.config.timeoutMs);
-          }),
-        ]);
-        clearTimeout(timer);
+        let rawJson: string;
+        try {
+          rawJson = await Promise.race([
+            this.provider.generateEventProposal({
+              snapshot,
+              promptText: this.buildPrompt(snapshot),
+              signal: controller.signal,
+            }),
+            new Promise<never>((_, reject) => {
+              timerId = setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+                reject(new Error('AI_TIMEOUT_8S'));
+              }, this.config.timeoutMs);
+            }),
+          ]);
+        } finally {
+          if (timerId !== undefined) {
+            clearTimeout(timerId);
+          }
+        }
 
         // Late payload discard if caller cancelled or state became stale
         if (options?.cancelSignal?.cancelled || ContextEngine.isSnapshotStale(snapshot, state)) {
@@ -310,7 +330,6 @@ export class AIGateway {
           usedFallback: false,
         };
       } catch (err) {
-        clearTimeout(timer);
         if (timedOut) {
           return recordFallback('timed_out', this.provider.kind, this.provider.modelId, 0, 'AI_TIMEOUT_8S', true);
         }

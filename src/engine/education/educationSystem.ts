@@ -132,8 +132,12 @@ export function enrollInProgram(
     }
   }
 
+  const isCompulsoryPublicM1 =
+    program.id === 'edu_lower_sec_public' ||
+    (program.level === 'lower_secondary' && program.institutionType === 'public_school');
+
   const currentGPA = state.education.currentGPA ?? 2.5;
-  if (program.minPriorGPA > 0 && currentGPA < program.minPriorGPA) {
+  if (!isCompulsoryPublicM1 && program.minPriorGPA > 0 && currentGPA < program.minPriorGPA) {
     return {
       ok: false,
       state,
@@ -145,8 +149,8 @@ export function enrollInProgram(
   const yearCE = state.meta.calendarYearCE;
   const examLabelTH = getThaiEntranceExamLabelByEra(yearCE);
 
-  // Entrance exam check
-  if (program.entranceExam.required) {
+  // Entrance exam check (compulsory public ม.1 is guaranteed placement under Thai compulsory education)
+  if (program.entranceExam.required && !isCompulsoryPublicM1) {
     const rng = SeededRNGEngine.fromSerialized({
       lifeId: nextState.meta.saveId,
       lifeSeed: nextState.meta.lifeSeed,
@@ -353,7 +357,7 @@ export function enrollInProgram(
         enrolledProgramIds: nextEnrolled,
       },
     },
-    messageTH: `สมัครเข้าเรียน ${program.nameTH}${fundingNoteTH} สำเร็จ${program.entranceExam.required ? ` (${examLabelTH})` : ''}${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
+    messageTH: `สมัครเข้าเรียน ${program.nameTH}${fundingNoteTH} สำเร็จ${program.entranceExam.required && !isCompulsoryPublicM1 ? ` (${examLabelTH})` : ''}${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
   };
 }
 

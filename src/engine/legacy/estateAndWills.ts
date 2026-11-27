@@ -70,10 +70,10 @@ export function freezeDeceasedProtagonistState(
   const protagonist = state.people[state.protagonistId];
   if (!protagonist) return state;
 
-  // 1. Terminate active employment contracts
+  // 1. Terminate active and probation employment contracts
   const nextContracts = { ...state.career.contracts };
   for (const contract of Object.values(nextContracts)) {
-    if (contract.status === 'active') {
+    if (contract.status === 'active' || contract.status === 'probation') {
       nextContracts[contract.id] = {
         ...contract,
         status: 'terminated',
@@ -244,13 +244,16 @@ export function settleDeceasedEstate(
   let nextState = freezeDeceasedProtagonistState(state, yearCE, subMonth);
 
   // 1. Gross Estate Valuation
+  const nextAssets = { ...nextState.finance.assets };
+  const ownedPhysicalAssets: (typeof nextAssets)[string][] = [];
   let assetValueTHB = 0;
-  for (const asset of Object.values(nextState.finance.assets)) {
+  for (const asset of Object.values(nextAssets)) {
     if (
       asset.ownerId === deceased.id &&
       (asset.status === 'owned' || asset.status === 'mortgaged' || asset.status === 'listed_for_sale')
     ) {
       assetValueTHB += asset.currentMarketValueTHB;
+      ownedPhysicalAssets.push(asset);
     }
   }
 
@@ -266,13 +269,14 @@ export function settleDeceasedEstate(
     lifeInsurancePayoutTHB = INSURANCE_BY_TYPE.get('life_insurance')?.maxAnnualPayoutTHB ?? 0;
   }
 
-  const grossAssetsTHB = roundTHB(
+  const liquidEstateTHB = roundTHB(
     nextState.finance.cashTHB +
       nextState.finance.bankBalanceTHB +
-      assetValueTHB +
       businessValueTHB +
       lifeInsurancePayoutTHB,
   );
+
+  const grossAssetsTHB = roundTHB(liquidEstateTHB + assetValueTHB);
 
   // 2. Mandatory Debt Settlement BEFORE Distribution (Insolvent estate protection!)
   let totalLiabilitiesTHB = 0;
@@ -292,6 +296,50 @@ export function settleDeceasedEstate(
 
   const settledDebtsTHB = roundTHB(Math.min(grossAssetsTHB, totalLiabilitiesTHB));
   const netDistributableTHB = roundTHB(Math.max(0, grossAssetsTHB - settledDebtsTHB));
+
+  // Liquidate physical assets only if already listed_for_sale or required to satisfy debt shortfalls.
+  // Assets remaining intact ('owned') are transferred in-kind in takeoverAsLivingHeir, so their value
+  // is NOT also paid out as duplicate cash.
+  let liquidatedAssetProceedsTHB = 0;
+  let remainingDebtShortfallTHB = roundTHB(Math.max(0, settledDebtsTHB - liquidEstateTHB));
+
+  for (const asset of ownedPhysicalAssets) {
+    if (asset.status === 'listed_for_sale') {
+      liquidatedAssetProceedsTHB = roundTHB(liquidatedAssetProceedsTHB + asset.currentMarketValueTHB);
+      remainingDebtShortfallTHB = roundTHB(Math.max(0, remainingDebtShortfallTHB - asset.currentMarketValueTHB));
+      nextAssets[asset.id] = {
+        ...asset,
+        status: 'sold',
+        endDate: { year: yearCE, subMonth },
+      };
+    }
+  }
+
+  const remainingPhysical = ownedPhysicalAssets
+    .filter((a) => nextAssets[a.id]?.status !== 'sold')
+    .sort((a, b) => a.currentMarketValueTHB - b.currentMarketValueTHB);
+
+  for (const asset of remainingPhysical) {
+    if (remainingDebtShortfallTHB > 0) {
+      liquidatedAssetProceedsTHB = roundTHB(liquidatedAssetProceedsTHB + asset.currentMarketValueTHB);
+      remainingDebtShortfallTHB = roundTHB(Math.max(0, remainingDebtShortfallTHB - asset.currentMarketValueTHB));
+      nextAssets[asset.id] = {
+        ...asset,
+        status: 'sold',
+        endDate: { year: yearCE, subMonth },
+      };
+    } else if (asset.status === 'mortgaged') {
+      nextAssets[asset.id] = {
+        ...asset,
+        status: 'owned',
+        linkedLiabilityId: null,
+      };
+    }
+  }
+
+  const cashDistributableTHB = roundTHB(
+    Math.max(0, liquidEstateTHB + liquidatedAssetProceedsTHB - settledDebtsTHB),
+  );
 
   // 3. Determine beneficiary shares (Will vs Intestate)
   const will = nextState.dynasty.wills[deceased.id] ?? null;
@@ -318,13 +366,13 @@ export function settleDeceasedEstate(
     shareMap = computeStatutoryIntestateShares(nextState, deceased.id);
   }
 
-  // 4. Distribute net estate to living heirs (idempotent per heir)
+  // 4. Distribute net liquid estate cash to living heirs (idempotent per heir)
   const estateId = `estate_${deceased.id}_${yearCE}`;
   const heirDistributions: Record<string, number> = {};
   const nextPeople = { ...nextState.people };
 
   for (const [heirId, ratio] of Object.entries(shareMap)) {
-    const amount = roundTHB(netDistributableTHB * ratio);
+    const amount = roundTHB(cashDistributableTHB * ratio);
     heirDistributions[heirId] = amount;
 
     const heir = nextPeople[heirId];
@@ -391,6 +439,7 @@ export function settleDeceasedEstate(
     people: nextPeople,
     finance: {
       ...nextState.finance,
+      assets: nextAssets,
       liabilities: nextLiabilities,
     },
     dynasty: {

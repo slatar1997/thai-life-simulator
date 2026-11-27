@@ -1,9 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
+import { getLocationById } from '../data/locations/index.ts';
 import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
 import { getPendingEducationMilestone } from '../engine/education/index.ts';
-import { GameController } from '../game/GameController.ts';
-import { SaveManager } from '../persistence/SaveManager.ts';
+import { GameController, type StepResult } from '../game/GameController.ts';
+import {
+  computeCanonicalChecksum,
+  DEFAULT_VERSION_BUNDLE,
+  parseAndValidateImportedJson,
+  SaveManager,
+  serializeEnvelopeForExport,
+  type SaveEnvelope,
+} from '../persistence/index.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
 import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoiceModal.tsx';
 import { EventModal } from './EventModal.tsx';
@@ -30,6 +38,7 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
 export function ThaiLifeApp() {
   const controller = useMemo(() => new GameController(), []);
   const saveManager = useMemo(() => new SaveManager(), []);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const [state, setState] = useState<GameState>(() => controller.newGame({ birthYearCE: 2000 }));
   const [activeEvent, setActiveEvent] = useState<EventInstance | null>(null);
@@ -43,11 +52,40 @@ export function ThaiLifeApp() {
   const [eduModalError, setEduModalError] = useState<string | null>(null);
 
   const prot = state.people[state.protagonistId];
-  const province = getThaiProvinceOrDefault(state.world.currentLocationId);
+  const currentLoc = getLocationById(state.world.currentLocationId);
+  const locationNameTH = currentLoc
+    ? currentLoc.isThailand
+      ? currentLoc.provinceOrStateNameTH
+      : `${currentLoc.provinceOrStateNameTH}, ${currentLoc.countryNameTH}`
+    : getThaiProvinceOrDefault(state.world.currentLocationId).nameTH;
   const age = prot?.age ?? 0;
   const isAlive = prot?.isAlive ?? false;
   const heirs = !isAlive ? controller.getEligibleHeirs(state) : [];
   const pendingEdu = !activeEvent && !activeMinigame && isAlive ? getPendingEducationMilestone(state, dismissedEduIds) : null;
+
+  const applyLoadedState = (loaded: GameState) => {
+    setDismissedEduIds(new Set());
+    setEduModalError(null);
+    setActiveMinigame(null);
+
+    let nextState = loaded;
+    let pending = Object.values(loaded.events.instances).find((e) => e.status === 'awaiting_choice') ?? null;
+
+    if (
+      loaded.meta.turnLock &&
+      'resumeTurn' in controller &&
+      typeof (controller as { resumeTurn?: (s: GameState) => StepResult }).resumeTurn === 'function'
+    ) {
+      const resumed = (controller as unknown as { resumeTurn: (s: GameState) => StepResult }).resumeTurn(loaded);
+      if (resumed.ok) {
+        nextState = resumed.state;
+        pending = resumed.status === 'awaiting_event_choice' ? resumed.activeEvent : null;
+      }
+    }
+
+    setState(nextState);
+    setActiveEvent(pending);
+  };
 
   const handleNextYear = () => {
     if (!isAlive || activeEvent) return;
@@ -62,10 +100,20 @@ export function ThaiLifeApp() {
 
   const handleChoose = (choiceId: string) => {
     if (!activeEvent) return;
+    const prevLogLen = state.dynasty.lifeLog.length;
     const res = controller.choose(state, activeEvent.id, choiceId);
     if (res.ok) {
       setState(res.state);
       setActiveEvent(res.status === 'awaiting_event_choice' ? res.activeEvent : null);
+      const explicitNarrative = (res as { outcomeNarrativeTH?: string }).outcomeNarrativeTH;
+      const newLogEntry =
+        res.state.dynasty.lifeLog.length > prevLogLen
+          ? res.state.dynasty.lifeLog[res.state.dynasty.lifeLog.length - 1]?.textTH
+          : undefined;
+      const resolvedNarrative = explicitNarrative || newLogEntry;
+      if (resolvedNarrative) {
+        setNotice(resolvedNarrative);
+      }
     } else {
       setNotice(`ไม่สามารถเลือกตัวเลือกนี้ได้ (${res.errorCode ?? 'ERROR'})`);
     }
@@ -90,16 +138,18 @@ export function ThaiLifeApp() {
   };
 
   const handleSave = async () => {
-    await saveManager.saveCheckpoint(slotId, state);
-    setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
+    const res = await saveManager.saveCheckpoint(slotId, state, { confirmOverwrite: true });
+    if (res.ok) {
+      setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
+    } else {
+      setNotice(`ไม่สามารถบันทึกเกมได้ (${res.errorCode})`);
+    }
   };
 
   const handleLoad = async () => {
     const res = await saveManager.loadAndRecoverSlot(slotId);
     if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
-      setState(res.state);
-      const pending = Object.values(res.state.events.instances).find((e) => e.status === 'awaiting_choice') ?? null;
-      setActiveEvent(pending);
+      applyLoadedState(res.state);
       setNotice(`โหลดเกมจาก Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
     } else {
       setNotice(`ไม่พบข้อมูลเซฟใน Slot ${slotId.slice(-1)}`);
@@ -107,7 +157,22 @@ export function ThaiLifeApp() {
   };
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const clonedState = structuredClone(state);
+    const envelope: SaveEnvelope = {
+      envelopeVersion: 1,
+      slotId,
+      lifeId: clonedState.meta.saveId,
+      savedAtISO: new Date().toISOString(),
+      checkpointReason: 'manual',
+      versions: {
+        ...DEFAULT_VERSION_BUNDLE,
+        schemaVersion: clonedState.meta.schemaVersion,
+      },
+      checksum: computeCanonicalChecksum(clonedState),
+      state: clonedState,
+    };
+    const json = serializeEnvelopeForExport(envelope);
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -115,6 +180,32 @@ export function ThaiLifeApp() {
     a.click();
     URL.revokeObjectURL(url);
     setNotice('ส่งออกไฟล์เซฟ JSON เรียบร้อยแล้ว');
+  };
+
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseAndValidateImportedJson(text);
+      if (!parsed.ok) {
+        setNotice(`นำเข้าไฟล์เซฟไม่สำเร็จ (${parsed.errorCode})`);
+        return;
+      }
+      try {
+        await saveManager.saveCheckpoint(slotId, parsed.envelope.state, {
+          reason: 'imported',
+          confirmOverwrite: true,
+        });
+      } catch {
+        // Non-fatal if browser storage is unavailable
+      }
+      applyLoadedState(parsed.envelope.state);
+      setNotice(`นำเข้าไฟล์เซฟลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
+    } catch {
+      setNotice('ไม่สามารถอ่านไฟล์เซฟ JSON ได้');
+    }
   };
 
   const avatarEmoji = !isAlive ? '🕊️' : age <= 2 ? '👶' : age <= 11 ? '🧒' : age <= 17 ? '🧑' : age <= 59 ? '🧑‍💼' : '🧓';
@@ -140,7 +231,7 @@ export function ThaiLifeApp() {
                     {prot?.firstNameTH} {prot?.lastNameTH}
                   </h1>
                   <p className="text-[11px] text-rose-100">
-                    พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {province.nameTH}
+                    พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {locationNameTH}
                   </p>
                 </div>
               </div>
@@ -167,8 +258,23 @@ export function ThaiLifeApp() {
                 โหลด
               </button>
               <button type="button" onClick={handleExportJson} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
-                JSON
+                ส่งออก JSON
               </button>
+              <button
+                type="button"
+                onClick={() => importInputRef.current?.click()}
+                className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40"
+              >
+                นำเข้า JSON
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                aria-label="นำเข้าไฟล์เซฟ JSON"
+                onChange={handleImportJsonFile}
+                className="hidden"
+              />
               <button type="button" onClick={() => setDark((d) => !d)} className="rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40">
                 {dark ? 'สว่าง' : 'มืด'}
               </button>
@@ -202,6 +308,10 @@ export function ThaiLifeApp() {
                       onClick={() => {
                         const res = controller.continueAsHeir(state, h.id);
                         setState(res.state);
+                        setActiveEvent(null);
+                        setActiveMinigame(null);
+                        setDismissedEduIds(new Set());
+                        setEduModalError(null);
                         setNotice(res.messageTH);
                       }}
                       className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
