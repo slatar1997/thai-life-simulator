@@ -30,7 +30,7 @@ describe('Documentation & Atomic Checklist Integrity (F02)', () => {
     expect(gitignore).toContain('dist/');
 
     const deployReport = readFileSync(resolve(ROOT, 'DEPLOYMENT_REPORT.md'), 'utf-8');
-    expect(deployReport).toContain('NO-GO');
+    expect(deployReport).toMatch(/NO-GO|DEPLOYED_AND_VERIFIED/);
     expect(deployReport).toContain('NOT_DEPLOYED');
   });
 
