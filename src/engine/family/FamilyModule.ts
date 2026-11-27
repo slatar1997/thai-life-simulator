@@ -28,6 +28,7 @@ import {
   attendCouplesCounseling,
   divorceSpouse,
   marryPartner,
+  makeFriendOrConnection,
   meetRomanticPartner,
   processMonthlySpousalAndChildSupport,
 } from './romanceAndMarriage.ts';
@@ -85,6 +86,14 @@ export class FamilyModule implements SimulationModule {
           monthlyRentTHB: payload.monthlyRentTHB !== undefined ? Number(payload.monthlyRentTHB) : undefined,
           maxPetsAllowed: payload.maxPetsAllowed !== undefined ? Number(payload.maxPetsAllowed) : undefined,
         });
+        return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };
+      }
+
+      case 'make_friend': {
+        const res = makeFriendOrConnection(
+          workingState,
+          (payload.channel as 'school' | 'social' | 'workplace') ?? 'social',
+        );
         return { ok: res.ok, state: res.ok ? res.state : state, messageTH: res.messageTH };
       }
 

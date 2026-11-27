@@ -16,8 +16,8 @@ const RELATION_TH: Record<string, string> = {
   family: 'ครอบครัว',
   romantic: 'คนรัก',
   social: 'เพื่อน/สังคม',
-  school: 'โรงเรียน',
-  workplace: 'ที่ทำงาน',
+  school: 'เพื่อนโรงเรียน',
+  workplace: 'คอนเนกชันที่ทำงาน',
 };
 
 const APP_STAGE_TH: Record<string, string> = {
@@ -82,8 +82,38 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัวและความสัมพันธ์ ({rels.length})</h3>
+          <h3 className="font-bold text-rose-700 dark:text-rose-300">ครอบครัว เพื่อน และคอนเนกชัน ({rels.length})</h3>
           <div className="flex flex-wrap gap-1.5">
+            {state.education.enrolledProgramIds.length > 0 && (
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'make_friend', 1, { channel: 'school' })}
+                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+              >
+                หาเพื่อนที่โรงเรียน (1 AP)
+              </button>
+            )}
+            {age >= 6 && (
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'make_friend', 1, { channel: 'social' })}
+                className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40"
+              >
+                หาเพื่อนใหม่ (1 AP)
+              </button>
+            )}
+            {age >= 15 && (
+              <button
+                type="button"
+                disabled={ap < 1}
+                onClick={() => onAction('family', 'make_friend', 1, { channel: 'workplace' })}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
+              >
+                สร้างคอนเนกชัน (1 AP)
+              </button>
+            )}
             {age >= 18 && (
               <button
                 type="button"
@@ -151,6 +181,32 @@ export function ActionPanels({ tab, state, onAction }: ActionPanelsProps) {
                     >
                       ใช้เวลาร่วมกัน (1 AP)
                     </button>
+                    <button
+                      type="button"
+                      disabled={ap < 1}
+                      onClick={() =>
+                        onAction('family', 'interpersonal', 1, { interpersonalAction: 'ask_advice', targetPersonId: other.id })
+                      }
+                      className="rounded bg-indigo-600 px-2.5 py-1 text-xs text-white hover:bg-indigo-700 disabled:opacity-40"
+                    >
+                      ขอคำปรึกษา (1 AP)
+                    </button>
+                    {state.finance.cashTHB >= 300 && (
+                      <button
+                        type="button"
+                        disabled={ap < 1}
+                        onClick={() =>
+                          onAction('family', 'interpersonal', 1, {
+                            interpersonalAction: 'give_gift',
+                            targetPersonId: other.id,
+                            amountTHB: 300,
+                          })
+                        }
+                        className="rounded bg-amber-600 px-2.5 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-40"
+                      >
+                        ให้ของขวัญ (฿300)
+                      </button>
+                    )}
                     {rel.relationCategory === 'romantic' && age >= 18 && (
                       <button
                         type="button"

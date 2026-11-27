@@ -1,5 +1,6 @@
 import {
   clampStat,
+  getLifeStageFromAge,
   GameState,
   Person,
   Relationship,
@@ -646,4 +647,234 @@ export function processMonthlySpousalAndChildSupport(
     }
   }
   return nextState;
+}
+
+export function makeFriendOrConnection(
+  state: GameState,
+  channel: 'school' | 'social' | 'workplace' = 'social',
+): { ok: boolean; state: GameState; friend?: Person; relationship?: Relationship; messageTH: string } {
+  const protagonist = state.people[state.protagonistId];
+  if (!protagonist || !protagonist.isAlive) {
+    return { ok: false, state, messageTH: 'ตัวละครหลักเสียชีวิตแล้ว' };
+  }
+  if (channel === 'school' && state.education.enrolledProgramIds.length === 0) {
+    return { ok: false, state, messageTH: 'ต้องกำลังศึกษาอยู่จึงจะหาเพื่อนที่โรงเรียนได้' };
+  }
+  if (channel === 'workplace' && protagonist.age < 15) {
+    return { ok: false, state, messageTH: 'ต้องมีอายุ 15 ปีขึ้นไปจึงจะสร้างคอนเนกชันการทำงานได้' };
+  }
+
+  const rng = SeededRNGEngine.fromSerialized({
+    lifeId: state.meta.saveId,
+    lifeSeed: state.meta.lifeSeed,
+    rngVersion: 'tls-rng-v1',
+    ruleSetVersion: state.world.ruleSetId,
+    streamCursors: state.events.rngCursors,
+    records: state.events.rngRecords,
+  });
+
+  const yearCE = state.meta.calendarYearCE;
+  const minNpcAge =
+    channel === 'school'
+      ? Math.max(3, protagonist.age - 1)
+      : channel === 'workplace'
+        ? Math.max(18, protagonist.age - 5)
+        : Math.max(4, protagonist.age - 4);
+  const maxNpcAge =
+    channel === 'school'
+      ? protagonist.age + 1
+      : channel === 'workplace'
+        ? Math.min(65, protagonist.age + 15)
+        : Math.min(80, protagonist.age + 6);
+  const npcAge = rng.nextInt('npc', yearCE, `friend_age_${channel}_${Object.keys(state.people).length}`, minNpcAge, Math.max(minNpcAge, maxNpcAge));
+
+  const isFemale = rng.rollProbability('npc', yearCE, `friend_gender_${Object.keys(state.people).length}`, 0.5).success;
+  const firstNames = isFemale ? THAI_GIVEN_NAMES_FEMALE : THAI_GIVEN_NAMES_MALE;
+  const firstNameTH = firstNames[rng.nextInt('npc', yearCE, `friend_fname_${Object.keys(state.people).length}`, 0, firstNames.length - 1)]!;
+  const lastNameTH = THAI_SURNAMES[rng.nextInt('npc', yearCE, `friend_lname_${Object.keys(state.people).length}`, 0, THAI_SURNAMES.length - 1)]!;
+
+  const npcId = `npc_${channel}_${yearCE}_${Object.keys(state.people).length + 1}`;
+  const innate = {
+    sociability: rng.nextInt('npc', yearCE, `friend_p1_${npcId}`, 40, 90),
+    caution: rng.nextInt('npc', yearCE, `friend_p2_${npcId}`, 30, 80),
+    discipline: rng.nextInt('npc', yearCE, `friend_p3_${npcId}`, 35, 85),
+    impulsiveness: rng.nextInt('npc', yearCE, `friend_p4_${npcId}`, 20, 65),
+    riskTaking: rng.nextInt('npc', yearCE, `friend_p5_${npcId}`, 25, 75),
+    compassion: rng.nextInt('npc', yearCE, `friend_p6_${npcId}`, 45, 90),
+    ambition: rng.nextInt('npc', yearCE, `friend_p7_${npcId}`, 35, 85),
+  };
+
+  const npc: Person = {
+    id: npcId,
+    version: 1,
+    status: 'alive',
+    startDate: { year: yearCE - npcAge, subMonth: 1 },
+    endDate: null,
+    ownerId: null,
+    firstNameTH,
+    lastNameTH,
+    birthYearCE: yearCE - npcAge,
+    birthSubMonth: 1,
+    age: npcAge,
+    isAlive: true,
+    deathCauseTH: null,
+    lifeStage: getLifeStageFromAge(npcAge),
+    genderIdentity: isFemale ? 'female' : 'male',
+    birthSex: isFemale ? 'female' : 'male',
+    pronounCode: isFemale ? 'chan' : 'phom',
+    appearance: {
+      hairStyle: 'natural',
+      skinTone: 'medium',
+      attireStyle: channel === 'workplace' ? 'formal' : 'casual',
+      cosmeticModifications: [],
+    },
+    birthLocationId: protagonist.residencyLocationId,
+    residencyLocationId: protagonist.residencyLocationId,
+    citizenshipLocationIds: ['TH-10'],
+    activeVisa: null,
+    stats: {
+      happiness: 72,
+      health: 80,
+      smarts: rng.nextInt('npc', yearCE, `friend_smarts_${npcId}`, 45, 88),
+      looks: rng.nextInt('npc', yearCE, `friend_looks_${npcId}`, 40, 85),
+    },
+    secondaryStats: {
+      stress: 20,
+      energy: 80,
+      fitness: 60,
+      conduct: 75,
+      fame: 0,
+      skillsSummary: 45,
+      lifeSatisfaction: 70,
+    },
+    fameProfile: {
+      localFame: 0,
+      nationalFame: 0,
+      internationalFame: 0,
+      popularity: 25,
+      publicImage: 65,
+      lastActivePublicYear: null,
+    },
+    hiddenTraits: {
+      riskPropensity: 45,
+      endurance: 60,
+      specificAptitude: 60,
+      emotionalResilience: 65,
+      personalPreferenceIndex: 50,
+    },
+    personalPreferences: [],
+    innatePersonality: innate,
+    personality: { ...innate },
+    aptitudes: {
+      sports: 50,
+      music: 50,
+      art: 50,
+      academics: 60,
+      business: 60,
+      acting: 45,
+      technology: 55,
+    },
+    isPlayer: false,
+    simulationTier: 'inner_circle',
+    householdId: null,
+    biologicalParentIds: [],
+    adoptiveParentIds: [],
+    guardianIds: [],
+    spouseId: null,
+    childIds: [],
+    employmentStatus: npcAge >= 18 ? 'employed' : 'student',
+    primaryContractId: null,
+    secondaryContractIds: [],
+    skillIds: [],
+    credentialIds: [],
+    activeConditionIds: [],
+    disabilities: [],
+    alternativePathState: null,
+    npcAutonomy: {
+      goals: ['friendship', 'career'],
+      cashTHB: npcAge >= 18 ? 75000 : 1500,
+      annualIncomeTHB: npcAge >= 18 ? 280000 : 0,
+      wealthTier: 'middle_class',
+      occupationId: null,
+      rankId: null,
+      knownFactMemoryIds: [],
+      lastSimulatedYear: yearCE,
+    },
+  };
+
+  const role = channel === 'school' ? 'classmate' : channel === 'workplace' ? 'coworker' : 'friend';
+  const relId = `rel_${channel}_${protagonist.id}_${npcId}`;
+  const rel: Relationship = {
+    id: relId,
+    version: 1,
+    status: 'active',
+    startDate: { year: yearCE, subMonth: state.meta.subMonth },
+    endDate: null,
+    ownerId: protagonist.id,
+    personAId: protagonist.id,
+    personBId: npcId,
+    relationCategory: channel,
+    roleAtoB: role,
+    roleBtoA: role,
+    closeness: 45,
+    trust: 50,
+    respect: channel === 'workplace' ? 60 : 50,
+    conflict: 0,
+    lastContactYearCE: yearCE,
+    annualInteractionCount: 1,
+    historyNotesTH: [],
+    romanticAxes: null,
+  };
+
+  const labelTH =
+    channel === 'school'
+      ? `ได้เพื่อนร่วมเรียนใหม่: ${firstNameTH} ${lastNameTH}`
+      : channel === 'workplace'
+        ? `สร้างคอนเนกชันสายงานกับ ${firstNameTH} ${lastNameTH}`
+        : `รู้จักเพื่อนใหม่: ${firstNameTH} ${lastNameTH}`;
+
+  const serialized = rng.serialize(10, yearCE);
+  return {
+    ok: true,
+    friend: npc,
+    relationship: rel,
+    messageTH: labelTH,
+    state: {
+      ...state,
+      people: {
+        ...state.people,
+        [npcId]: npc,
+        [protagonist.id]: {
+          ...protagonist,
+          stats: {
+            ...protagonist.stats,
+            happiness: clampStat(protagonist.stats.happiness + 3),
+          },
+        },
+      },
+      relationships: {
+        ...state.relationships,
+        [relId]: rel,
+      },
+      events: {
+        ...state.events,
+        rngRecords: serialized.records,
+        rngCursors: serialized.streamCursors,
+      },
+      dynasty: {
+        ...state.dynasty,
+        lifeLog: [
+          ...state.dynasty.lifeLog,
+          {
+            id: `log_friend_${npcId}`,
+            yearCE,
+            subMonth: state.meta.subMonth,
+            age: protagonist.age,
+            category: 'relationship',
+            textTH: labelTH,
+          },
+        ],
+      },
+    },
+  };
 }
