@@ -99,6 +99,30 @@ export function computeTermPerformanceAndGPA(params: {
   };
 }
 
+/** อายุขั้นต่ำที่ปิดการกลับไปเรียนใหม่ (ยกเว้นกำลังเรียน ป.โท/ป.เอก อยู่) */
+export const EDUCATION_RETURN_AGE_LIMIT = 25;
+
+/**
+ * ตั้งแต่อายุ 25 ปีขึ้นไป ไม่สามารถลงทะเบียนเรียนใหม่ได้
+ * ยกเว้นกำลังเรียนระดับ ป.โท/ป.เอก อยู่ (ย้าย/เปลี่ยนสาขาได้) หรือเพิ่งจบ ป.โทภายใน 1 ปีและต่อ ป.เอก
+ */
+export function getEducationReturnBlockTH(state: GameState, target?: { level: EducationLevel }): string | null {
+  const prot = state.people[state.protagonistId];
+  if (!prot || prot.age < EDUCATION_RETURN_AGE_LIMIT) return null;
+  const inGraduate = state.education.enrolledProgramIds.some((id) => {
+    const lvl = EDUCATION_PROGRAM_BY_ID.get(id)?.level;
+    return lvl === 'master' || lvl === 'doctorate';
+  });
+  if (inGraduate) return null;
+  if (target?.level === 'doctorate') {
+    const recentMaster = Object.values(state.education.credentials).some(
+      (c) => c.status === 'active' && c.educationLevel === 'master' && c.startDate.year >= state.meta.calendarYearCE - 1,
+    );
+    if (recentMaster) return null;
+  }
+  return `อายุ ${EDUCATION_RETURN_AGE_LIMIT} ปีขึ้นไปไม่สามารถกลับไปเรียนได้อีก (ยกเว้นกำลังเรียนต่อ ป.โท/ป.เอก อยู่)`;
+}
+
 export function enrollInProgram(
   state: GameState,
   programId: string,
@@ -118,6 +142,10 @@ export function enrollInProgram(
     return { ok: false, state, messageTH: 'ไม่พบหลักสูตรการศึกษาที่เลือก' };
   }
 
+  const returnBlock = getEducationReturnBlockTH(state, program);
+  if (returnBlock) {
+    return { ok: false, state, messageTH: returnBlock };
+  }
   if (protagonist.age < program.minAge) {
     return { ok: false, state, messageTH: `อายุต้องไม่ต่ำกว่า ${program.minAge} ปี` };
   }

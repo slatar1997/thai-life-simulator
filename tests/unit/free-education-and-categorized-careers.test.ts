@@ -212,3 +212,25 @@ describe('Free High School & University Choice + Categorized Careers', () => {
     expect(applyDoctor.errorCode).toBe('HARD_GATE_FAILED');
   });
 });
+
+describe('age-25 education cutoff and expanded graduate catalog', () => {
+  it('has many master and doctorate programs', async () => {
+    const { ALL_EDUCATION_PROGRAMS } = await import('../../src/data/education/index.ts');
+    expect(ALL_EDUCATION_PROGRAMS.filter((p) => p.level === 'master').length).toBeGreaterThanOrEqual(40);
+    expect(ALL_EDUCATION_PROGRAMS.filter((p) => p.level === 'doctorate').length).toBeGreaterThanOrEqual(25);
+    expect(new Set(ALL_EDUCATION_PROGRAMS.map((p) => p.id)).size).toBe(ALL_EDUCATION_PROGRAMS.length);
+  });
+  it('blocks enrolling at age 25+ unless in graduate study', async () => {
+    const { getEducationReturnBlockTH } = await import('../../src/engine/education/index.ts');
+    const { GameController } = await import('../../src/game/GameController.ts');
+    const gc = new GameController();
+    const s = gc.newGame({ lifeSeed: 'edu25', birthYearCE: 2000 });
+    const pid = s.protagonistId;
+    const old = { ...s, education: { ...s.education, enrolledProgramIds: [] }, people: { ...s.people, [pid]: { ...s.people[pid]!, age: 26 } } };
+    expect(getEducationReturnBlockTH(old)).not.toBeNull();
+    const young = { ...old, people: { ...old.people, [pid]: { ...old.people[pid]!, age: 24 } } };
+    expect(getEducationReturnBlockTH(young)).toBeNull();
+    const inMaster = { ...old, education: { ...old.education, enrolledProgramIds: ['edu_master_mba'] } };
+    expect(getEducationReturnBlockTH(inMaster)).toBeNull();
+  });
+});

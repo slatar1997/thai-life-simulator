@@ -20,6 +20,7 @@ import {
   SKILL_META_BY_CODE,
 } from '../data/education/index.ts';
 import { evaluateHardRequirements } from '../engine/career/index.ts';
+import { getEducationReturnBlockTH } from '../engine/education/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
 import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
 import { generateOfflineNpcDialogue } from '../engine/world/index.ts';
@@ -702,10 +703,12 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
 
     const isTransferMode = isEnrolled && showTransferPicker;
     const canBrowseEducation = age >= 3 && (!isEnrolled || isTransferMode);
+    const returnBlockTH = age >= 3 && !isEnrolled ? getEducationReturnBlockTH(state) : null;
     const eligiblePrograms = canBrowseEducation
       ? ALL_EDUCATION_PROGRAMS.filter((p) => {
           if (state.education.enrolledProgramIds.includes(p.id)) return false;
           if (age < p.minAge) return false;
+          if (getEducationReturnBlockTH(state, p)) return false;
           if (p.maxAge != null && age > p.maxAge) return false;
           // Allow second bachelor's / different track; only skip exact same program already completed,
           // and skip lower compulsory levels once completed
@@ -890,6 +893,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               </div>
             )}
 
+            {returnBlockTH && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                🎓 {returnBlockTH}
+              </p>
+            )}
             {canBrowseEducation && eligiblePrograms.length > 0 && (
               <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-white p-2.5 dark:border-indigo-900/50 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
