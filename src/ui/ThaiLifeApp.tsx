@@ -31,6 +31,8 @@ import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoice
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
+import { EmpirePanel, MarketPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
+import { processUltimateAnnualTick } from './ultimateState.ts';
 
 const STAGE_TH: Record<string, string> = {
   infant: 'วัยทารก',
@@ -40,7 +42,7 @@ const STAGE_TH: Record<string, string> = {
   senior: 'วัยผู้สูงอายุ',
 };
 
-type SheetView = TabId | 'heirlooms' | 'challenges';
+type SheetView = TabId | 'market' | 'empire' | 'heirlooms' | 'ultimate_act' | 'challenges';
 
 function getBarColor(v: number): string {
   if (v >= 65) return 'bg-emerald-500';
@@ -54,8 +56,14 @@ function getSheetHeaderStyle(view: SheetView): { title: string; icon: string; gr
       return { title: 'เรียน/อาชีพ', icon: '💼', gradient: 'from-sky-600 to-blue-700' };
     case 'finance':
       return { title: 'การเงินและทรัพย์สิน', icon: '💰', gradient: 'from-emerald-600 to-teal-700' };
+    case 'market':
+      return { title: 'ตลาดหุ้น / คริปโต / พันธบัตร', icon: '📈', gradient: 'from-emerald-600 to-cyan-700' };
+    case 'empire':
+      return { title: 'ตลาดมืด / ลัทธิ / สายลับ / สวนสัตว์ / บ่อน', icon: '🏛️', gradient: 'from-slate-800 to-amber-700' };
     case 'family':
       return { title: 'ครอบครัวและความสัมพันธ์', icon: '❤️', gradient: 'from-rose-600 to-pink-700' };
+    case 'ultimate_act':
+      return { title: 'พัฒนาตัว / โซเชียล / พนัน / อาชญากรรม', icon: '🧘', gradient: 'from-purple-600 to-rose-600' };
     case 'health':
       return { title: 'กิจกรรม/สุขภาพ', icon: '🎯', gradient: 'from-purple-600 to-indigo-700' };
     case 'ventures':
@@ -161,8 +169,9 @@ export function ThaiLifeApp() {
     if (activeEvent) return;
     setHistory((prev) => [...prev.slice(-9), structuredClone(state)]);
     const res = controller.nextYear(state);
-    setState(res.state);
-    if (res.state.people[res.state.protagonistId] && !res.state.people[res.state.protagonistId]!.isAlive) {
+    const tickedState = processUltimateAnnualTick(res.state);
+    setState(tickedState);
+    if (tickedState.people[tickedState.protagonistId] && !tickedState.people[tickedState.protagonistId]!.isAlive) {
       setShowTombstone(true);
     }
     if (res.status === 'awaiting_event_choice' && res.activeEvent) {
@@ -475,7 +484,13 @@ export function ThaiLifeApp() {
   ];
 
   const sheetMeta = getSheetHeaderStyle(sheetView);
-  const isActivityGroup = sheetView === 'health' || sheetView === 'ventures' || sheetView === 'heirlooms' || sheetView === 'challenges';
+  const isFinanceGroup = sheetView === 'finance' || sheetView === 'market' || sheetView === 'empire' || sheetView === 'heirlooms';
+  const isActivityGroup = sheetView === 'ultimate_act' || sheetView === 'health' || sheetView === 'ventures' || sheetView === 'challenges';
+
+  const handleUltimateUpdate = (next: GameState, msg?: string) => {
+    setState(next);
+    if (msg) setNotice(msg);
+  };
 
   return (
     <div className={dark ? 'dark' : ''}>
@@ -777,13 +792,39 @@ export function ThaiLifeApp() {
                   </button>
                 </div>
 
+                {isFinanceGroup && (
+                  <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                    {(
+                      [
+                        ['finance', '🏦 ธนาคาร/บ้าน/รถ'],
+                        ['market', '📈 หุ้น/คริปโต'],
+                        ['empire', '🏛️ ตลาดมืด/ลัทธิ/บ่อน'],
+                        ['heirlooms', '🏺 ของเก่า'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSheetView(id)}
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          sheetView === id
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {isActivityGroup && (
                   <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
                     {(
                       [
+                        ['ultimate_act', '🧘 พัฒนาตัว/โซเชียล/พนัน/อาชญากรรม'],
                         ['health', '🎯 กิจกรรม/สุขภาพ'],
                         ['ventures', '🎮 ธุรกิจ/มินิเกม'],
-                        ['heirlooms', '🏺 ของเก่า'],
                         ['challenges', '🏆 ความท้าทาย'],
                       ] as const
                     ).map(([id, label]) => (
@@ -804,7 +845,13 @@ export function ThaiLifeApp() {
                 )}
 
                 <div className="flex-1 overflow-y-auto p-3.5">
-                  {sheetView === 'heirlooms' ? (
+                  {sheetView === 'market' ? (
+                    <MarketPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'empire' ? (
+                    <EmpirePanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'ultimate_act' ? (
+                    <UltimateActivitiesPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'heirlooms' ? (
                     <HeirloomsPanel
                       heirlooms={heirlooms}
                       openedThisYear={heirloomLastYearCE === state.meta.calendarYearCE}
