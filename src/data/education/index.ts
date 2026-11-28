@@ -1160,3 +1160,5 @@ export const CORE_DECAYABLE_SKILLS: readonly DecayableSkillMeta[] = [
 export const SKILL_META_BY_CODE: ReadonlyMap<SkillCode, DecayableSkillMeta> = new Map(
   CORE_DECAYABLE_SKILLS.map((s) => [s.skillCode, s]),
 );
+
+export * from './thaiUniversities.ts';

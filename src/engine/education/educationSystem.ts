@@ -8,6 +8,7 @@ import {
 import {
   ALL_EDUCATION_PROGRAMS,
   EDUCATION_PROGRAM_BY_ID,
+  THAI_UNIVERSITY_BY_ID,
   EDUCATION_UI_CATEGORY_LABELS,
   getEducationProgramCategory,
   getThaiEntranceExamLabelByEra,
@@ -179,6 +180,7 @@ export function enrollInProgram(
     applyScholarship?: boolean;
     familySupport?: boolean;
     isTransfer?: boolean;
+    universityId?: string;
   } = {},
 ): { ok: boolean; state: GameState; examLabelTH?: string; messageTH: string } {
   const protagonist = state.people[state.protagonistId];
@@ -285,7 +287,14 @@ export function enrollInProgram(
 
   const tuitionDue = alreadyPaidThisTerm
     ? 0
-    : roundTHB(program.tuitionPerTermTHB * (1 - scholarshipRatio));
+    : roundTHB(
+        program.tuitionPerTermTHB *
+          ((program.level === 'bachelor' || program.level === 'master' || program.level === 'doctorate') &&
+          options.universityId
+            ? (THAI_UNIVERSITY_BY_ID.get(options.universityId)?.tuitionMultiplier ?? 1)
+            : 1) *
+          (1 - scholarshipRatio),
+      );
 
   let fundingNoteTH = '';
   if (tuitionDue > 0) {
@@ -440,6 +449,23 @@ export function enrollInProgram(
   };
   nextState = setEduProgressMap(nextState, progressMap);
 
+  const isUniversityLevel = program.level === 'bachelor' || program.level === 'master' || program.level === 'doctorate';
+  const selectedUni = isUniversityLevel && options.universityId ? THAI_UNIVERSITY_BY_ID.get(options.universityId) : undefined;
+  if (selectedUni) {
+    const prevMap = (nextState.world.flags.enrolledUniversityByProgramId as Record<string, string> | undefined) ?? {};
+    nextState = {
+      ...nextState,
+      world: {
+        ...nextState.world,
+        flags: {
+          ...nextState.world.flags,
+          enrolledUniversityByProgramId: { ...prevMap, [program.id]: selectedUni.id },
+        },
+      },
+    };
+  }
+  const uniSuffix = selectedUni ? ` (${selectedUni.nameTH})` : '';
+
   return {
     ok: true,
     examLabelTH,
@@ -457,7 +483,7 @@ export function enrollInProgram(
         enrolledProgramIds: nextEnrolled,
       },
     },
-    messageTH: `สมัครเข้าเรียน ${program.nameTH}${fundingNoteTH} สำเร็จ${program.entranceExam.required && !isCompulsoryPublicM1 ? ` (${examLabelTH})` : ''}${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
+    messageTH: `สมัครเข้าเรียน ${program.nameTH}${uniSuffix}${fundingNoteTH} สำเร็จ${program.entranceExam.required && !isCompulsoryPublicM1 ? ` (${examLabelTH})` : ''}${alreadyPaidThisTerm ? ' — ไม่คิดค่าเทอมซ้ำในภาคเรียนเดียวกัน' : ''}`,
   };
 }
 
@@ -751,8 +777,34 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
 
     const nextYears = prog.yearsCompleted + 1;
     if (nextYears >= program.durationYears) {
-      // Graduate! Grants Credential (does NOT auto-grant a job per Sec 120)
+      // Graduate! Grants Credential (with Thai University name & First/Second Class Honors for Bachelor's)
       const credId = `cred_${program.id}_${yearCE}`;
+      const uniMap = (nextState.world.flags.enrolledUniversityByProgramId as Record<string, string> | undefined) ?? {};
+      const uniDef = uniMap[program.id] ? THAI_UNIVERSITY_BY_ID.get(uniMap[program.id]!) : undefined;
+      const gpaVal = latestGPA ?? 3.0;
+      let honorsBadgeTH = '';
+      let honorsFame = 0;
+      let honorsHappy = 0;
+      let honorsSmarts = 0;
+      if (program.level === 'bachelor') {
+        if (gpaVal >= 3.8) {
+          honorsBadgeTH = ' · 🏅 เกียรตินิยมอันดับ 1 (เหรียญทอง)';
+          honorsFame = 10;
+          honorsHappy = 12;
+          honorsSmarts = 5;
+        } else if (gpaVal >= 3.6) {
+          honorsBadgeTH = ' · 🏅 เกียรตินิยมอันดับ 1';
+          honorsFame = 8;
+          honorsHappy = 10;
+          honorsSmarts = 4;
+        } else if (gpaVal >= 3.25) {
+          honorsBadgeTH = ' · 🥈 เกียรตินิยมอันดับ 2';
+          honorsFame = 4;
+          honorsHappy = 6;
+          honorsSmarts = 2;
+        }
+      }
+      const instNameTH = uniDef ? uniDef.nameTH : `สถาบันการศึกษา (${program.institutionType})`;
       const cred: Credential = {
         id: credId,
         version: 1,
@@ -763,8 +815,8 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
         holderPersonId: protagonist.id,
         credentialType: 'academic_degree',
         code: program.grantedCredentialCode,
-        nameTH: program.nameTH,
-        issuingInstitutionTH: `สถาบันการศึกษา (${program.institutionType})`,
+        nameTH: `${program.nameTH}${honorsBadgeTH}`,
+        issuingInstitutionTH: instNameTH,
         programId: program.id,
         educationLevel: program.level,
         majorId: program.majorId,
@@ -774,6 +826,40 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
       nextCredentials[credId] = cred;
       nextCredIds.push(credId);
       delete progressMap[programId];
+
+      const curP = nextState.people[protagonist.id]!;
+      nextState = {
+        ...nextState,
+        people: {
+          ...nextState.people,
+          [protagonist.id]: {
+            ...curP,
+            stats: {
+              ...curP.stats,
+              happiness: clampStat(curP.stats.happiness + honorsHappy),
+              smarts: clampStat(curP.stats.smarts + honorsSmarts),
+            },
+            secondaryStats: {
+              ...curP.secondaryStats,
+              fame: clampStat(curP.secondaryStats.fame + honorsFame),
+            },
+          },
+        },
+        dynasty: {
+          ...nextState.dynasty,
+          lifeLog: [
+            ...nextState.dynasty.lifeLog,
+            {
+              id: `log_grad_${program.id}_${yearCE}`,
+              yearCE,
+              subMonth: 12,
+              age: curP.age,
+              category: 'education',
+              textTH: `🎓 สำเร็จการศึกษา ${program.nameTH}${uniDef ? ` จาก${uniDef.nameTH}` : ''} (GPA ${gpaVal.toFixed(2)})${honorsBadgeTH}`,
+            },
+          ],
+        },
+      };
     } else {
       progressMap[programId] = {
         ...prog,

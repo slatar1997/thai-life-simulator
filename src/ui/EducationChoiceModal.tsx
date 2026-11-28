@@ -1,4 +1,11 @@
 import { useMemo, useState } from 'react';
+import {
+  EDUCATION_PROGRAM_BY_ID,
+  THAI_UNIVERSITIES,
+  THAI_UNIVERSITY_BY_ID,
+  UNIVERSITY_TIER_LABELS,
+  type UniversityTierId,
+} from '../data/education/index.ts';
 import type { EducationMilestonePrompt } from '../engine/education/index.ts';
 
 export type TuitionFundingMode = 'family' | 'loan_scholarship' | 'self';
@@ -7,7 +14,7 @@ interface EducationChoiceModalProps {
   prompt: EducationMilestonePrompt;
   cashTHB: number;
   errorTH: string | null;
-  onSelectProgram: (programId: string, funding: TuitionFundingMode) => void;
+  onSelectProgram: (programId: string, funding: TuitionFundingMode, universityId?: string) => void;
   onSkip: () => void;
 }
 
@@ -20,9 +27,20 @@ export function EducationChoiceModal({
 }: EducationChoiceModalProps) {
   const hasPaidOption = prompt.options.some((o) => o.tuitionTHB > 0);
   const hasLoanOption = prompt.options.some((o) => o.supportsLoan);
+  const isUniversityMilestone =
+    prompt.milestoneId === 'higher_education' || prompt.milestoneId === 'graduate_master';
+
   const [funding, setFunding] = useState<TuitionFundingMode>('family');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [uniTier, setUniTier] = useState<UniversityTierId | 'all'>('all');
+  const [selectedUniId, setSelectedUniId] = useState<string>('uni_cu');
+
+  const selectedUni = isUniversityMilestone ? THAI_UNIVERSITY_BY_ID.get(selectedUniId) : undefined;
+  const visibleUniversities = useMemo(
+    () => (uniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === uniTier)),
+    [uniTier],
+  );
 
   const categories = useMemo(() => {
     const seen = new Map<string, { id: string; label: string; count: number }>();
@@ -42,9 +60,21 @@ export function EducationChoiceModal({
       if (q && !`${opt.labelTH} ${opt.descriptionTH} ${opt.categoryLabelTH ?? ''}`.toLowerCase().includes(q)) {
         return false;
       }
+      // กรองเฉพาะคณะที่เปิดสอนจริงในมหาวิทยาลัยที่เลือก (ไม่กรองสายอาชีวะ ปวส.)
+      if (isUniversityMilestone && selectedUni) {
+        const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
+        if (
+          prog &&
+          (prog.level === 'bachelor' || prog.level === 'master' || prog.level === 'doctorate') &&
+          prog.majorId &&
+          !selectedUni.majors.includes(prog.majorId)
+        ) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [prompt.options, selectedCategory, searchQuery]);
+  }, [prompt.options, selectedCategory, searchQuery, isUniversityMilestone, selectedUni]);
 
   return (
     <div
@@ -60,6 +90,54 @@ export function EducationChoiceModal({
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{prompt.subtitleTH}</p>
         </div>
+
+        {/* เลือกมหาวิทยาลัยไทย (เฉพาะ ป.ตรี / ป.โท ไม่บังคับสายอาชีวะ) */}
+        {isUniversityMilestone && (
+          <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs dark:border-indigo-800 dark:bg-indigo-950/30">
+            <div className="font-bold text-indigo-800 dark:text-indigo-200">
+              🏛️ เลือกมหาวิทยาลัย (แสดงเฉพาะคณะที่เปิดสอนจริง · ปวส. ไม่ต้องเลือก)
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setUniTier('all')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  uniTier === 'all' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                ทั้งหมด ({THAI_UNIVERSITIES.length})
+              </button>
+              {(Object.entries(UNIVERSITY_TIER_LABELS) as Array<[UniversityTierId, string]>).map(([tierId, label]) => (
+                <button
+                  key={tierId}
+                  type="button"
+                  onClick={() => {
+                    setUniTier(tierId);
+                    const first = THAI_UNIVERSITIES.find((u) => u.tier === tierId);
+                    if (first) setSelectedUniId(first.id);
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    uniTier === tierId ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="เลือกมหาวิทยาลัย"
+              value={selectedUniId}
+              onChange={(e) => setSelectedUniId(e.target.value)}
+              className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
+            >
+              {visibleUniversities.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {hasPaidOption && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
@@ -125,7 +203,7 @@ export function EducationChoiceModal({
                     : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
-                ทั้งหมด ({prompt.options.length})
+                ทั้งหมด ({filteredOptions.length})
               </button>
               {categories.map((cat) => (
                 <button
@@ -138,7 +216,7 @@ export function EducationChoiceModal({
                       : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
-                  {cat.label} ({cat.count})
+                  {cat.label}
                 </button>
               ))}
             </div>
@@ -154,32 +232,42 @@ export function EducationChoiceModal({
         <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
           {filteredOptions.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950">
-              ไม่พบหลักสูตรที่ตรงกับคำค้นหา
+              มหาวิทยาลัยที่เลือกไม่เปิดสอนสาขานี้ — ลองเลือกมหาวิทยาลัยอื่นด้านบน
             </div>
           ) : (
-            filteredOptions.map((opt) => (
-              <button
-                key={opt.programId}
-                type="button"
-                onClick={() => onSelectProgram(opt.programId, funding)}
-                className="w-full rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/60"
-              >
-                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  <span>{opt.labelTH}</span>
-                  <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                    {opt.tuitionTHB === 0 ? 'ฟรี' : `฿${opt.tuitionTHB.toLocaleString()}/เทอม`}
-                  </span>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                  {opt.categoryLabelTH && categories.length > 1 && (
-                    <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      {opt.categoryLabelTH}
+            filteredOptions.map((opt) => {
+              const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
+              const isUniProg = Boolean(prog && (prog.level === 'bachelor' || prog.level === 'master' || prog.level === 'doctorate'));
+              const effectiveTuition = isUniProg && selectedUni ? Math.round(opt.tuitionTHB * selectedUni.tuitionMultiplier) : opt.tuitionTHB;
+              return (
+                <button
+                  key={opt.programId}
+                  type="button"
+                  onClick={() => onSelectProgram(opt.programId, funding, isUniProg ? selectedUniId : undefined)}
+                  className="w-full rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/60"
+                >
+                  <div className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                    <span>{opt.labelTH}</span>
+                    <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                      {effectiveTuition === 0 ? 'ฟรี' : `฿${effectiveTuition.toLocaleString()}/เทอม`}
                     </span>
-                  )}
-                  <span>{opt.descriptionTH}</span>
-                </div>
-              </button>
-            ))
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                    {isUniProg && selectedUni && (
+                      <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
+                        🏛️ {selectedUni.shortTH}
+                      </span>
+                    )}
+                    {opt.categoryLabelTH && categories.length > 1 && (
+                      <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.categoryLabelTH}
+                      </span>
+                    )}
+                    <span>{opt.descriptionTH}</span>
+                  </div>
+                </button>
+              );
+            })
           )}
         </div>
 

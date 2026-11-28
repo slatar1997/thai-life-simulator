@@ -1132,12 +1132,13 @@ export function ThaiLifeApp() {
             prompt={pendingEdu}
             cashTHB={state.finance.cashTHB}
             errorTH={eduModalError}
-            onSelectProgram={(programId: string, funding: TuitionFundingMode) => {
+            onSelectProgram={(programId: string, funding: TuitionFundingMode, universityId?: string) => {
               const res = controller.dispatchAction(state, 'education', 'enroll_program', 0, {
                 programId,
                 familySupport: funding === 'family',
                 applyScholarship: funding === 'loan_scholarship',
                 useStudentLoan: funding === 'loan_scholarship',
+                universityId,
               });
               if (res.ok) {
                 setState(res.state);

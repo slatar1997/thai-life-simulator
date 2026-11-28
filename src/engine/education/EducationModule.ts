@@ -48,6 +48,7 @@ export class EducationModule implements SimulationModule {
           applyScholarship: Boolean(payload.applyScholarship),
           familySupport: payload.familySupport !== false,
           isTransfer: Boolean(payload.isTransfer),
+          universityId: typeof payload.universityId === 'string' ? payload.universityId : undefined,
         });
         const failedState: GameState =
           res.state.events.rngCursors !== workingState.events.rngCursors ||
