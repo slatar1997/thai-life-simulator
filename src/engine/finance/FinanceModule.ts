@@ -21,6 +21,7 @@ import {
   buyVehicle,
   obtainDriverLicense,
   sellAsset,
+  renovateOrRepairAsset,
   toggleRentRealEstate,
   updateAnnualAssetValuations,
 } from './assetsAndVehicles.ts';
@@ -284,6 +285,15 @@ export class FinanceModule implements SimulationModule {
           ok: res.ok,
           state: res.ok ? res.state : state,
           errorCode: res.errorCode,
+          messageTH: res.messageTH,
+        };
+      }
+
+      case 'renovate_or_repair_asset': {
+        const res = renovateOrRepairAsset(workingState, String(payload.assetId ?? ''));
+        return {
+          ok: res.ok,
+          state: res.ok ? res.state : state,
           messageTH: res.messageTH,
         };
       }

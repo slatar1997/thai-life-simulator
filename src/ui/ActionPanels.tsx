@@ -162,6 +162,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [healthSubTab, setHealthSubTab] = useState<'medical' | 'hobbies' | 'travel'>('medical');
   const [selectedForeignId, setSelectedForeignId] = useState<string>('JP-TYO');
   const [showPetShop, setShowPetShop] = useState(false);
+  const [bankAmountInput, setBankAmountInput] = useState('10000');
   const [selectedProvinceDraft, setSelectedProvince] = useState<string | null>(null);
   const currentThaiProvince = THAI_PROVINCES_77.some((p) => p.id === state.world.currentLocationId)
     ? state.world.currentLocationId
@@ -1773,6 +1774,53 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         </div>
 
         {financeSubTab === 'bank' && (
+        <div className="space-y-2.5">
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+            <div className="font-bold text-slate-700 dark:text-slate-200">💳 ฝาก-ถอนเงินธนาคาร (กำหนดจำนวนเอง)</div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={100}
+                step={1000}
+                aria-label="จำนวนเงินฝากถอน"
+                value={bankAmountInput}
+                onChange={(e) => setBankAmountInput(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setBankAmountInput(String(Math.max(0, Math.floor(state.finance.cashTHB))))}
+                className="rounded-lg bg-slate-200 px-2 py-1.5 text-[11px] font-bold dark:bg-slate-700"
+              >
+                เงินสดทั้งหมด
+              </button>
+              <button
+                type="button"
+                onClick={() => setBankAmountInput(String(Math.max(0, Math.floor(state.finance.bankBalanceTHB))))}
+                className="rounded-lg bg-slate-200 px-2 py-1.5 text-[11px] font-bold dark:bg-slate-700"
+              >
+                บัญชีทั้งหมด
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={state.finance.cashTHB <= 0 || Number(bankAmountInput) <= 0}
+                onClick={() => onAction('finance', 'transfer_to_bank', 0, { amountTHB: Math.min(state.finance.cashTHB, Math.max(1, Number(bankAmountInput) || 0)) })}
+                className="rounded-lg bg-sky-600 py-2 font-bold text-white hover:bg-sky-700 disabled:opacity-40"
+              >
+                ⬆️ ฝากเข้าบัญชี
+              </button>
+              <button
+                type="button"
+                disabled={state.finance.bankBalanceTHB <= 0 || Number(bankAmountInput) <= 0}
+                onClick={() => onAction('finance', 'withdraw_from_bank', 0, { amountTHB: Math.min(state.finance.bankBalanceTHB, Math.max(1, Number(bankAmountInput) || 0)) })}
+                className="rounded-lg bg-slate-700 py-2 font-bold text-white hover:bg-slate-600 disabled:opacity-40"
+              >
+                ⬇️ ถอนเป็นเงินสด
+              </button>
+            </div>
+          </div>
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -1825,7 +1873,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             </>
           )}
         </div>
-
+        </div>
         )}
 
         {financeSubTab === 'shop' && (age >= 18 ? (
@@ -2040,6 +2088,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           {a.monthlyRentalIncomeTHB > 0 ? 'หยุดปล่อยเช่า' : '🔑 ปล่อยเช่า'}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => onAction('finance', 'renovate_or_repair_asset', 0, { assetId: a.id })}
+                        className="rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-700"
+                      >
+                        {a.assetType === 'real_estate' ? '🔨 รีโนเวต' : '🔧 ซ่อมบำรุง'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => onAction('finance', 'sell_asset', 0, { assetId: a.id })}

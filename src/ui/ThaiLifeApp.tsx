@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
 import { OCCUPATIONS_BY_ID } from '../data/careers/index.ts';
 import { EDUCATION_PROGRAM_BY_ID } from '../data/education/index.ts';
@@ -31,6 +31,7 @@ import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoice
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
+import { rollSpecialRoleEvent, type SpecialRoleEvent } from './specialRoleEvents.ts';
 import { MafiaPanel, MonasticPanel, PoliticsPanel, PrisonPanel } from './GddExtraPanels.tsx';
 import { EmpirePanel, MarketPanel, TaxAndLaunderPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
 import { addToBank, getUltimateData, MAFIA_RANKS, MONASTIC_RANKS, POLITICS_OFFICES, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
@@ -96,6 +97,8 @@ export function ThaiLifeApp() {
   const [state, setState] = useState<GameState>(() => controller.newGame({ birthYearCE: 2000 }));
   const [history, setHistory] = useState<GameState[]>([]);
   const [activeEvent, setActiveEvent] = useState<EventInstance | null>(null);
+  const [specialRoleEvent, setSpecialRoleEvent] = useState<SpecialRoleEvent | null>(null);
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
   const [activeMinigame, setActiveMinigame] = useState<{ id: MinigameType; nameTH: string } | null>(null);
   const [slotId, setSlotId] = useState<'slot1' | 'slot2' | 'slot3'>('slot1');
   const [sheetView, setSheetView] = useState<SheetView>('life');
@@ -148,6 +151,21 @@ export function ThaiLifeApp() {
           ? enrolledProgram.nameTH
           : STAGE_TH[prot?.lifeStage ?? 'infant'];
 
+
+  useEffect(() => {
+    let cancelled = false;
+    void saveManager.loadAndRecoverSlot('slot1').then((res) => {
+      if (cancelled) return;
+      if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
+        setState(res.state);
+        setNotice('📂 โหลดเซฟล่าสุดอัตโนมัติ (Slot 1) เรียบร้อย');
+      }
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [saveManager]);
+
   const applyLoadedState = (loaded: GameState) => {
     setDismissedEduIds(new Set());
     setEduModalError(null);
@@ -183,6 +201,9 @@ export function ThaiLifeApp() {
     const res = controller.nextYear(state);
     const tickedState = processUltimateAnnualTick(res.state);
     setState(tickedState);
+    if (autoSaveEnabled) {
+      void saveManager.saveCheckpoint(slotId, tickedState, { confirmOverwrite: true }).catch(() => undefined);
+    }
     if (tickedState.people[tickedState.protagonistId] && !tickedState.people[tickedState.protagonistId]!.isAlive) {
       setShowTombstone(true);
     }
@@ -190,6 +211,9 @@ export function ThaiLifeApp() {
       setActiveEvent(res.activeEvent);
     } else if (!res.ok) {
       setNotice(`ไม่สามารถดำเนินรอบปีได้ (${res.errorCode ?? 'UNKNOWN'})`);
+    } else {
+      const roleEv = rollSpecialRoleEvent(tickedState);
+      if (roleEv) setSpecialRoleEvent(roleEv);
     }
   };
 
@@ -696,7 +720,7 @@ export function ThaiLifeApp() {
               onClick={() => setSheetView(state.law.isIncarcerated ? 'prison' : 'career')}
               className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-sky-600 dark:text-slate-300"
             >
-              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+              <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
                 {state.law.isIncarcerated ? '⛓️' : age < 18 ? '🎓' : '💼'}
               </span>
               <span className="max-w-full truncate text-[10px] font-medium">{state.law.isIncarcerated ? 'เรือนจำ' : 'เรียน/อาชีพ'}</span>
@@ -707,7 +731,7 @@ export function ThaiLifeApp() {
               onClick={() => setSheetView('finance')}
               className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-emerald-600 dark:text-slate-300"
             >
-              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+              <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
                 💰
               </span>
               <span className="max-w-full truncate text-[10px] font-medium">การเงิน</span>
@@ -747,7 +771,7 @@ export function ThaiLifeApp() {
               onClick={() => setSheetView('family')}
               className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-rose-500 dark:text-slate-300"
             >
-              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+              <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
                 ❤️
               </span>
               <span className="max-w-full truncate text-[10px] font-medium">ครอบครัว</span>
@@ -758,7 +782,7 @@ export function ThaiLifeApp() {
               onClick={() => setSheetView('health')}
               className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-purple-500 dark:text-slate-300"
             >
-              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+              <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
                 🎯
               </span>
               <span className="max-w-full truncate text-[10px] font-medium">กิจกรรม</span>
@@ -959,6 +983,15 @@ export function ThaiLifeApp() {
                     </button>
                   </div>
 
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl bg-slate-100 px-3 py-2 font-semibold dark:bg-slate-800">
+                    <span>💾 Auto-Save ทุกปี (Slot {slotId.slice(-1)})</span>
+                    <input
+                      type="checkbox"
+                      checked={autoSaveEnabled}
+                      onChange={(e) => setAutoSaveEnabled(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                  </label>
                   <button
                     type="button"
                     onClick={() => {
@@ -1045,6 +1078,36 @@ export function ThaiLifeApp() {
           )}
         </div>
 
+        {specialRoleEvent && !activeEvent && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
+            <div role="dialog" aria-label={specialRoleEvent.titleTH} className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900">
+              <div className="bg-gradient-to-r from-indigo-600 to-rose-600 px-4 py-3 text-white">
+                <div className="text-[11px] font-semibold text-white/90">{specialRoleEvent.badgeTH}</div>
+                <h2 className="text-sm font-bold">{specialRoleEvent.titleTH}</h2>
+              </div>
+              <div className="space-y-3 p-4 text-xs text-slate-700 dark:text-slate-200">
+                <p className="leading-relaxed">{specialRoleEvent.descriptionTH}</p>
+                <div className="flex flex-col gap-2">
+                  {specialRoleEvent.choices.map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => {
+                        const out = ch.apply(state);
+                        setState(out.state);
+                        setSpecialRoleEvent(null);
+                        setNotice(out.noticeTH);
+                      }}
+                      className="w-full rounded-xl bg-slate-100 px-3 py-2.5 text-left font-bold text-slate-800 transition hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:text-slate-100"
+                    >
+                      {ch.labelTH}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         {activeEvent && (
           <EventModal
             event={activeEvent}

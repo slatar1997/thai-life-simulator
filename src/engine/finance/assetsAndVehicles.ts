@@ -507,3 +507,52 @@ export function toggleRentRealEstate(
       : `ปล่อยเช่า ${asset.nameTH} สำเร็จ! รับค่าเช่า ฿${nextRent.toLocaleString()}/เดือน (฿${(nextRent * 12).toLocaleString()}/ปี)`,
   };
 }
+
+export function renovateOrRepairAsset(
+  state: GameState,
+  assetId: string,
+): { ok: boolean; state: GameState; messageTH: string } {
+  const asset = state.finance.assets[assetId];
+  if (!asset || (asset.status !== 'owned' && asset.status !== 'mortgaged')) {
+    return { ok: false, state, messageTH: 'ไม่พบทรัพย์สินที่ต้องการปรับปรุง' };
+  }
+  const isHouse = asset.assetType === 'real_estate';
+  const cost = roundTHB(Math.max(isHouse ? 15000 : 3000, asset.currentMarketValueTHB * (isHouse ? 0.1 : 0.05)));
+  const paid = deductBankFirst(state, {
+    transactionId: `maint_${asset.id}_${state.meta.calendarYearCE}_${state.finance.ledger.length + 1}`,
+    yearCE: state.meta.calendarYearCE,
+    subMonth: state.meta.subMonth,
+    category: 'maintenance',
+    amountTHB: cost,
+    descriptionTH: isHouse ? `รีโนเวตอสังหาริมทรัพย์: ${asset.nameTH}` : `ซ่อมบำรุงยานพาหนะ: ${asset.nameTH}`,
+  });
+  if (!paid.ok) {
+    return { ok: false, state, messageTH: `ยอดเงินไม่พอสำหรับค่า${isHouse ? 'รีโนเวต' : 'ซ่อมบำรุง'} (฿${cost.toLocaleString()})` };
+  }
+  const newVal = roundTHB(asset.currentMarketValueTHB * (isHouse ? 1.18 : 1.08));
+  const newRent =
+    isHouse && asset.monthlyRentalIncomeTHB > 0
+      ? roundTHB(Math.max(2500, newVal * 0.0055))
+      : asset.monthlyRentalIncomeTHB;
+  const nextState: GameState = {
+    ...paid.state,
+    finance: {
+      ...paid.state.finance,
+      assets: {
+        ...paid.state.finance.assets,
+        [asset.id]: {
+          ...asset,
+          currentMarketValueTHB: newVal,
+          monthlyRentalIncomeTHB: newRent,
+        },
+      },
+    },
+  };
+  return {
+    ok: true,
+    state: nextState,
+    messageTH: isHouse
+      ? `🔨 รีโนเวต ${asset.nameTH} สำเร็จ! (จ่าย ฿${cost.toLocaleString()}) มูลค่าเพิ่มเป็น ฿${newVal.toLocaleString()}${newRent > 0 ? ` · ค่าเช่าใหม่ ฿${newRent.toLocaleString()}/ด.` : ''}`
+      : `🔧 ซ่อมบำรุง ${asset.nameTH} สำเร็จ! (จ่าย ฿${cost.toLocaleString()}) มูลค่าตลาดฟื้นเป็น ฿${newVal.toLocaleString()}`,
+  };
+}
