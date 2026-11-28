@@ -17,6 +17,10 @@ import {
   CORE_DECAYABLE_SKILLS,
   EDUCATION_PROGRAM_BY_ID,
   EDUCATION_UI_CATEGORY_LABELS,
+  THAI_UNIVERSITIES,
+  THAI_UNIVERSITY_BY_ID,
+  UNIVERSITY_TIER_LABELS,
+  type UniversityTierId,
   getEducationProgramCategory,
   SKILL_META_BY_CODE,
 } from '../data/education/index.ts';
@@ -145,6 +149,8 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [eduFunding, setEduFunding] = useState<'family' | 'loan_scholarship' | 'self'>('family');
   const [eduCategory, setEduCategory] = useState<string>('all');
   const [eduSearch, setEduSearch] = useState('');
+  const [eduUniTier, setEduUniTier] = useState<UniversityTierId | 'all'>('all');
+  const [eduUniId, setEduUniId] = useState<string>('uni_cu');
   const [showTransferPicker, setShowTransferPicker] = useState(false);
   const [careerGroup, setCareerGroup] = useState<'all' | CareerGroupId>('all');
   const [careerSearch, setCareerSearch] = useState('');
@@ -835,6 +841,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     const eduQuery = eduSearch.trim().toLowerCase();
     const filteredEduPrograms = eligiblePrograms.filter((p) => {
       if (activeEduCat !== 'all' && getEducationProgramCategory(p) !== activeEduCat) return false;
+      if (p.level === 'bachelor' || p.level === 'master' || p.level === 'doctorate') {
+        const pickedUni = THAI_UNIVERSITY_BY_ID.get(eduUniId);
+        if (pickedUni && p.majorId && !pickedUni.majors.includes(p.majorId)) return false;
+      }
       if (eduQuery) {
         const skillsText = p.primarySkillGains
           .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
@@ -1070,6 +1080,52 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   </div>
                 )}
 
+                {eligiblePrograms.some((ep) => ep.level === 'bachelor' || ep.level === 'master' || ep.level === 'doctorate') && (
+                  <div className="space-y-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-xs dark:border-indigo-800 dark:bg-indigo-950/30">
+                    <div className="font-bold text-indigo-800 dark:text-indigo-200">
+                      🏛️ เลือกมหาวิทยาลัย (ป.ตรี / ป.โท / ป.เอก · สายอาชีวะไม่ต้องเลือก)
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEduUniTier('all')}
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          eduUniTier === 'all' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        ทั้งหมด ({THAI_UNIVERSITIES.length})
+                      </button>
+                      {(Object.entries(UNIVERSITY_TIER_LABELS) as Array<[UniversityTierId, string]>).map(([tid, lbl]) => (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => {
+                            setEduUniTier(tid);
+                            const first = THAI_UNIVERSITIES.find((u) => u.tier === tid);
+                            if (first) setEduUniId(first.id);
+                          }}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            eduUniTier === tid ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                    <select
+                      aria-label="เลือกมหาวิทยาลัยที่ต้องการสมัคร"
+                      value={eduUniId}
+                      onChange={(e) => setEduUniId(e.target.value)}
+                      className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
+                    >
+                      {(eduUniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === eduUniTier)).map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {eligiblePrograms.length > 5 && (
                   <input
                     type="search"
