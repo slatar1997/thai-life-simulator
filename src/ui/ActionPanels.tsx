@@ -153,6 +153,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [showLicenses, setShowLicenses] = useState(false);
   const [selectedFreelanceId, setSelectedFreelanceId] = useState(FREELANCE_SERVICES[0]?.id ?? 'FL-01');
   const [hospitalTier, setHospitalTier] = useState<HospitalTier>('universal_gold_card');
+  const [assetShopTab, setAssetShopTab] = useState<'real_estate' | 'vehicles' | 'insurance'>('real_estate');
+  const [buyWithLoan, setBuyWithLoan] = useState(false);
+  const [buyUsedCar, setBuyUsedCar] = useState(false);
   const [selectedProvinceDraft, setSelectedProvince] = useState<string | null>(null);
   const currentThaiProvince = THAI_PROVINCES_77.some((p) => p.id === state.world.currentLocationId)
     ? state.world.currentLocationId
@@ -1686,68 +1689,225 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         </div>
 
         {age >= 18 && (
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
-            <div className="font-semibold text-slate-700 dark:text-slate-300">ซื้อทรัพย์สินและประกัน</div>
-            <div className="flex flex-wrap gap-1.5">
-              {VEHICLE_CATALOG.slice(0, 2).map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() =>
-                    onAction('finance', 'buy_vehicle', 1, {
-                      templateId: v.id,
-                      useAutoLoan: true,
-                      downPaymentRatio: 0.2,
-                      termMonths: 48,
-                      monthlyIncomeTHB,
-                    })
-                  }
-                  className="rounded-lg bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600 disabled:opacity-40"
-                >
-                  🚗 {v.nameTH} (฿{v.purchasePriceTHB.toLocaleString()})
-                </button>
-              ))}
-              {HOUSING_CATALOG.filter((h) => h.purchasePriceTHB > 0).slice(0, 2).map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  onClick={() =>
-                    onAction('finance', 'buy_real_estate', 1, {
-                      templateId: h.id,
-                      useMortgage: true,
-                      downPaymentRatio: 0.15,
-                      termMonths: 240,
-                      monthlyIncomeTHB,
-                    })
-                  }
-                  className="rounded-lg bg-teal-700 px-2.5 py-1 text-white hover:bg-teal-600 disabled:opacity-40"
-                >
-                  🏠 {h.nameTH} (฿{h.purchasePriceTHB.toLocaleString()})
-                </button>
-              ))}
-              {INSURANCE_CATALOG.slice(0, 2).map((ins) => (
-                <button
-                  key={ins.insuranceType}
-                  type="button"
-                  onClick={() => onAction('finance', 'purchase_insurance', 0, { insuranceType: ins.insuranceType })}
-                  className="rounded-lg bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600"
-                >
-                  🛡️ {ins.nameTH}
-                </button>
-              ))}
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-slate-700 dark:text-slate-200">🏡 ตลาดอสังหาฯ · ยานพาหนะ · ประกัน</div>
+              <div className="flex gap-1">
+                {(
+                  [
+                    ['real_estate', '🏠 อสังหาฯ'],
+                    ['vehicles', '🚗 ยานพาหนะ'],
+                    ['insurance', '🛡️ ประกัน'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setAssetShopTab(id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      assetShopTab === id
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            {assets.length > 0 && (
-              <div className="space-y-1 border-t border-slate-200 pt-2 dark:border-slate-800">
-                {assets.map((a) => (
-                  <div key={a.id} className="flex items-center justify-between">
-                    <span>{a.nameTH} (฿{a.currentMarketValueTHB.toLocaleString()})</span>
+
+            {assetShopTab === 'real_estate' && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 dark:bg-slate-900">
+                  <span className="text-[11px] text-slate-600 dark:text-slate-400">รูปแบบการซื้อ:</span>
+                  <div className="flex gap-1">
                     <button
                       type="button"
-                      onClick={() => onAction('finance', 'sell_asset', 1, { assetId: a.id })}
-                      className="rounded-lg bg-rose-600 px-2 py-0.5 text-white hover:bg-rose-700 disabled:opacity-40"
+                      onClick={() => setBuyWithLoan(false)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${!buyWithLoan ? 'bg-teal-600 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
                     >
-                      ขาย
+                      ซื้อเงินสด
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setBuyWithLoan(true)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${buyWithLoan ? 'bg-teal-600 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+                    >
+                      ผ่อนธนาคาร (ดาวน์ 15%)
+                    </button>
+                  </div>
+                </div>
+                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                  {[...HOUSING_CATALOG]
+                    .filter((h) => h.purchasePriceTHB > 0)
+                    .sort((a, b) => a.purchasePriceTHB - b.purchasePriceTHB)
+                    .map((h) => {
+                      const estRent = Math.round(Math.max(2500, h.purchasePriceTHB * 0.0055));
+                      return (
+                        <div
+                          key={h.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-bold">🏠 {h.nameTH}</div>
+                            <div className="text-[11px] text-slate-500">
+                              ฿{h.purchasePriceTHB.toLocaleString()} · ปล่อยเช่าได้ ~฿{estRent.toLocaleString()}/ด.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAction('finance', 'buy_real_estate', 0, {
+                                templateId: h.id,
+                                useMortgage: buyWithLoan,
+                                downPaymentRatio: buyWithLoan ? 0.15 : 1.0,
+                                termMonths: 240,
+                                monthlyIncomeTHB,
+                              })
+                            }
+                            className="shrink-0 rounded-lg bg-teal-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-teal-700"
+                          >
+                            {buyWithLoan ? 'กู้ซื้อ' : 'ซื้อสด'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            {assetShopTab === 'vehicles' && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-white px-2.5 py-1.5 dark:bg-slate-900">
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setBuyUsedCar(false)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${!buyUsedCar ? 'bg-sky-600 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+                    >
+                      ✨ มือหนึ่ง
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBuyUsedCar(true)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${buyUsedCar ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+                    >
+                      🔧 มือสอง (-40%)
+                    </button>
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setBuyWithLoan(false)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${!buyWithLoan ? 'bg-slate-800 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+                    >
+                      เงินสด
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBuyWithLoan(true)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${buyWithLoan ? 'bg-slate-800 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+                    >
+                      ผ่อน (ดาวน์ 20%)
+                    </button>
+                  </div>
+                </div>
+                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                  {[...VEHICLE_CATALOG]
+                    .sort((a, b) => a.purchasePriceTHB - b.purchasePriceTHB)
+                    .map((v) => {
+                      const applyUsed = buyUsedCar && v.conditionTier !== 'used';
+                      const displayPrice = applyUsed ? Math.round(v.purchasePriceTHB * 0.6) : v.purchasePriceTHB;
+                      return (
+                        <div
+                          key={v.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-bold">
+                              🚗 {v.nameTH} {applyUsed ? '(มือสอง)' : ''}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              ฿{displayPrice.toLocaleString()} · ค่าดูแล ฿{v.annualMaintenanceCostTHB.toLocaleString()}/ปี
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAction('finance', 'buy_vehicle', 0, {
+                                templateId: v.id,
+                                useAutoLoan: buyWithLoan,
+                                downPaymentRatio: buyWithLoan ? 0.2 : 1.0,
+                                termMonths: 48,
+                                monthlyIncomeTHB,
+                                isUsed: applyUsed,
+                              })
+                            }
+                            className="shrink-0 rounded-lg bg-slate-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-slate-600"
+                          >
+                            {buyWithLoan ? 'ผ่อนซื้อ' : 'ซื้อสด'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            {assetShopTab === 'insurance' && (
+              <div className="flex flex-wrap gap-1.5">
+                {INSURANCE_CATALOG.map((ins) => (
+                  <button
+                    key={ins.insuranceType}
+                    type="button"
+                    onClick={() => onAction('finance', 'purchase_insurance', 0, { insuranceType: ins.insuranceType })}
+                    className="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-white hover:bg-emerald-600"
+                  >
+                    🛡️ {ins.nameTH} (฿{ins.baseAnnualPremiumTHB.toLocaleString()}/ปี)
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {assets.length > 0 && (
+              <div className="space-y-1.5 border-t border-slate-200 pt-2 dark:border-slate-800">
+                <div className="font-bold text-slate-600 dark:text-slate-300">ทรัพย์สินที่ถือครอง ({assets.length})</div>
+                {assets.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2 dark:bg-slate-900"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold">{a.nameTH}</div>
+                      <div className="text-[11px] text-slate-500">
+                        มูลค่า ฿{a.currentMarketValueTHB.toLocaleString()}
+                        {a.monthlyRentalIncomeTHB > 0 && (
+                          <span className="ml-1.5 font-semibold text-emerald-600">
+                            · ปล่อยเช่าอยู่ (+฿{a.monthlyRentalIncomeTHB.toLocaleString()}/ด.)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {a.assetType === 'real_estate' && (
+                        <button
+                          type="button"
+                          onClick={() => onAction('finance', 'toggle_rent_asset', 0, { assetId: a.id })}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold text-white ${
+                            a.monthlyRentalIncomeTHB > 0 ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
+                        >
+                          {a.monthlyRentalIncomeTHB > 0 ? 'หยุดปล่อยเช่า' : '🔑 ปล่อยเช่า'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onAction('finance', 'sell_asset', 0, { assetId: a.id })}
+                        className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                      >
+                        ขาย
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1973,7 +2133,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
       </div>
 
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
-        <div className="font-semibold">ย้ายจังหวัดที่อยู่อาศัย (1 AP · ค่าขนย้าย ฿12,000)</div>
+        <div className="font-semibold">ย้ายจังหวัดที่อยู่อาศัย (ค่าขนย้าย ฿12,000 · หักจากบัญชีก่อนเงินสด)</div>
         <div className="flex flex-wrap gap-2">
           <select
             aria-label="ย้ายจังหวัด"
@@ -1991,10 +2151,10 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             type="button"
             disabled={
               age < 18 ||
-              state.finance.cashTHB < 12000 ||
+              state.finance.cashTHB + state.finance.bankBalanceTHB < 12000 ||
               selectedProvince === state.world.currentLocationId
             }
-            onClick={() => onAction('world', 'world:relocate_province', 1, { targetProvinceId: selectedProvince })}
+            onClick={() => onAction('world', 'world:relocate_province', 0, { targetProvinceId: selectedProvince })}
             className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-40"
           >
             ย้ายจังหวัด (฿12,000)

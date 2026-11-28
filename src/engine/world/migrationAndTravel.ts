@@ -292,6 +292,22 @@ export function travelToDestination(
   };
 }
 
+
+function spendLiquidBankFirst(
+  finance: GameState['finance'],
+  amountTHB: number,
+): { ok: boolean; cashTHB: number; bankBalanceTHB: number } {
+  const total = roundTHB(Math.max(0, finance.bankBalanceTHB) + Math.max(0, finance.cashTHB));
+  if (total < amountTHB) return { ok: false, cashTHB: finance.cashTHB, bankBalanceTHB: finance.bankBalanceTHB };
+  const fromBank = roundTHB(Math.min(Math.max(0, finance.bankBalanceTHB), amountTHB));
+  const fromCash = roundTHB(amountTHB - fromBank);
+  return {
+    ok: true,
+    bankBalanceTHB: roundTHB(finance.bankBalanceTHB - fromBank),
+    cashTHB: roundTHB(finance.cashTHB - fromCash),
+  };
+}
+
 export function relocateDomesticProvince(
   state: GameState,
   targetProvinceId: string,
@@ -315,11 +331,10 @@ export function relocateDomesticProvince(
   if (prot.residencyLocationId === targetProvinceId) {
     return { ok: false, state, errorCode: 'ALREADY_RESIDING', messageTH: 'พำนักอยู่ในจังหวัดนี้แล้ว' };
   }
-  if (state.finance.cashTHB < movingCostTHB) {
-    return { ok: false, state, errorCode: 'INSUFFICIENT_FUNDS', messageTH: 'เงินสดไม่เพียงพอสำหรับค่าย้ายถิ่นฐาน' };
+  const spent = spendLiquidBankFirst(state.finance, movingCostTHB);
+  if (!spent.ok) {
+    return { ok: false, state, errorCode: 'INSUFFICIENT_FUNDS', messageTH: `ยอดเงินไม่เพียงพอสำหรับค่าย้ายถิ่นฐาน (ต้องการ ฿${movingCostTHB.toLocaleString()})` };
   }
-
-  const newCash = roundTHB(state.finance.cashTHB - movingCostTHB);
 
   // Non-remote employment contracts terminate when moving provinces
   const updatedContracts = { ...state.career.contracts };
@@ -369,7 +384,8 @@ export function relocateDomesticProvince(
     },
     finance: {
       ...state.finance,
-      cashTHB: newCash,
+      cashTHB: spent.cashTHB,
+      bankBalanceTHB: spent.bankBalanceTHB,
     },
     world: {
       ...state.world,
@@ -378,14 +394,15 @@ export function relocateDomesticProvince(
     },
   };
 
+  const usedBank = spent.bankBalanceTHB < state.finance.bankBalanceTHB;
   nextState = appendLedger(nextState, {
     yearCE: nextState.meta.calendarYearCE,
     subMonth: nextState.meta.subMonth,
-    accountScope: 'personal_cash',
+    accountScope: usedBank ? 'bank_deposit' : 'personal_cash',
     direction: 'outflow',
     category: 'relocation',
     amountTHB: movingCostTHB,
-    balanceAfterTHB: newCash,
+    balanceAfterTHB: usedBank ? spent.bankBalanceTHB : spent.cashTHB,
     descriptionTH: `ย้ายภูมิลำเนาไปยังจังหวัด${dest.provinceOrStateNameTH}`,
     transactionId: `reloc_${nextState.meta.calendarYearCE}_${nextState.meta.subMonth}_${nextState.finance.ledger.length + 1}`,
   });

@@ -21,6 +21,7 @@ import {
   buyVehicle,
   obtainDriverLicense,
   sellAsset,
+  toggleRentRealEstate,
   updateAnnualAssetValuations,
 } from './assetsAndVehicles.ts';
 import {
@@ -287,6 +288,15 @@ export class FinanceModule implements SimulationModule {
         };
       }
 
+      case 'toggle_rent_asset': {
+        const res = toggleRentRealEstate(workingState, String(payload.assetId ?? ''));
+        return {
+          ok: res.ok,
+          state: res.ok ? res.state : state,
+          messageTH: res.messageTH,
+        };
+      }
+
       case 'buy_vehicle': {
         const res = buyVehicle(workingState, {
           templateId: String(payload.templateId ?? ''),
@@ -294,6 +304,7 @@ export class FinanceModule implements SimulationModule {
           downPaymentRatio: payload.downPaymentRatio !== undefined ? Number(payload.downPaymentRatio) : undefined,
           termMonths: payload.termMonths !== undefined ? Number(payload.termMonths) : undefined,
           monthlyIncomeTHB: payload.monthlyIncomeTHB !== undefined ? Number(payload.monthlyIncomeTHB) : undefined,
+          isUsed: Boolean(payload.isUsed),
         });
         return {
           ok: res.ok,

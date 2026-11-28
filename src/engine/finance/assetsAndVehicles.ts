@@ -9,7 +9,7 @@ import {
   VEHICLE_BY_ID,
 } from '../../data/assets/index.ts';
 import { originateLoan } from './bankingAndLoans.ts';
-import { postLedgerTransaction } from './ledger.ts';
+import { deductBankFirst, postLedgerTransaction } from './ledger.ts';
 
 export interface BuyPropertyParams {
   templateId: string;
@@ -39,12 +39,12 @@ export function buyRealEstate(
   const downPayment = roundTHB(price * downRatio);
   const loanAmount = roundTHB(price - downPayment);
 
-  const payScope: 'personal_cash' | 'bank_deposit' | null =
-    state.finance.cashTHB >= downPayment
-      ? 'personal_cash'
-      : state.finance.bankBalanceTHB >= downPayment
-        ? 'bank_deposit'
-        : null;
+  const canAfford = roundTHB(Math.max(0, state.finance.bankBalanceTHB) + Math.max(0, state.finance.cashTHB)) >= downPayment;
+  const payScope: 'personal_cash' | 'bank_deposit' | null = canAfford
+    ? state.finance.bankBalanceTHB >= downPayment
+      ? 'bank_deposit'
+      : 'personal_cash'
+    : null;
 
   if (!payScope) {
     return {
@@ -79,12 +79,10 @@ export function buyRealEstate(
   }
 
   const assetId = `asset_re_${state.meta.calendarYearCE}_${state.meta.subMonth}_${Object.keys(nextState.finance.assets).length + 1}`;
-  const payRes = postLedgerTransaction(nextState, {
+  const payRes = deductBankFirst(nextState, {
     transactionId: `buy_re_${assetId}`,
     yearCE: state.meta.calendarYearCE,
     subMonth: state.meta.subMonth,
-    accountScope: payScope,
-    direction: 'outflow',
     category: 'real_estate_purchase',
     amountTHB: downPayment,
     descriptionTH: `ซื้อ${template.nameTH}${useMortgage ? ' (ดาวน์)' : ''}`,
@@ -235,7 +233,7 @@ export function sellAsset(
 
 export function buyVehicle(
   state: GameState,
-  params: { templateId: string; useAutoLoan?: boolean; downPaymentRatio?: number; termMonths?: number; monthlyIncomeTHB?: number },
+  params: { templateId: string; useAutoLoan?: boolean; downPaymentRatio?: number; termMonths?: number; monthlyIncomeTHB?: number; isUsed?: boolean },
 ): { ok: boolean; state: GameState; asset?: Asset; errorCode?: string; messageTH: string } {
   const protagonist = state.people[state.protagonistId];
   if (!protagonist || !protagonist.isAlive) {
@@ -247,18 +245,19 @@ export function buyVehicle(
     return { ok: false, state, errorCode: 'VEHICLE_NOT_FOUND', messageTH: 'ไม่พบยานพาหนะที่เลือก' };
   }
 
-  const price = template.purchasePriceTHB;
+  const isUsedPurchase = Boolean(params.isUsed) && template.conditionTier !== 'used';
+  const price = isUsedPurchase ? roundTHB(template.purchasePriceTHB * 0.6) : template.purchasePriceTHB;
   const useLoan = Boolean(params.useAutoLoan);
   const downRatio = useLoan ? Math.max(0.2, Math.min(0.9, params.downPaymentRatio ?? 0.25)) : 1.0;
   const downPayment = roundTHB(price * downRatio);
   const loanAmount = roundTHB(price - downPayment);
 
-  const payScope: 'personal_cash' | 'bank_deposit' | null =
-    state.finance.cashTHB >= downPayment
-      ? 'personal_cash'
-      : state.finance.bankBalanceTHB >= downPayment
-        ? 'bank_deposit'
-        : null;
+  const canAfford = roundTHB(Math.max(0, state.finance.bankBalanceTHB) + Math.max(0, state.finance.cashTHB)) >= downPayment;
+  const payScope: 'personal_cash' | 'bank_deposit' | null = canAfford
+    ? state.finance.bankBalanceTHB >= downPayment
+      ? 'bank_deposit'
+      : 'personal_cash'
+    : null;
 
   if (!payScope) {
     return {
@@ -293,15 +292,13 @@ export function buyVehicle(
   }
 
   const assetId = `asset_veh_${state.meta.calendarYearCE}_${state.meta.subMonth}_${Object.keys(nextState.finance.assets).length + 1}`;
-  const payRes = postLedgerTransaction(nextState, {
+  const payRes = deductBankFirst(nextState, {
     transactionId: `buy_veh_${assetId}`,
     yearCE: state.meta.calendarYearCE,
     subMonth: state.meta.subMonth,
-    accountScope: payScope,
-    direction: 'outflow',
     category: 'vehicle_purchase',
     amountTHB: downPayment,
-    descriptionTH: `ซื้อ${template.nameTH}`,
+    descriptionTH: `ซื้อ${isUsedPurchase ? `${template.nameTH} (มือสอง)` : template.nameTH}`,
   });
 
   if (!payRes.ok) {
@@ -318,7 +315,7 @@ export function buyVehicle(
     ownerId: protagonist.id,
     assetType: 'vehicle',
     subType: template.subType,
-    nameTH: template.nameTH,
+    nameTH: isUsedPurchase ? `${template.nameTH} (มือสอง)` : template.nameTH,
     locationId: state.world.currentLocationId,
     purchasePriceTHB: price,
     currentMarketValueTHB: price,
@@ -376,12 +373,10 @@ export function obtainDriverLicense(
     return { ok: false, state, errorCode: 'INSUFFICIENT_FUNDS', messageTH: 'เงินสดไม่เพียงพอสำหรับค่าธรรมเนียมสอบใบอนุญาต' };
   }
 
-  const led = postLedgerTransaction(state, {
+  const led = deductBankFirst(state, {
     transactionId: `lic_fee_${licenseCode}_${state.meta.calendarYearCE}`,
     yearCE: state.meta.calendarYearCE,
     subMonth: state.meta.subMonth,
-    accountScope: 'personal_cash',
-    direction: 'outflow',
     category: 'license_fee',
     amountTHB: fee,
     descriptionTH: `ค่าธรรมเนียมสอบใบอนุญาต (${licenseCode})`,
@@ -474,5 +469,41 @@ export function updateAnnualAssetValuations(state: GameState): GameState {
       ...state.finance,
       assets: nextAssets,
     },
+  };
+}
+
+export function toggleRentRealEstate(
+  state: GameState,
+  assetId: string,
+): { ok: boolean; state: GameState; messageTH: string } {
+  const asset = state.finance.assets[assetId];
+  if (!asset || (asset.status !== 'owned' && asset.status !== 'mortgaged')) {
+    return { ok: false, state, messageTH: 'ไม่พบทรัพย์สินที่สามารถปล่อยเช่าได้' };
+  }
+  if (asset.assetType !== 'real_estate') {
+    return { ok: false, state, messageTH: 'สามารถปล่อยเช่าได้เฉพาะอสังหาริมทรัพย์เท่านั้น' };
+  }
+  const currentlyRented = asset.monthlyRentalIncomeTHB > 0;
+  const computedRent = roundTHB(Math.max(2500, asset.currentMarketValueTHB * 0.0055));
+  const nextRent = currentlyRented ? 0 : computedRent;
+  const nextState: GameState = {
+    ...state,
+    finance: {
+      ...state.finance,
+      assets: {
+        ...state.finance.assets,
+        [asset.id]: {
+          ...asset,
+          monthlyRentalIncomeTHB: nextRent,
+        },
+      },
+    },
+  };
+  return {
+    ok: true,
+    state: nextState,
+    messageTH: currentlyRented
+      ? `หยุดปล่อยเช่า ${asset.nameTH} แล้ว`
+      : `ปล่อยเช่า ${asset.nameTH} สำเร็จ! รับค่าเช่า ฿${nextRent.toLocaleString()}/เดือน (฿${(nextRent * 12).toLocaleString()}/ปี)`,
   };
 }
