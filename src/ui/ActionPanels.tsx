@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CareerGroupId, GameState, HospitalTier, MinigameType, Person, Relationship } from '../domain/index.ts';
 import { ACTIVITIES_CATALOG } from '../data/activities/index.ts';
 import { HOUSING_CATALOG, INSURANCE_CATALOG, VEHICLE_CATALOG } from '../data/assets/index.ts';
+import { ALL_LOCATIONS } from '../data/locations/index.ts';
 import {
   CAREER_GROUPS,
   FREELANCE_SERVICES,
@@ -159,6 +160,8 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [careerSubTab, setCareerSubTab] = useState<'education' | 'jobs'>('education');
   const [financeSubTab, setFinanceSubTab] = useState<'bank' | 'shop' | 'ledger'>('bank');
   const [healthSubTab, setHealthSubTab] = useState<'medical' | 'hobbies' | 'travel'>('medical');
+  const [selectedForeignId, setSelectedForeignId] = useState<string>('JP-TYO');
+  const [showPetShop, setShowPetShop] = useState(false);
   const [selectedProvinceDraft, setSelectedProvince] = useState<string | null>(null);
   const currentThaiProvince = THAI_PROVINCES_77.some((p) => p.id === state.world.currentLocationId)
     ? state.world.currentLocationId
@@ -311,10 +314,28 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             {age >= 10 && (
               <button
                 type="button"
-                onClick={() => onAction('family', 'adopt_pet', 1, { species: 'cat', nameTH: 'ส้ม' })}
-                className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-amber-700 disabled:opacity-40"
+                onClick={() => setShowPetShop((v) => !v)}
+                className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-amber-700"
               >
-                รับเลี้ยงสัตว์
+                🐾 ร้านสัตว์เลี้ยง
+              </button>
+            )}
+            {age >= 25 && (
+              <button
+                type="button"
+                onClick={() => onAction('family', 'adopt_child', 0, { childAge: 3 })}
+                className="rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-emerald-700"
+              >
+                👶 รับบุตรบุญธรรม
+              </button>
+            )}
+            {age >= 20 && age <= 45 && (
+              <button
+                type="button"
+                onClick={() => onAction('family', 'conceive_pregnancy', 0, { coParentPersonId: spouse?.id ?? null, isIVF: true })}
+                className="rounded-lg bg-pink-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-pink-700"
+              >
+                🧬 ทำ IVF (฿180K)
               </button>
             )}
             {age >= 18 && (
@@ -355,6 +376,33 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             </button>
           ))}
         </div>
+
+        {showPetShop && (
+          <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/30">
+            <div className="font-bold text-amber-800 dark:text-amber-300">🐾 เลือกรับเลี้ยง / ซื้อสัตว์เลี้ยง</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  ['dog', '🐕 สุนัขคอร์กี้', 'น้องคอร์กี้', false],
+                  ['cat', '🐈 แมวส้ม', 'ส้ม', false],
+                  ['bird', '🦜 นกแก้วมาคอว์', 'แก้ว', false],
+                  ['fish', '🐠 ปลาคาร์ป', 'ทองคำ', false],
+                  ['exotic', '🐅 สัตว์แปลกหายาก', 'ขาว', false],
+                  ['dog', '🏠 รับเลี้ยงจากศูนย์ (ฟรี)', 'บุญรอด', true],
+                ] as const
+              ).map(([species, label, nameTH, fromShelter]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => onAction('family', 'adopt_pet', 0, { species, nameTH, fromShelter })}
+                  className="rounded-lg bg-white px-2.5 py-2 text-left font-semibold shadow-xs hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {spouse && spouse.isAlive && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 text-xs dark:border-rose-900 dark:bg-rose-950/30">
@@ -1532,6 +1580,40 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       >
                         ⚽ ฝึกนักกีฬา
                       </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAction('specialCareers', 'produce_film_or_acting', 0, {
+                            titleTH: `ภาพยนตร์ปี ${state.meta.calendarYearCE + 543}`,
+                            productionBudgetTHB: 20000,
+                            useStudioFunding: true,
+                          })
+                        }
+                        className="rounded-lg bg-pink-600 px-3 py-2 text-[13px] text-white hover:bg-pink-700"
+                      >
+                        🎬 ถ่ายหนัง/ซีรีส์
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAction('specialCareers', 'play_sports_match', 0, {})}
+                        className="rounded-lg bg-teal-600 px-3 py-2 text-[13px] text-white hover:bg-teal-700"
+                      >
+                        🏆 แข่งขันกีฬา
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAction('specialCareers', 'run_motorsport_race', 0, {})}
+                        className="rounded-lg bg-red-600 px-3 py-2 text-[13px] text-white hover:bg-red-700"
+                      >
+                        🏎️ แข่งรถสนามปิด
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onAction('specialCareers', 'run_space_or_science_mission', 0, {})}
+                        className="rounded-lg bg-indigo-600 px-3 py-2 text-[13px] text-white hover:bg-indigo-700"
+                      >
+                        🚀 ภารกิจอวกาศ/วิจัย
+                      </button>
                       {age >= 25 && (
                         <button
                           type="button"
@@ -2180,10 +2262,17 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           </button>
           <button
             type="button"
-            onClick={() => onAction('health', 'mental_health_therapy', 1, {})}
-            className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+            onClick={() => onAction('health', 'mental_health_therapy', 0, {})}
+            className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
           >
             บำบัดสุขภาพจิต
+          </button>
+          <button
+            type="button"
+            onClick={() => onAction('health', 'rehab_addiction', 0, {})}
+            className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-700"
+          >
+            💊 ศูนย์บำบัดเสพติด Rehab (฿50K)
           </button>
           <button
             type="button"
@@ -2253,21 +2342,73 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           </button>
         </div>
         {age >= 18 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onAction('world', 'world:travel_domestic', 1, { destinationLocationId: 'TH-50' })}
-              className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] text-white hover:bg-amber-700 disabled:opacity-40"
+          <div className="space-y-2.5 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+            <div className="font-semibold">🌏 เดินทาง / ขอวีซ่า / ย้ายประเทศ / โอนสัญชาติ</div>
+            <select
+              aria-label="เลือกประเทศปลายทาง"
+              value={selectedForeignId}
+              onChange={(e) => setSelectedForeignId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              ✈️ เที่ยวเชียงใหม่
-            </button>
-            <button
-              type="button"
-              onClick={() => onAction('world', 'world:travel_abroad', 2, { destinationLocationId: 'JP-TYO' })}
-              className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] text-white hover:bg-sky-700 disabled:opacity-40"
-            >
-              🌏 เที่ยวญี่ปุ่น
-            </button>
+              {ALL_LOCATIONS.filter((l) => !l.isThailand).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.countryNameTH} ({l.provinceOrStateNameTH})
+                </option>
+              ))}
+            </select>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:travel_domestic', 0, { destinationLocationId: 'TH-50' })}
+                className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+              >
+                ✈️ เที่ยวเชียงใหม่
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:travel_abroad', 0, { destinationLocationId: selectedForeignId })}
+                className="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+              >
+                🌏 เที่ยวต่างประเทศ
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:apply_visa', 0, { targetLocationId: selectedForeignId, visaType: 'work_permit' })}
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                🛂 ขอวีซ่าทำงาน
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:migrate_abroad', 0, { targetLocationId: selectedForeignId, movingCostTHB: 45000 })}
+                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                🛫 ย้ายประเทศ (฿45K)
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:apply_naturalization', 0, { targetLocationId: selectedForeignId })}
+                className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
+              >
+                📜 ขอโอนสัญชาติ
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5 border-t border-slate-200 pt-2 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:convert_currency', 0, { fromCurrency: 'THB', toCurrency: 'USD', amount: 35000 })}
+                className="rounded-lg bg-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-600"
+              >
+                💱 แลก ฿35K → USD
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('world', 'world:convert_currency', 0, { fromCurrency: 'THB', toCurrency: 'JPY', amount: 25000 })}
+                className="rounded-lg bg-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-600"
+              >
+                💱 แลก ฿25K → JPY
+              </button>
+            </div>
           </div>
         )}
       </div>
