@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
+import { OCCUPATIONS_BY_ID } from '../data/careers/index.ts';
+import { EDUCATION_PROGRAM_BY_ID } from '../data/education/index.ts';
 import { getLocationById } from '../data/locations/index.ts';
 import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
 import { getPendingEducationMilestone } from '../engine/education/index.ts';
@@ -13,6 +15,18 @@ import {
   type SaveEnvelope,
 } from '../persistence/index.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
+import {
+  getGenerationNumber,
+  HEIRLOOM_POOL,
+  type HeirloomItem,
+} from './bitLifeHelpers.ts';
+import {
+  ChallengesAndAchievementsPanel,
+  GodModeModal,
+  HeirloomsPanel,
+  ProfileModal,
+  TombstoneModal,
+} from './BitLifeModals.tsx';
 import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoiceModal.tsx';
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
@@ -26,14 +40,34 @@ const STAGE_TH: Record<string, string> = {
   senior: 'วัยผู้สูงอายุ',
 };
 
-const TABS: readonly { id: TabId; label: string; icon: string }[] = [
-  { id: 'life', label: 'ชีวิต', icon: '📖' },
-  { id: 'family', label: 'ครอบครัว', icon: '👪' },
-  { id: 'career', label: 'เรียน/อาชีพ', icon: '💼' },
-  { id: 'finance', label: 'การเงิน', icon: '💰' },
-  { id: 'health', label: 'กิจกรรม/สุขภาพ', icon: '🎯' },
-  { id: 'ventures', label: 'ธุรกิจ/มินิเกม', icon: '🎮' },
-];
+type SheetView = TabId | 'heirlooms' | 'challenges';
+
+function getBarColor(v: number): string {
+  if (v >= 65) return 'bg-emerald-500';
+  if (v >= 35) return 'bg-amber-400';
+  return 'bg-rose-500';
+}
+
+function getSheetHeaderStyle(view: SheetView): { title: string; icon: string; gradient: string } {
+  switch (view) {
+    case 'career':
+      return { title: 'เรียน/อาชีพ', icon: '💼', gradient: 'from-sky-600 to-blue-700' };
+    case 'finance':
+      return { title: 'การเงินและทรัพย์สิน', icon: '💰', gradient: 'from-emerald-600 to-teal-700' };
+    case 'family':
+      return { title: 'ครอบครัวและความสัมพันธ์', icon: '❤️', gradient: 'from-rose-600 to-pink-700' };
+    case 'health':
+      return { title: 'กิจกรรม/สุขภาพ', icon: '🎯', gradient: 'from-purple-600 to-indigo-700' };
+    case 'ventures':
+      return { title: 'ธุรกิจ/มินิเกม', icon: '🎮', gradient: 'from-violet-600 to-purple-700' };
+    case 'heirlooms':
+      return { title: 'กล่องสุ่มของเก่า (Heirlooms)', icon: '🏺', gradient: 'from-amber-500 to-orange-600' };
+    case 'challenges':
+      return { title: 'ความท้าทาย & ความสำเร็จ', icon: '🏆', gradient: 'from-amber-500 to-rose-600' };
+    default:
+      return { title: 'ชีวิต', icon: '📖', gradient: 'from-rose-600 to-red-700' };
+  }
+}
 
 export function ThaiLifeApp() {
   const controller = useMemo(() => new GameController(), []);
@@ -41,15 +75,22 @@ export function ThaiLifeApp() {
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const [state, setState] = useState<GameState>(() => controller.newGame({ birthYearCE: 2000 }));
+  const [history, setHistory] = useState<GameState[]>([]);
   const [activeEvent, setActiveEvent] = useState<EventInstance | null>(null);
   const [activeMinigame, setActiveMinigame] = useState<{ id: MinigameType; nameTH: string } | null>(null);
   const [slotId, setSlotId] = useState<'slot1' | 'slot2' | 'slot3'>('slot1');
-  const [tab, setTab] = useState<TabId>('life');
+  const [sheetView, setSheetView] = useState<SheetView>('life');
   const [dark, setDark] = useState(false);
   const [showNewLife, setShowNewLife] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showGodMode, setShowGodMode] = useState(false);
+  const [showTombstone, setShowTombstone] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [dismissedEduIds, setDismissedEduIds] = useState<Set<string>>(() => new Set());
   const [eduModalError, setEduModalError] = useState<string | null>(null);
+  const [heirlooms, setHeirlooms] = useState<HeirloomItem[]>([]);
+  const [heirloomLastYearCE, setHeirloomLastYearCE] = useState<number | null>(null);
 
   const prot = state.people[state.protagonistId];
   const currentLoc = getLocationById(state.world.currentLocationId);
@@ -63,10 +104,35 @@ export function ThaiLifeApp() {
   const heirs = !isAlive ? controller.getEligibleHeirs(state) : [];
   const pendingEdu = !activeEvent && !activeMinigame && isAlive ? getPendingEducationMilestone(state, dismissedEduIds) : null;
 
+  const totalLiquidTHB = state.finance.cashTHB + state.finance.bankBalanceTHB;
+  const activeContracts = Object.values(state.career.contracts).filter((c) => c.status === 'active');
+  const primaryJob = activeContracts[0];
+  const primaryJobTitleTH = primaryJob
+    ? OCCUPATIONS_BY_ID[primaryJob.occupationId]?.nameTH ?? primaryJob.occupationId
+    : null;
+  const enrolledProgram = state.education.enrolledProgramIds[0]
+    ? EDUCATION_PROGRAM_BY_ID.get(state.education.enrolledProgramIds[0])
+    : null;
+  const activeDiseases = Object.values(state.health.conditions).filter(
+    (c) => c.status !== 'cured' && c.status !== 'in_remission',
+  );
+  const fame = prot?.secondaryStats.fame ?? 0;
+
+  const statusTextTH = !isAlive
+    ? 'เสียชีวิตแล้ว'
+    : state.law.isIncarcerated
+      ? 'ผู้ต้องขัง'
+      : primaryJobTitleTH
+        ? primaryJobTitleTH
+        : enrolledProgram
+          ? enrolledProgram.nameTH
+          : STAGE_TH[prot?.lifeStage ?? 'infant'];
+
   const applyLoadedState = (loaded: GameState) => {
     setDismissedEduIds(new Set());
     setEduModalError(null);
     setActiveMinigame(null);
+    setHistory([]);
 
     let nextState = loaded;
     let pending = Object.values(loaded.events.instances).find((e) => e.status === 'awaiting_choice') ?? null;
@@ -88,14 +154,189 @@ export function ThaiLifeApp() {
   };
 
   const handleNextYear = () => {
-    if (!isAlive || activeEvent) return;
+    if (!isAlive) {
+      setShowTombstone(true);
+      return;
+    }
+    if (activeEvent) return;
+    setHistory((prev) => [...prev.slice(-9), structuredClone(state)]);
     const res = controller.nextYear(state);
     setState(res.state);
+    if (res.state.people[res.state.protagonistId] && !res.state.people[res.state.protagonistId]!.isAlive) {
+      setShowTombstone(true);
+    }
     if (res.status === 'awaiting_event_choice' && res.activeEvent) {
       setActiveEvent(res.activeEvent);
     } else if (!res.ok) {
       setNotice(`ไม่สามารถดำเนินรอบปีได้ (${res.errorCode ?? 'UNKNOWN'})`);
     }
+  };
+
+  const handleTimeMachine = () => {
+    if (history.length === 0) {
+      setNotice('⏪ ยังไม่มีประวัติย้อนหลังให้ย้อนเวลา (ลองกด +1 ปีก่อน)');
+      return;
+    }
+    const prev = history[history.length - 1]!;
+    setHistory((h) => h.slice(0, -1));
+    setState(prev);
+    setActiveEvent(null);
+    setShowTombstone(false);
+    setNotice(`⏪ Time Machine: ย้อนเวลากลับไปอายุ ${prev.people[prev.protagonistId]?.age ?? 0} ปีเรียบร้อย!`);
+  };
+
+  const handleApplyGodMode = (patch: {
+    happiness: number;
+    health: number;
+    smarts: number;
+    looks: number;
+    fame: number;
+    addBankTHB: number;
+    logTextTH: string;
+  }) => {
+    if (!prot) return;
+    setState((prev) => {
+      const p = prev.people[prev.protagonistId];
+      if (!p) return prev;
+      return {
+        ...prev,
+        people: {
+          ...prev.people,
+          [p.id]: {
+            ...p,
+            stats: {
+              happiness: patch.happiness,
+              health: patch.health,
+              smarts: patch.smarts,
+              looks: patch.looks,
+            },
+            secondaryStats: {
+              ...p.secondaryStats,
+              fame: patch.fame,
+              stress: 0,
+              energy: 100,
+            },
+          },
+        },
+        finance: {
+          ...prev.finance,
+          bankBalanceTHB: prev.finance.bankBalanceTHB + patch.addBankTHB,
+        },
+        dynasty: {
+          ...prev.dynasty,
+          lifeLog: [
+            ...prev.dynasty.lifeLog,
+            {
+              id: `god_${Date.now()}`,
+              yearCE: prev.meta.calendarYearCE,
+              subMonth: prev.meta.subMonth,
+              age: p.age,
+              category: 'meta',
+              textTH: patch.logTextTH,
+            },
+          ],
+        },
+      };
+    });
+    setShowGodMode(false);
+    setNotice(patch.logTextTH);
+  };
+
+  const handleOpenHeirloomChest = () => {
+    if (heirloomLastYearCE === state.meta.calendarYearCE) {
+      setNotice('ปีนี้คุณเปิดกล่องสุ่มของเก่าไปแล้ว รอปีหน้านะ!');
+      return;
+    }
+    const picked = HEIRLOOM_POOL[(state.meta.calendarYearCE + state.dynasty.lifeLog.length) % HEIRLOOM_POOL.length]!;
+    const item: HeirloomItem = {
+      id: `hl_${Date.now()}`,
+      ...picked,
+      foundYearCE: state.meta.calendarYearCE,
+    };
+    setHeirlooms((prev) => [item, ...prev]);
+    setHeirloomLastYearCE(state.meta.calendarYearCE);
+    setState((prev) => ({
+      ...prev,
+      dynasty: {
+        ...prev.dynasty,
+        lifeLog: [
+          ...prev.dynasty.lifeLog,
+          {
+            id: `log_hl_${Date.now()}`,
+            yearCE: prev.meta.calendarYearCE,
+            subMonth: prev.meta.subMonth,
+            age,
+            category: 'meta',
+            textTH: `🎁 เปิดกล่องสุ่มของเก่าได้ ${item.icon} ${item.nameTH} (มูลค่า ฿${item.valueTHB.toLocaleString()})!`,
+          },
+        ],
+      },
+    }));
+    setNotice(`🎁 ได้รับของเก่า: ${item.nameTH} (฿${item.valueTHB.toLocaleString()})`);
+  };
+
+  const handleSellHeirloom = (id: string) => {
+    const target = heirlooms.find((h) => h.id === id);
+    if (!target) return;
+    setHeirlooms((prev) => prev.filter((h) => h.id !== id));
+    setState((prev) => ({
+      ...prev,
+      finance: {
+        ...prev.finance,
+        bankBalanceTHB: prev.finance.bankBalanceTHB + target.valueTHB,
+      },
+      dynasty: {
+        ...prev.dynasty,
+        lifeLog: [
+          ...prev.dynasty.lifeLog,
+          {
+            id: `log_hl_sell_${Date.now()}`,
+            yearCE: prev.meta.calendarYearCE,
+            subMonth: prev.meta.subMonth,
+            age,
+            category: 'finance',
+            textTH: `💰 ขายของเก่า ${target.nameTH} ได้เงินเข้าบัญชี ฿${target.valueTHB.toLocaleString()}`,
+          },
+        ],
+      },
+    }));
+    setNotice(`💰 ขาย ${target.nameTH} ได้เงินเข้าบัญชี ฿${target.valueTHB.toLocaleString()}`);
+  };
+
+  const handleSurrender = () => {
+    if (!prot || !isAlive) return;
+    setMenuOpen(false);
+    setState((prev) => {
+      const p = prev.people[prev.protagonistId];
+      if (!p) return prev;
+      return {
+        ...prev,
+        people: {
+          ...prev.people,
+          [p.id]: {
+            ...p,
+            isAlive: false,
+            status: 'deceased',
+            deathCauseTH: 'ยอมแพ้ต่อโชคชะตา (จบชีวิตด้วยตนเอง)',
+          },
+        },
+        dynasty: {
+          ...prev.dynasty,
+          lifeLog: [
+            ...prev.dynasty.lifeLog,
+            {
+              id: `surrender_${Date.now()}`,
+              yearCE: prev.meta.calendarYearCE,
+              subMonth: prev.meta.subMonth,
+              age: p.age,
+              category: 'death',
+              textTH: '🏳️ ยอมแพ้จบชีวิตนี้เพื่อดูสรุปสุสานและริบบิ้นฉายา',
+            },
+          ],
+        },
+      };
+    });
+    setShowTombstone(true);
   };
 
   const handleChoose = (choiceId: string) => {
@@ -128,13 +369,30 @@ export function ThaiLifeApp() {
 
   const handleStartNewLife = (opts: CreateNewLifeOptions) => {
     setState(controller.newGame(opts));
+    setHistory([]);
+    setHeirlooms([]);
+    setHeirloomLastYearCE(null);
     setActiveEvent(null);
     setActiveMinigame(null);
     setDismissedEduIds(new Set());
     setEduModalError(null);
     setShowNewLife(false);
-    setTab('life');
+    setShowTombstone(false);
+    setSheetView('life');
     setNotice('เริ่มต้นชีวิตใหม่เรียบร้อยแล้ว');
+  };
+
+  const handleContinueHeir = (heirId: string) => {
+    const res = controller.continueAsHeir(state, heirId);
+    setState(res.state);
+    setHistory([]);
+    setActiveEvent(null);
+    setActiveMinigame(null);
+    setDismissedEduIds(new Set());
+    setEduModalError(null);
+    setShowTombstone(false);
+    setSheetView('life');
+    setNotice(res.messageTH);
   };
 
   const handleSave = async () => {
@@ -210,54 +468,133 @@ export function ThaiLifeApp() {
 
   const avatarEmoji = !isAlive ? '🕊️' : age <= 2 ? '👶' : age <= 11 ? '🧒' : age <= 17 ? '🧑' : age <= 59 ? '🧑‍💼' : '🧓';
   const stats = [
-    { icon: '❤️', label: 'สุขภาพ', val: prot?.stats.health ?? 0, bar: 'bg-emerald-500' },
-    { icon: '😊', label: 'ความสุข', val: prot?.stats.happiness ?? 0, bar: 'bg-amber-400' },
-    { icon: '🧠', label: 'สติปัญญา', val: prot?.stats.smarts ?? 0, bar: 'bg-sky-500' },
-    { icon: '✨', label: 'เสน่ห์', val: prot?.stats.looks ?? 0, bar: 'bg-pink-500' },
+    { icon: '😊', label: 'ความสุข', val: prot?.stats.happiness ?? 0 },
+    { icon: '❤️', label: 'สุขภาพ', val: prot?.stats.health ?? 0 },
+    { icon: '🧠', label: 'สติปัญญา', val: prot?.stats.smarts ?? 0 },
+    { icon: '✨', label: 'เสน่ห์', val: prot?.stats.looks ?? 0 },
   ];
 
-  const sheetTab = TABS.find((t) => t.id === tab);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const pill = 'rounded-full bg-black/25 px-2.5 py-0.5 hover:bg-black/40';
+  const sheetMeta = getSheetHeaderStyle(sheetView);
+  const isActivityGroup = sheetView === 'health' || sheetView === 'ventures' || sheetView === 'heirlooms' || sheetView === 'challenges';
 
   return (
     <div className={dark ? 'dark' : ''}>
       <div className="flex h-[100dvh] w-full items-center justify-center bg-slate-200 text-slate-900 transition-colors dark:bg-black dark:text-slate-100">
-        <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 md:h-[95dvh] md:rounded-3xl md:border md:border-slate-300 dark:md:border-slate-800">
+        <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-[#0f1115] md:h-[95dvh] md:rounded-3xl md:border md:border-slate-300 dark:md:border-slate-800">
+          {/* TOP HEADER (BitLife Style) */}
           <header className="z-10 shrink-0 bg-gradient-to-r from-red-600 via-rose-600 to-red-700 px-3.5 pb-2.5 pt-3 text-white shadow-md dark:from-rose-950 dark:via-red-950 dark:to-slate-900">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/20 text-2xl shadow-inner">
-                  {avatarEmoji}
+              <button
+                type="button"
+                onClick={() => setShowProfile(true)}
+                className="flex min-w-0 items-center gap-2.5 text-left"
+                title="กดดูข้อมูลตัวละครและค่าสถานะลับ"
+              >
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/20 text-2xl shadow-inner backdrop-blur-sm">
+                  <span>{avatarEmoji}</span>
+                  {fame >= 20 && (
+                    <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-slate-900 shadow">
+                      ⭐
+                    </span>
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="truncate text-sm font-bold">
-                    {prot?.firstNameTH} {prot?.lastNameTH} 🇹🇭
-                  </h1>
-                  <p className="truncate text-[11px] text-white/90">
-                    พ.ศ. {state.meta.calendarYearCE + 543} · อายุ {age} ปี ({STAGE_TH[prot?.lifeStage ?? 'infant']}) · {locationNameTH}
-                  </p>
+                  <div className="flex items-center gap-1">
+                    <h1 className="truncate text-sm font-bold sm:text-base">
+                      {prot?.firstNameTH} {prot?.lastNameTH}
+                    </h1>
+                    <span className="shrink-0 text-sm">🇹🇭</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 truncate text-[11px] text-white/90">
+                    <span className="truncate">{statusTextTH}</span>
+                    <span className="shrink-0 rounded bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold">
+                      รุ่น {getGenerationNumber(state)}
+                    </span>
+                  </div>
+                  <div className="truncate text-[10px] text-white/75">
+                    พ.ศ. {state.meta.calendarYearCE + 543} · {locationNameTH}
+                  </div>
                 </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <div className="flex gap-1">
-                  <button type="button" aria-label="สลับโหมดมืด/สว่าง" onClick={() => setDark((d) => !d)} className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs hover:bg-white/25">
+              </button>
+
+              <div className="flex shrink-0 flex-col items-end">
+                <div className="mb-1 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleTimeMachine}
+                    title={`Time Machine (ย้อนเวลา 1 ปี · เหลือ ${history.length} ปี)`}
+                    aria-label="Time Machine"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                  >
+                    ⏪
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowGodMode(true)}
+                    title="God Mode (ปรับแต่งตัวละคร/สร้างใหม่)"
+                    aria-label="God Mode"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                  >
+                    ✨
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="สลับโหมดมืด/สว่าง"
+                    title="สลับโหมดมืด/สว่าง"
+                    onClick={() => setDark((d) => !d)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                  >
                     {dark ? '☀️' : '🌙'}
                   </button>
-                  <button type="button" aria-label="เมนู" onClick={() => setMenuOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs hover:bg-white/25">
+                  <button
+                    type="button"
+                    aria-label="เมนู"
+                    title="เมนู / Save / Achievements / Challenges"
+                    onClick={() => setMenuOpen(true)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                  >
                     ☰
                   </button>
                 </div>
-                <div className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-bold text-emerald-300">฿{state.finance.cashTHB.toLocaleString()}</div>
+                <div
+                  className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-bold tracking-tight text-emerald-200 sm:text-sm"
+                  title={`เงินสด ฿${state.finance.cashTHB.toLocaleString()} · ธนาคาร ฿${state.finance.bankBalanceTHB.toLocaleString()}`}
+                >
+                  ฿{totalLiquidTHB.toLocaleString()}
+                </div>
               </div>
+            </div>
+
+            {/* Dynamic Status Badges */}
+            <div className="mt-2 flex flex-wrap gap-1 empty:hidden">
+              {state.law.isIncarcerated && (
+                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-semibold text-white">⛓️ ถูกคุมขัง</span>
+              )}
+              {activeDiseases.length > 0 && (
+                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  🤒 ป่วย ({activeDiseases.length})
+                </span>
+              )}
+              {fame >= 20 && (
+                <span className="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-slate-900">⭐ คนดัง</span>
+              )}
+              {prot?.spouseId && (
+                <span className="rounded-full bg-pink-500/80 px-2 py-0.5 text-[10px] font-semibold text-white">💍 แต่งงานแล้ว</span>
+              )}
+              {enrolledProgram && (
+                <span className="rounded-full bg-sky-500/85 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  🎓 กำลังเรียน
+                </span>
+              )}
             </div>
           </header>
 
+          {/* LIFE LOG TIMELINE */}
           <main className="flex-1 space-y-3 overflow-y-auto scroll-smooth px-3.5 py-3">
             {notice && (
-              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
                 <span>{notice}</span>
-                <button type="button" onClick={() => setNotice(null)} className="font-bold">
+                <button type="button" onClick={() => setNotice(null)} className="shrink-0 font-bold">
                   ×
                 </button>
               </div>
@@ -270,25 +607,28 @@ export function ThaiLifeApp() {
                 </h2>
                 <p className="mt-1 text-rose-700 dark:text-rose-200">สาเหตุ: {prot?.deathCauseTH ?? 'ชราภาพตามธรรมชาติ'}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTombstone(true)}
+                    className="rounded-full bg-amber-500 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                  >
+                    🪦 ดูริบบิ้นฉายา & สรุปสุสาน
+                  </button>
                   {heirs.map((h) => (
                     <button
                       key={h.id}
                       type="button"
-                      onClick={() => {
-                        const res = controller.continueAsHeir(state, h.id);
-                        setState(res.state);
-                        setActiveEvent(null);
-                        setActiveMinigame(null);
-                        setDismissedEduIds(new Set());
-                        setEduModalError(null);
-                        setNotice(res.messageTH);
-                      }}
+                      onClick={() => handleContinueHeir(h.id)}
                       className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                     >
                       สืบทอดตระกูลเป็น {h.firstNameTH} ({h.age} ปี)
                     </button>
                   ))}
-                  <button type="button" onClick={() => setShowNewLife(true)} className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewLife(true)}
+                    className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
                     เริ่มต้นชีวิตใหม่
                   </button>
                 </div>
@@ -298,7 +638,8 @@ export function ThaiLifeApp() {
             <ActionPanels tab="life" state={state} onAction={handleAction} onOpenMinigame={() => undefined} />
           </main>
 
-          <section className="z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+          {/* STATS PANEL (BitLife Style with Dynamic Colors + Fame Row) */}
+          <section className="z-10 shrink-0 border-t border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#1a1e26]">
             <div className="space-y-1.5">
               {stats.map((s) => (
                 <div key={s.label} className="flex items-center gap-2 text-xs">
@@ -306,118 +647,319 @@ export function ThaiLifeApp() {
                     {s.icon} {s.label}
                   </span>
                   <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                    <div className={`h-full rounded-full transition-all duration-300 ${s.bar}`} style={{ width: `${s.val}%` }} />
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${getBarColor(s.val)}`}
+                      style={{ width: `${s.val}%` }}
+                    />
                   </div>
                   <span className="w-9 text-right text-[11px] font-semibold tabular-nums">{s.val}%</span>
                 </div>
               ))}
+              {fame > 0 && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="w-24 shrink-0 font-semibold text-amber-600 dark:text-amber-400">⭐ ชื่อเสียง</span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 transition-all duration-300"
+                      style={{ width: `${fame}%` }}
+                    />
+                  </div>
+                  <span className="w-9 text-right text-[11px] font-semibold tabular-nums text-amber-500">{fame}%</span>
+                </div>
+              )}
             </div>
             <div className="mt-1.5 flex flex-wrap justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
               <span>เครียด {prot?.secondaryStats.stress ?? 0}%</span>
               <span>พลัง {prot?.secondaryStats.energy ?? 0}%</span>
               <span>ฟิต {prot?.secondaryStats.fitness ?? 0}%</span>
-              <span>ชื่อเสียง {prot?.secondaryStats.fame ?? 0}%</span>
+              <span>ประพฤติ {prot?.secondaryStats.conduct ?? 0}%</span>
               <span>พอใจ {prot?.secondaryStats.lifeSatisfaction ?? 0}%</span>
             </div>
           </section>
 
-          <nav className="relative z-20 grid shrink-0 grid-cols-6 items-end border-t border-slate-200 bg-slate-100 px-1 pb-2 pt-1.5 dark:border-slate-800 dark:bg-slate-900">
-            {[TABS[2], TABS[3], null, TABS[1], TABS[4], TABS[5]].map((t, i) =>
-              t ? (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className="flex flex-col items-center py-1 text-[10px] font-medium text-slate-600 transition hover:text-rose-600 dark:text-slate-300"
-                >
-                  <span aria-hidden="true" className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-slate-800">
-                    {t.icon}
-                  </span>
-                  <span className="max-w-full truncate">{t.label}</span>
-                </button>
-              ) : (
-                <div key={`age-${i}`} className="-mt-6 flex flex-col items-center">
-                  <button
-                    type="button"
-                    disabled={!isAlive || Boolean(activeEvent) || Boolean(pendingEdu)}
-                    onClick={handleNextYear}
-                    aria-label="+1 ปี (อายุถัดไป)"
-                    className="flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-slate-100 bg-gradient-to-b from-emerald-400 to-emerald-600 font-bold text-white shadow-[0_6px_22px_rgba(16,185,129,0.5)] transition active:scale-90 disabled:cursor-not-allowed disabled:from-slate-400 disabled:to-slate-500 disabled:shadow-none dark:border-slate-900"
-                  >
-                    <span className="text-xl font-extrabold leading-none">+1</span>
-                    <span className="mt-0.5 text-[11px] leading-tight">ปี</span>
-                  </button>
-                  <span className="mt-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">+1 ปี (อายุถัดไป)</span>
-                </div>
-              ),
-            )}
+          {/* BOTTOM NAVIGATION BAR (5 Columns BitLife Style) */}
+          <nav className="relative z-20 grid shrink-0 grid-cols-5 items-end border-t border-slate-200 bg-slate-100 px-2 pb-2 pt-1.5 dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setSheetView('career')}
+              className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-sky-600 dark:text-slate-300"
+            >
+              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+                {age < 18 ? '🎓' : '💼'}
+              </span>
+              <span className="max-w-full truncate text-[10px] font-medium">เรียน/อาชีพ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSheetView('finance')}
+              className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-emerald-600 dark:text-slate-300"
+            >
+              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+                💰
+              </span>
+              <span className="max-w-full truncate text-[10px] font-medium">การเงิน</span>
+            </button>
+
+            {/* CENTER +AGE BUTTON */}
+            <div className="-mt-6 flex flex-col items-center justify-center">
+              <button
+                type="button"
+                disabled={Boolean(activeEvent) || Boolean(pendingEdu)}
+                onClick={handleNextYear}
+                aria-label="+1 ปี (อายุถัดไป)"
+                className={`flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-slate-100 font-bold text-white transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-900 ${
+                  !isAlive
+                    ? 'bg-slate-600 shadow-lg'
+                    : 'bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_6px_22px_rgba(16,185,129,0.5)]'
+                }`}
+              >
+                {!isAlive ? (
+                  <>
+                    <span className="text-lg leading-none">🪦</span>
+                    <span className="mt-0.5 text-[10px]">สรุป</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-xl font-extrabold leading-none">+</span>
+                    <span className="mt-0.5 text-[11px] leading-tight">อายุ</span>
+                  </>
+                )}
+              </button>
+              <span className="mt-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{age} ปี</span>
+              <span className="sr-only">+1 ปี (อายุถัดไป)</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSheetView('family')}
+              className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-rose-500 dark:text-slate-300"
+            >
+              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+                ❤️
+              </span>
+              <span className="max-w-full truncate text-[10px] font-medium">ครอบครัว</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSheetView('health')}
+              className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-purple-500 dark:text-slate-300"
+            >
+              <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
+                🎯
+              </span>
+              <span className="max-w-full truncate text-[10px] font-medium">กิจกรรม</span>
+              <span className="sr-only">ธุรกิจ/มินิเกม</span>
+            </button>
           </nav>
 
-          {tab !== 'life' && sheetTab && (
-            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/50" onClick={() => setTab('life')}>
-              <div role="dialog" aria-label={sheetTab.label} onClick={(e) => e.stopPropagation()} className="flex max-h-[88%] flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900">
-                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+          {/* SLIDE-UP SHEET MODAL */}
+          {sheetView !== 'life' && (
+            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/55 backdrop-blur-[1px]" onClick={() => setSheetView('life')}>
+              <div
+                role="dialog"
+                aria-label={sheetMeta.title}
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[90%] flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#1a1e26]"
+              >
+                <div className={`flex items-center justify-between bg-gradient-to-r ${sheetMeta.gradient} px-4 py-3 text-white`}>
                   <h2 className="text-sm font-bold">
-                    {sheetTab.icon} {sheetTab.label}
+                    {sheetMeta.icon} {sheetMeta.title}
                   </h2>
-                  <button type="button" aria-label="ปิด" onClick={() => setTab('life')} className="rounded-full bg-slate-200 px-3 py-0.5 text-sm font-bold dark:bg-slate-700">
+                  <button
+                    type="button"
+                    aria-label="ปิด"
+                    onClick={() => setSheetView('life')}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-sm font-bold hover:bg-white/30"
+                  >
                     ✕
                   </button>
                 </div>
+
+                {isActivityGroup && (
+                  <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                    {(
+                      [
+                        ['health', '🎯 กิจกรรม/สุขภาพ'],
+                        ['ventures', '🎮 ธุรกิจ/มินิเกม'],
+                        ['heirlooms', '🏺 ของเก่า'],
+                        ['challenges', '🏆 ความท้าทาย'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSheetView(id)}
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          sheetView === id
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex-1 overflow-y-auto p-3.5">
-                  <ActionPanels tab={tab} state={state} onAction={handleAction} onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })} />
+                  {sheetView === 'heirlooms' ? (
+                    <HeirloomsPanel
+                      heirlooms={heirlooms}
+                      openedThisYear={heirloomLastYearCE === state.meta.calendarYearCE}
+                      onOpenChest={handleOpenHeirloomChest}
+                      onSellHeirloom={handleSellHeirloom}
+                    />
+                  ) : sheetView === 'challenges' ? (
+                    <ChallengesAndAchievementsPanel state={state} />
+                  ) : (
+                    <ActionPanels
+                      tab={sheetView}
+                      state={state}
+                      onAction={handleAction}
+                      onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })}
+                    />
+                  )}
                 </div>
               </div>
             </div>
           )}
 
+          {/* MENU MODAL */}
           {menuOpen && (
-            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/50" onClick={() => setMenuOpen(false)}>
-              <div role="dialog" aria-label="เมนู" onClick={(e) => e.stopPropagation()} className="rounded-t-3xl bg-white p-4 shadow-2xl dark:bg-slate-900">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-bold">☰ เมนู / บันทึกเกม</h2>
-                  <button type="button" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)} className="rounded-full bg-slate-200 px-3 py-0.5 text-sm font-bold dark:bg-slate-700">
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-3.5 backdrop-blur-[2px]" onClick={() => setMenuOpen(false)}>
+              <div
+                role="dialog"
+                aria-label="เมนู"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900"
+              >
+                <div className="flex items-center justify-between bg-gradient-to-r from-slate-700 to-slate-900 px-4 py-3 text-white">
+                  <h2 className="text-sm font-bold">⚙️ เมนูหลัก & บันทึกเกม</h2>
+                  <button
+                    type="button"
+                    aria-label="ปิดเมนู"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-sm font-bold"
+                  >
                     ✕
                   </button>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-white">
-                  <select
-                    aria-label="เลือกสล็อตเซฟ"
-                    value={slotId}
-                    onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
-                    className="rounded-full bg-slate-700 px-2 py-1 text-xs text-white"
+                <div className="space-y-2.5 p-4 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100 p-2.5 dark:bg-slate-800">
+                    <select
+                      aria-label="เลือกสล็อตเซฟ"
+                      value={slotId}
+                      onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
+                      className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:bg-slate-700 dark:text-white"
+                    >
+                      <option value="slot1">Slot 1</option>
+                      <option value="slot2">Slot 2</option>
+                      <option value="slot3">Slot 3</option>
+                    </select>
+                    <button type="button" onClick={handleSave} className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white hover:bg-sky-700">
+                      💾 บันทึก
+                    </button>
+                    <button type="button" onClick={handleLoad} className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700">
+                      📂 โหลด
+                    </button>
+                    <button type="button" onClick={handleExportJson} className="rounded-lg bg-slate-700 px-2.5 py-1.5 font-semibold text-white hover:bg-slate-600">
+                      ส่งออก JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => importInputRef.current?.click()}
+                      className="rounded-lg bg-slate-700 px-2.5 py-1.5 font-semibold text-white hover:bg-slate-600"
+                    >
+                      นำเข้า JSON
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSheetView('challenges');
+                    }}
+                    className="w-full rounded-xl bg-amber-500 py-2.5 font-bold text-white hover:bg-amber-600"
                   >
-                    <option value="slot1">Slot 1</option>
-                    <option value="slot2">Slot 2</option>
-                    <option value="slot3">Slot 3</option>
-                  </select>
-                  <button type="button" onClick={handleSave} className={`${pill} bg-slate-700 px-3 py-1`}>
-                    บันทึก
+                    🏆 ดู Challenges & Achievements
                   </button>
-                  <button type="button" onClick={handleLoad} className={`${pill} bg-slate-700 px-3 py-1`}>
-                    โหลด
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSheetView('heirlooms');
+                    }}
+                    className="w-full rounded-xl bg-orange-500 py-2.5 font-bold text-white hover:bg-orange-600"
+                  >
+                    🏺 กล่องสุ่มของเก่าประจำปี (Heirlooms)
                   </button>
-                  <button type="button" onClick={handleExportJson} className={`${pill} bg-slate-700 px-3 py-1`}>
-                    ส่งออก JSON
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSheetView('ventures');
+                    }}
+                    className="w-full rounded-xl bg-purple-600 py-2.5 font-bold text-white hover:bg-purple-700"
+                  >
+                    🎮 ธุรกิจ & มินิเกม
                   </button>
-                  <button type="button" onClick={() => importInputRef.current?.click()} className={`${pill} bg-slate-700 px-3 py-1`}>
-                    นำเข้า JSON
-                  </button>
+                  {isAlive && (
+                    <button
+                      type="button"
+                      onClick={handleSurrender}
+                      className="w-full rounded-xl bg-rose-100 py-2 font-bold text-rose-700 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
+                    >
+                      🏳️ ยอมแพ้จบชีวิตนี้ (ดูสรุปสุสาน & ริบบิ้น)
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
                       setShowNewLife(true);
                     }}
-                    className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-slate-900 hover:bg-amber-300"
+                    className="w-full rounded-xl bg-amber-400 py-2.5 font-bold text-slate-900 hover:bg-amber-300"
                   >
-                    ชีวิตใหม่
+                    🌱 เริ่มต้นชีวิตใหม่
                   </button>
                 </div>
               </div>
             </div>
           )}
+
           <input ref={importInputRef} type="file" accept=".json,application/json" aria-label="นำเข้าไฟล์เซฟ JSON" onChange={handleImportJsonFile} className="hidden" />
+
+          {showProfile && (
+            <ProfileModal
+              state={state}
+              locationNameTH={locationNameTH}
+              avatarEmoji={avatarEmoji}
+              onClose={() => setShowProfile(false)}
+            />
+          )}
+          {showGodMode && (
+            <GodModeModal
+              state={state}
+              onApply={handleApplyGodMode}
+              onOpenNewLife={() => setShowNewLife(true)}
+              onClose={() => setShowGodMode(false)}
+            />
+          )}
+          {showTombstone && (
+            <TombstoneModal
+              state={state}
+              heirs={heirs}
+              onContinueHeir={handleContinueHeir}
+              onNewLife={() => {
+                setShowTombstone(false);
+                setShowNewLife(true);
+              }}
+              onClose={() => setShowTombstone(false)}
+            />
+          )}
         </div>
 
         {activeEvent && (

@@ -163,23 +163,59 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const age = prot?.age ?? 0;
 
   if (tab === 'life') {
-    const entries = [...state.dynasty.lifeLog].reverse().slice(0, 60);
+    const categoryIcon: Record<string, string> = {
+      birth: '👶',
+      education: '🎓',
+      career: '💼',
+      finance: '💰',
+      family: '❤️',
+      health: '🏥',
+      law: '⚖️',
+      activity: '🎯',
+      meta: '⭐',
+      death: '🪦',
+    };
+    const recent = [...state.dynasty.lifeLog].slice(-80);
+    const grouped: Array<{ key: string; age: number; yearCE: number; items: typeof recent }> = [];
+    for (const entry of recent) {
+      const k = `${entry.yearCE}_${entry.age}`;
+      const last = grouped[grouped.length - 1];
+      if (last && last.key === k) {
+        last.items.push(entry);
+      } else {
+        grouped.push({ key: k, age: entry.age, yearCE: entry.yearCE, items: [entry] });
+      }
+    }
+    const blocks = [...grouped].reverse();
+
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-rose-700 dark:text-rose-300">บันทึกชีวิต (Life Log)</h3>
-          <span className="text-xs text-slate-500">ทั้งหมด {state.dynasty.lifeLog.length} เหตุการณ์</span>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">บันทึกชีวิต (Life Log)</h3>
+          <span className="text-[11px] text-slate-500">ทั้งหมด {state.dynasty.lifeLog.length} เหตุการณ์</span>
         </div>
-        <div className="space-y-2 text-sm">
-          {entries.length === 0 ? (
-            <p className="text-slate-500">ยังไม่มีบันทึกเหตุการณ์ กด "+1 ปี" เพื่อเริ่มใช้ชีวิต</p>
+        <div className="space-y-3 text-sm">
+          {blocks.length === 0 ? (
+            <p className="rounded-2xl bg-white p-4 text-center text-slate-500 shadow-sm dark:bg-slate-900">
+              ยังไม่มีบันทึกเหตุการณ์ กด &quot;+1 ปี&quot; เพื่อเริ่มใช้ชีวิต
+            </p>
           ) : (
-            entries.map((e) => (
-              <div key={e.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                <div className="mb-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                  อายุ {e.age} ปี · พ.ศ. {e.yearCE + 543}
+            blocks.map((block) => (
+              <div key={block.key}>
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
+                    อายุ {block.age} ปี · พ.ศ. {block.yearCE + 543}
+                  </span>
+                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
-                <div className="text-slate-800 dark:text-slate-100">{e.textTH}</div>
+                <div className="space-y-1.5 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  {block.items.map((e) => (
+                    <div key={e.id} className="flex items-start gap-2 text-[13px] leading-relaxed text-slate-800 dark:text-slate-100">
+                      <span className="mt-0.5 shrink-0 text-sm">{categoryIcon[e.category] ?? '📌'}</span>
+                      <div>{e.textTH}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))
           )}
