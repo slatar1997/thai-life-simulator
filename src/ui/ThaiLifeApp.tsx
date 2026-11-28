@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EventInstance, GameState, MinigameType } from '../domain/index.ts';
 import { OCCUPATIONS_BY_ID } from '../data/careers/index.ts';
 import { EDUCATION_PROGRAM_BY_ID } from '../data/education/index.ts';
 import { getLocationById } from '../data/locations/index.ts';
 import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
 import { getPendingEducationMilestone } from '../engine/education/index.ts';
-import { GameController, type StepResult } from '../game/GameController.ts';
+import { GameController } from '../game/GameController.ts';
 import {
   computeCanonicalChecksum,
   DEFAULT_VERSION_BUNDLE,
   parseAndValidateImportedJson,
   SaveManager,
   serializeEnvelopeForExport,
+  type CheckpointReason,
   type SaveEnvelope,
 } from '../persistence/index.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
@@ -153,35 +154,18 @@ export function ThaiLifeApp() {
           : STAGE_TH[prot?.lifeStage ?? 'infant'];
 
 
-  useEffect(() => {
-    let cancelled = false;
-    void saveManager.loadAndRecoverSlot('slot1').then((res) => {
-      if (cancelled) return;
-      if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
-        setState(res.state);
-        setNotice('📂 โหลดเซฟล่าสุดอัตโนมัติ (Slot 1) เรียบร้อย');
-      }
-    }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [saveManager]);
-
-  const applyLoadedState = (loaded: GameState) => {
+  const applyLoadedState = useCallback((loaded: GameState) => {
     setDismissedEduIds(new Set());
     setEduModalError(null);
     setActiveMinigame(null);
+    setSpecialRoleEvent(null);
     setHistory([]);
 
     let nextState = loaded;
     let pending = Object.values(loaded.events.instances).find((e) => e.status === 'awaiting_choice') ?? null;
 
-    if (
-      loaded.meta.turnLock &&
-      'resumeTurn' in controller &&
-      typeof (controller as { resumeTurn?: (s: GameState) => StepResult }).resumeTurn === 'function'
-    ) {
-      const resumed = (controller as unknown as { resumeTurn: (s: GameState) => StepResult }).resumeTurn(loaded);
+    if (loaded.meta.turnLock) {
+      const resumed = controller.resumeTurn(loaded);
       if (resumed.ok) {
         nextState = resumed.state;
         pending = resumed.status === 'awaiting_event_choice' ? resumed.activeEvent : null;
@@ -190,6 +174,30 @@ export function ThaiLifeApp() {
 
     setState(nextState);
     setActiveEvent(pending);
+  }, [controller]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void saveManager.loadAndRecoverSlot('slot1').then((res) => {
+      if (cancelled) return;
+      if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
+        applyLoadedState(res.state);
+        setNotice('📂 โหลดเซฟล่าสุดอัตโนมัติ (Slot 1) เรียบร้อย');
+      }
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [applyLoadedState, saveManager]);
+
+  const autoSave = (nextState: GameState, reason: CheckpointReason) => {
+    if (!autoSaveEnabled) return;
+    void saveManager.saveCheckpoint(slotId, nextState, { reason }).then((res) => {
+      if (res.ok) return;
+      setNotice(res.errorCode === 'CONFIRM_OVERWRITE_REQUIRED'
+        ? `สล็อต ${slotId.slice(-1)} มีเซฟของอีกชีวิต กรุณาเลือกสล็อตว่างหรือกดบันทึกเพื่อยืนยันการเขียนทับ`
+        : `ไม่สามารถบันทึกเกมอัตโนมัติได้ (${res.errorCode})`);
+    }).catch(() => setNotice('ไม่สามารถบันทึกเกมอัตโนมัติได้'));
   };
 
   const handleNextYear = () => {
@@ -198,13 +206,15 @@ export function ThaiLifeApp() {
       return;
     }
     if (activeEvent) return;
-    setHistory((prev) => [...prev.slice(-9), structuredClone(state)]);
     const res = controller.nextYear(state);
+    if (!res.ok) {
+      setNotice(`ไม่สามารถดำเนินรอบปีได้ (${res.errorCode ?? 'UNKNOWN'})`);
+      return;
+    }
+    setHistory((prev) => [...prev.slice(-9), structuredClone(state)]);
     const tickedState = processUltimateAnnualTick(res.state);
     setState(tickedState);
-    if (autoSaveEnabled) {
-      void saveManager.saveCheckpoint(slotId, tickedState, { confirmOverwrite: true }).catch(() => undefined);
-    }
+    autoSave(tickedState, res.status === 'awaiting_event_choice' ? 'mid_turn_event' : 'turn_complete');
     if (tickedState.people[tickedState.protagonistId] && !tickedState.people[tickedState.protagonistId]!.isAlive) {
       setShowTombstone(true);
     }
@@ -212,8 +222,6 @@ export function ThaiLifeApp() {
       setActiveEvent(res.activeEvent);
       const tpEv = rollTurningPointEvent(tickedState);
       if (tpEv) setSpecialRoleEvent(tpEv);
-    } else if (!res.ok) {
-      setNotice(`ไม่สามารถดำเนินรอบปีได้ (${res.errorCode ?? 'UNKNOWN'})`);
     } else {
       const tpEv = rollTurningPointEvent(tickedState);
       const roleEv = tpEv ?? rollSpecialRoleEvent(tickedState);
@@ -359,6 +367,7 @@ export function ThaiLifeApp() {
     if (res.ok) {
       setState(res.state);
       setActiveEvent(res.status === 'awaiting_event_choice' ? res.activeEvent : null);
+      autoSave(res.state, 'post_choice');
       const explicitNarrative = (res as { outcomeNarrativeTH?: string }).outcomeNarrativeTH;
       const newLogEntry =
         res.state.dynasty.lifeLog.length > prevLogLen
@@ -377,6 +386,7 @@ export function ThaiLifeApp() {
     if (!isAlive || activeEvent) return;
     const res = controller.dispatchAction(state, moduleId, actionId, cost, payload);
     setState(res.state);
+    if (res.ok) autoSave(res.state, 'player_action');
     setNotice(res.messageTH ?? (res.ok ? 'ดำเนินการสำเร็จ' : 'ไม่สามารถดำเนินการได้'));
   };
 
@@ -406,14 +416,25 @@ export function ThaiLifeApp() {
     setNotice(res.messageTH);
   };
 
-  const handleSave = async () => {
-    const res = await saveManager.saveCheckpoint(slotId, state, { confirmOverwrite: true });
-    if (res.ok) {
-      setMenuOpen(false);
-      setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
-    } else {
+  const saveWithConfirmation = async (nextState: GameState, reason: 'manual' | 'imported') => {
+    try {
+      let res = await saveManager.saveCheckpoint(slotId, nextState, { reason });
+      if (!res.ok && res.errorCode === 'CONFIRM_OVERWRITE_REQUIRED') {
+        if (!window.confirm(`Slot ${slotId.slice(-1)} มีเซฟของอีกชีวิต ต้องการเขียนทับหรือไม่?`)) return false;
+        res = await saveManager.saveCheckpoint(slotId, nextState, { reason, confirmOverwrite: true });
+      }
+      if (res.ok) return true;
       setNotice(`ไม่สามารถบันทึกเกมได้ (${res.errorCode})`);
+    } catch {
+      setNotice('ไม่สามารถบันทึกเกมได้');
     }
+    return false;
+  };
+
+  const handleSave = async () => {
+    if (!await saveWithConfirmation(state, 'manual')) return;
+    setMenuOpen(false);
+    setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
   };
 
   const handleLoad = async () => {
@@ -464,14 +485,7 @@ export function ThaiLifeApp() {
         setNotice(`นำเข้าไฟล์เซฟไม่สำเร็จ (${parsed.errorCode})`);
         return;
       }
-      try {
-        await saveManager.saveCheckpoint(slotId, parsed.envelope.state, {
-          reason: 'imported',
-          confirmOverwrite: true,
-        });
-      } catch {
-        // Non-fatal if browser storage is unavailable
-      }
+      if (!await saveWithConfirmation(parsed.envelope.state, 'imported')) return;
       applyLoadedState(parsed.envelope.state);
       setNotice(`นำเข้าไฟล์เซฟลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
     } catch {
@@ -988,7 +1002,7 @@ export function ThaiLifeApp() {
                   </div>
 
                   <label className="flex cursor-pointer items-center justify-between rounded-xl bg-slate-100 px-3 py-2 font-semibold dark:bg-slate-800">
-                    <span>💾 Auto-Save ทุกปี (Slot {slotId.slice(-1)})</span>
+                    <span>💾 Auto-Save (Slot {slotId.slice(-1)})</span>
                     <input
                       type="checkbox"
                       checked={autoSaveEnabled}
@@ -1111,6 +1125,7 @@ export function ThaiLifeApp() {
                       onClick={() => {
                         const out = ch.apply(state);
                         setState(out.state);
+                        autoSave(out.state, 'post_choice');
                         setSpecialRoleEvent(null);
                         setNotice(out.noticeTH);
                       }}
@@ -1158,6 +1173,7 @@ export function ThaiLifeApp() {
               });
               if (res.ok) {
                 setState(res.state);
+                autoSave(res.state, 'player_action');
                 setEduModalError(null);
                 setNotice(res.messageTH ?? 'ลงทะเบียนเรียนเรียบร้อยแล้ว');
               } else {
