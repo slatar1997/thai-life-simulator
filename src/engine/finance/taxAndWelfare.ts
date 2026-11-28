@@ -8,7 +8,26 @@ import {
   INSURANCE_BY_TYPE,
   InsuranceType,
 } from '../../data/assets/index.ts';
-import { computeAnnualCashFlowSummary, postLedgerTransaction } from './ledger.ts';
+import { computeAnnualCashFlowSummary, deductBankFirst, postLedgerTransaction } from './ledger.ts';
+
+export interface AnnualTaxDeductions {
+  hospitalEduDonationTHB: number;
+  charityDonationTHB: number;
+  rmfSsfThaiEsgTHB: number;
+  easyEReceiptTHB: number;
+  taxShelterLaunderedTHB: number;
+}
+
+export function getAnnualTaxDeductions(state: GameState): AnnualTaxDeductions {
+  const raw = state.world.flags.taxDeductionsCurrentYear as Partial<AnnualTaxDeductions> | undefined;
+  return {
+    hospitalEduDonationTHB: Math.max(0, Number(raw?.hospitalEduDonationTHB ?? 0)),
+    charityDonationTHB: Math.max(0, Number(raw?.charityDonationTHB ?? 0)),
+    rmfSsfThaiEsgTHB: Math.max(0, Number(raw?.rmfSsfThaiEsgTHB ?? 0)),
+    easyEReceiptTHB: Math.max(0, Number(raw?.easyEReceiptTHB ?? 0)),
+    taxShelterLaunderedTHB: Math.max(0, Number(raw?.taxShelterLaunderedTHB ?? 0)),
+  };
+}
 
 export interface TaxCalculationResult {
   assessableIncomeTHB: number;
@@ -75,13 +94,41 @@ export function computeSimulatedThaiPIT(
   );
   const mortgageInterestDeduction = hasMortgage ? 30000 : 0;
 
+  // Voluntary tax deductions (donations, RMF/SSF/ThaiESG, Easy E-Receipt, laundered tax shelter)
+  const extra = getAnnualTaxDeductions(state);
+  const rmfDeduction = Math.min(500000, extra.rmfSsfThaiEsgTHB);
+  const eReceiptDeduction = Math.min(50000, extra.easyEReceiptTHB);
+  const preDonationBase = Math.max(
+    0,
+    income -
+      (expenseDeduction +
+        personalAllowance +
+        spouseAllowance +
+        childAllowance +
+        insuranceDeduction +
+        mortgageInterestDeduction +
+        rmfDeduction +
+        eReceiptDeduction +
+        extra.taxShelterLaunderedTHB),
+  );
+  // Hospital/Education donation deducts 2x (capped at 10% of net income before donations)
+  const hospitalEduDeduction = Math.min(preDonationBase * 0.1, extra.hospitalEduDonationTHB * 2);
+  const afterHospBase = Math.max(0, preDonationBase - hospitalEduDeduction);
+  // General charity/foundation donation deducts 1x (capped at 10% of remaining net income)
+  const charityDeduction = Math.min(afterHospBase * 0.1, extra.charityDonationTHB);
+
   const totalDeductionsTHB = roundTHB(
     expenseDeduction +
       personalAllowance +
       spouseAllowance +
       childAllowance +
       insuranceDeduction +
-      mortgageInterestDeduction,
+      mortgageInterestDeduction +
+      rmfDeduction +
+      eReceiptDeduction +
+      extra.taxShelterLaunderedTHB +
+      hospitalEduDeduction +
+      charityDeduction,
   );
 
   const netTaxableIncomeTHB = roundTHB(Math.max(0, income - totalDeductionsTHB));
@@ -118,26 +165,40 @@ export function settleAnnualIncomeTax(
   const totalAssessable = Math.max(taxableIncomeTHB, bankSummary.taxableIncomeTHB);
   const tax = computeSimulatedThaiPIT(state, totalAssessable, ruleSet);
 
-  if (tax.taxOwedTHB <= 0) return state;
+  const resetDeductions = (s: GameState): GameState => {
+    if (!s.world.flags.taxDeductionsCurrentYear) return s;
+    return {
+      ...s,
+      world: {
+        ...s.world,
+        flags: {
+          ...s.world.flags,
+          taxDeductionsCurrentYear: {
+            hospitalEduDonationTHB: 0,
+            charityDonationTHB: 0,
+            rmfSsfThaiEsgTHB: 0,
+            easyEReceiptTHB: 0,
+            taxShelterLaunderedTHB: 0,
+          },
+        },
+      },
+    };
+  };
 
-  // Pay from personal_cash or bank_deposit
-  const payScope: 'personal_cash' | 'bank_deposit' =
-    state.finance.bankBalanceTHB >= tax.taxOwedTHB ? 'bank_deposit' : 'personal_cash';
+  if (tax.taxOwedTHB <= 0) return resetDeductions(state);
 
-  const res = postLedgerTransaction(state, {
+  const res = deductBankFirst(state, {
     transactionId: `pit_settlement_${yearCE}`,
     yearCE,
     subMonth: 12,
-    accountScope: payScope,
-    direction: 'outflow',
     category: 'tax',
     amountTHB: tax.taxOwedTHB,
     descriptionTH: `ชำระภาษีเงินได้บุคคลธรรมดา (จำลอง) ปี พ.ศ. ${yearCE + 543}`,
     allowNegativeBalance: false,
   });
 
-  if (res.ok) return res.state;
-  return state;
+  if (res.ok) return resetDeductions(res.state);
+  return resetDeductions(state);
 }
 
 export function evaluateWelfareEligibility(state: GameState): string[] {

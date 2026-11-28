@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { clampStat, type GameState } from '../domain/index.ts';
 import {
+  computeAnnualCashFlowSummary,
+  computeSimulatedThaiPIT,
+  getAnnualTaxDeductions,
+} from '../engine/finance/index.ts';
+import {
   addToBank,
   BLACK_MARKET_ITEMS,
   getUltimateData,
@@ -953,6 +958,306 @@ export function UltimateActivitiesPanel({ state, onUpdateState }: PanelProps) {
               )}
             </>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 4. ลดหย่อนภาษี (บริจาค รพ./มูลนิธิ, กองทุน RMF/SSF/ThaiESG, Easy E-Receipt) & ฟอกเงิน (เสี่ยงโดน ปปง. จับ) */
+export function TaxAndLaunderPanel({ state, onUpdateState }: PanelProps) {
+  const data = getUltimateData(state);
+  const deductions = getAnnualTaxDeductions(state);
+  const yearCE = state.meta.calendarYearCE;
+  const cfCash = computeAnnualCashFlowSummary(state, yearCE, 'personal_cash');
+  const cfBank = computeAnnualCashFlowSummary(state, yearCE, 'bank_deposit');
+  const assessable = Math.max(cfCash.taxableIncomeTHB, cfBank.taxableIncomeTHB);
+  const taxEst = computeSimulatedThaiPIT(state, assessable);
+
+  const [section, setSection] = useState<'deduct' | 'launder'>('deduct');
+  const [launderAmt, setLaunderAmt] = useState(500_000);
+
+  const recordDeduction = (
+    field: keyof typeof deductions,
+    costTHB: number,
+    descTH: string,
+    statDelta: { conduct?: number; happiness?: number } = {},
+    alsoInvestInBond = false,
+  ) => {
+    const paid = payFromBankFirst(state, costTHB, descTH);
+    if (!paid.ok) {
+      onUpdateState(state, `เงินไม่เพียงพอ (ต้องการ ฿${costTHB.toLocaleString()})`);
+      return;
+    }
+    let nextState = patchProtagonistStats(paid.state, statDelta);
+    const nextDed = { ...deductions, [field]: deductions[field] + costTHB };
+    nextState = {
+      ...nextState,
+      world: {
+        ...nextState.world,
+        flags: {
+          ...nextState.world.flags,
+          taxDeductionsCurrentYear: nextDed,
+        },
+      },
+    };
+    let nextUlt = data;
+    if (alsoInvestInBond) {
+      const bondPrice = data.marketPrices.bond ?? 1000;
+      nextUlt = {
+        ...data,
+        portfolio: {
+          ...data.portfolio,
+          bond: (data.portfolio.bond ?? 0) + costTHB / bondPrice,
+        },
+      };
+    }
+    const msg = `🧾 ${descTH} ฿${costTHB.toLocaleString()} (บันทึกสิทธิ์ลดหย่อนภาษีปี พ.ศ. ${yearCE + 543} แล้ว)`;
+    onUpdateState(withUltimateData(nextState, nextUlt, msg, 'finance'), msg);
+  };
+
+  const runLaunder = (method: {
+    nameTH: string;
+    feeRate: number;
+    bustProb: number;
+    shelterRatio: number;
+  }) => {
+    const paid = payFromBankFirst(state, launderAmt, `ฟอกเงินผ่าน${method.nameTH}`);
+    if (!paid.ok) {
+      onUpdateState(state, `เงินไม่พอสำหรับฟอกเงินยอด ฿${launderAmt.toLocaleString()}`);
+      return;
+    }
+    if (rollChance(method.bustProb)) {
+      const extraFine = Math.round(launderAmt * 0.5);
+      const availAfter = paid.state.finance.bankBalanceTHB + paid.state.finance.cashTHB;
+      const fined = payFromBankFirst(paid.state, Math.min(extraFine, availAfter), `ค่าปรับคดีฟอกเงิน (${method.nameTH})`);
+      const priorRecords = fined.state.law.criminalRecordCodes.filter((c) => c.startsWith('MONEY_LAUNDERING')).length;
+      const jailed = priorRecords >= 1 || launderAmt >= 5_000_000;
+      const nextStats = patchProtagonistStats(fined.state, { conduct: -25, happiness: -20, stress: 25 });
+      const withLaw: GameState = {
+        ...nextStats,
+        law: {
+          ...nextStats.law,
+          isIncarcerated: jailed ? true : nextStats.law.isIncarcerated,
+          criminalRecordCodes: [...nextStats.law.criminalRecordCodes, uniqueId('MONEY_LAUNDERING')],
+        },
+      };
+      const msg = jailed
+        ? `🚨 ปปง. และตำรวจบุกจับคดีฟอกเงิน (${method.nameTH})! อายัดเงิน ฿${launderAmt.toLocaleString()} ปรับเพิ่ม และถูกคุมขัง!`
+        : `🚨 ปปง. ตรวจพบเส้นทางการเงินผิดปกติ (${method.nameTH})! ถูกอายัดเงิน ฿${launderAmt.toLocaleString()} + ปรับเพิ่มและติดประวัติคดีฟอกเงิน`;
+      onUpdateState(withUltimateData(withLaw, data, msg, 'law'), msg);
+      return;
+    }
+
+    const returnedClean = Math.round(launderAmt * (1 - method.feeRate));
+    const shelterAdded = Math.round(launderAmt * method.shelterRatio);
+    let nextState = addToBank(paid.state, returnedClean);
+    nextState = patchProtagonistStats(nextState, { conduct: -8, stress: 6 });
+    const nextDed = {
+      ...deductions,
+      taxShelterLaunderedTHB: deductions.taxShelterLaunderedTHB + shelterAdded,
+    };
+    nextState = {
+      ...nextState,
+      world: {
+        ...nextState.world,
+        flags: {
+          ...nextState.world.flags,
+          taxDeductionsCurrentYear: nextDed,
+        },
+      },
+    };
+    const msg = `🧼 ฟอกเงินผ่าน${method.nameTH}สำเร็จ! เงินสะอาดเข้าบัญชี ฿${returnedClean.toLocaleString()} + ลดฐานภาษีเทียม ฿${shelterAdded.toLocaleString()}`;
+    onUpdateState(withUltimateData(nextState, data, msg, 'finance'), msg);
+  };
+
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
+        <div className="font-bold text-emerald-800 dark:text-emerald-300">📊 สรุปภาษีเงินได้ปี พ.ศ. {yearCE + 543}</div>
+        <div className="mt-1.5 grid grid-cols-2 gap-1 text-[11px]">
+          <div>รายได้พึงประเมิน: <b>฿{taxEst.assessableIncomeTHB.toLocaleString()}</b></div>
+          <div>ลดหย่อนรวม: <b className="text-emerald-700 dark:text-emerald-300">฿{taxEst.totalDeductionsTHB.toLocaleString()}</b></div>
+          <div>เงินได้สุทธิ: <b>฿{taxEst.netTaxableIncomeTHB.toLocaleString()}</b></div>
+          <div>ภาษีคาดการณ์: <b className="text-rose-600 dark:text-rose-400">฿{taxEst.taxOwedTHB.toLocaleString()}</b></div>
+        </div>
+        <div className="mt-1.5 flex flex-wrap gap-2 text-[10px] text-slate-600 dark:text-slate-400">
+          <span>รพ./ศึกษา (2x): ฿{deductions.hospitalEduDonationTHB.toLocaleString()}</span>
+          <span>มูลนิธิ (1x): ฿{deductions.charityDonationTHB.toLocaleString()}</span>
+          <span>RMF/SSF: ฿{deductions.rmfSsfThaiEsgTHB.toLocaleString()}</span>
+          <span>E-Receipt: ฿{deductions.easyEReceiptTHB.toLocaleString()}</span>
+          {deductions.taxShelterLaunderedTHB > 0 && (
+            <span className="text-amber-600">ลดฐานภาษี(เทา): ฿{deductions.taxShelterLaunderedTHB.toLocaleString()}</span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => setSection('deduct')}
+          className={`rounded-xl py-2 font-bold ${
+            section === 'deduct' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+          }`}
+        >
+          🧾 ลดหย่อนภาษี (ถูกกฎหมาย)
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection('launder')}
+          className={`rounded-xl py-2 font-bold ${
+            section === 'launder' ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+          }`}
+        >
+          🧼 ฟอกเงิน (เสี่ยงโดนจับ!)
+        </button>
+      </div>
+
+      {section === 'deduct' && (
+        <div className="space-y-2">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+            <div className="font-bold text-emerald-700 dark:text-emerald-300">🏥 บริจาคโรงพยาบาลรัฐ / สถานศึกษา (ลดหย่อน 2 เท่า!)</div>
+            <div className="mb-2 text-[11px] text-slate-500">ลดหย่อนภาษีได้ 2 เท่าของยอดบริจาค (สูงสุด 10% ของเงินได้สุทธิ) + เพิ่มความประพฤติ</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[5000, 20000, 100000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() =>
+                    recordDeduction('hospitalEduDonationTHB', amt, 'บริจาคโรงพยาบาลรัฐ/การศึกษา', { conduct: 5, happiness: 4 })
+                  }
+                  className="rounded-lg bg-emerald-600 py-1.5 font-bold text-white hover:bg-emerald-700"
+                >
+                  ฿{amt.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+            <div className="font-bold text-sky-700 dark:text-sky-300">🙏 บริจาคมูลนิธิ / วัด / การกุศล (ลดหย่อน 1 เท่า)</div>
+            <div className="mb-2 text-[11px] text-slate-500">ลดหย่อนภาษีได้ตามจริง (สูงสุด 10% ของเงินได้สุทธิ) + ได้บุญและเพิ่มความสุข</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[2000, 10000, 50000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() =>
+                    recordDeduction('charityDonationTHB', amt, 'บริจาคมูลนิธิ/การกุศล', { conduct: 4, happiness: 5 })
+                  }
+                  className="rounded-lg bg-sky-600 py-1.5 font-bold text-white hover:bg-sky-700"
+                >
+                  ฿{amt.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+            <div className="font-bold text-indigo-700 dark:text-indigo-300">📈 ซื้อกองทุนลดหย่อนภาษี RMF / SSF / ThaiESG</div>
+            <div className="mb-2 text-[11px] text-slate-500">ลดหย่อนสูงสุด ฿500,000/ปี และยอดเงินเข้าพอร์ตพันธบัตร/กองทุนเพื่อออมระยะยาว</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[20000, 100000, 300000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() =>
+                    recordDeduction('rmfSsfThaiEsgTHB', amt, 'ซื้อกองทุนลดหย่อนภาษี RMF/SSF/ThaiESG', { happiness: 2 }, true)
+                  }
+                  className="rounded-lg bg-indigo-600 py-1.5 font-bold text-white hover:bg-indigo-700"
+                >
+                  ฿{amt.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+            <div className="font-bold text-amber-700 dark:text-amber-300">🛍️ ช้อปลดหย่อนภาษี (Easy E-Receipt)</div>
+            <div className="mb-2 text-[11px] text-slate-500">ลดหย่อนตามจริงสูงสุด ฿50,000/ปี + เพิ่มความสุข</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[10000, 50000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() =>
+                    recordDeduction('easyEReceiptTHB', amt, 'ใช้สิทธิ์ช้อปลดหย่อนภาษี Easy E-Receipt', { happiness: 6 })
+                  }
+                  className="rounded-lg bg-amber-600 py-1.5 font-bold text-white hover:bg-amber-700"
+                >
+                  ฿{amt.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {section === 'launder' && (
+        <div className="space-y-2.5">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 dark:border-rose-800 dark:bg-rose-950/40">
+            <div className="font-bold text-rose-700 dark:text-rose-300">⚠️ คำเตือน: การฟอกเงินผิดกฎหมาย!</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-300">
+              หาก ปปง. หรือกรมสรรพากรตรวจพบ จะถูกอายัดเงินทั้งหมด โดนปรับเพิ่ม 50% ติดประวัติอาชญากรรม และอาจถูกจำคุก!
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+            <span className="font-bold">ยอดเงินที่ฟอก:</span>
+            <div className="flex gap-1">
+              {[100_000, 500_000, 2_000_000, 10_000_000].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setLaunderAmt(amt)}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-bold ${
+                    launderAmt === amt ? 'bg-rose-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {amt >= 1_000_000 ? `${amt / 1_000_000}M` : `${amt / 1000}K`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {[
+            {
+              icon: '🏪',
+              nameTH: 'ธุรกิจบังหน้า (ร้านอาหาร/คาร์แคร์)',
+              feeRate: 0.15,
+              bustProb: 0.18,
+              shelterRatio: 0.65,
+              desc: 'ค่าธรรมเนียม 15% · โอกาสโดนจับ 18% · ลดฐานภาษีเทียม 65%',
+            },
+            {
+              icon: '🎨',
+              nameTH: 'ประมูลงานศิลปะ/ของเก่า',
+              feeRate: 0.1,
+              bustProb: 0.25,
+              shelterRatio: 0.8,
+              desc: 'ค่าธรรมเนียม 10% · โอกาสโดนจับ 25% · ลดฐานภาษีเทียม 80%',
+            },
+            {
+              icon: '🏝️',
+              nameTH: 'บริษัทเปลือกนอก/นอมินีต่างประเทศ',
+              feeRate: 0.2,
+              bustProb: 0.12,
+              shelterRatio: 0.9,
+              desc: 'ค่าธรรมเนียม 20% · โอกาสโดนจับ 12% · ลดฐานภาษีเทียม 90%',
+            },
+          ].map((m) => (
+            <button
+              key={m.nameTH}
+              type="button"
+              onClick={() => runLaunder(m)}
+              className="w-full rounded-xl border border-slate-200 bg-white p-3 text-left hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800"
+            >
+              <div className="font-bold">
+                {m.icon} {m.nameTH} (฿{launderAmt.toLocaleString()})
+              </div>
+              <div className="text-[11px] text-slate-500">{m.desc}</div>
+            </button>
+          ))}
         </div>
       )}
     </div>

@@ -340,3 +340,30 @@ describe('bank-first deduction, medical age 30, transfer extension, and master p
     expect(prompt?.options.length).toBeGreaterThanOrEqual(40);
   });
 });
+
+describe('Thai tax deductions (hospital 2x, charity 1x, RMF/SSF, Easy E-Receipt)', () => {
+  it('reduces simulated Thai PIT when donations and RMF deductions are recorded', async () => {
+    const { computeSimulatedThaiPIT } = await import('../../src/engine/finance/index.ts');
+    const base = createNewLife({ lifeSeed: 'tax_ded_1', birthYearCE: 2000 });
+    const withoutDed = computeSimulatedThaiPIT(base, 1_500_000);
+    const withDedState = {
+      ...base,
+      world: {
+        ...base.world,
+        flags: {
+          ...base.world.flags,
+          taxDeductionsCurrentYear: {
+            hospitalEduDonationTHB: 50_000, // 2x = 100,000
+            charityDonationTHB: 30_000,
+            rmfSsfThaiEsgTHB: 200_000,
+            easyEReceiptTHB: 50_000,
+            taxShelterLaunderedTHB: 0,
+          },
+        },
+      },
+    };
+    const withDed = computeSimulatedThaiPIT(withDedState, 1_500_000);
+    expect(withDed.totalDeductionsTHB).toBeGreaterThan(withoutDed.totalDeductionsTHB + 350_000);
+    expect(withDed.taxOwedTHB).toBeLessThan(withoutDed.taxOwedTHB);
+  });
+});

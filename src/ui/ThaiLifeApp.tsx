@@ -31,7 +31,7 @@ import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoice
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
-import { EmpirePanel, MarketPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
+import { EmpirePanel, MarketPanel, TaxAndLaunderPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
 import { addToBank, getUltimateData, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
 
 const STAGE_TH: Record<string, string> = {
@@ -42,7 +42,7 @@ const STAGE_TH: Record<string, string> = {
   senior: 'วัยผู้สูงอายุ',
 };
 
-type SheetView = TabId | 'market' | 'empire' | 'heirlooms' | 'ultimate_act' | 'challenges';
+type SheetView = TabId | 'market' | 'tax_launder' | 'empire' | 'heirlooms' | 'ultimate_act' | 'challenges';
 
 function getBarColor(v: number): string {
   if (v >= 65) return 'bg-emerald-500';
@@ -58,6 +58,8 @@ function getSheetHeaderStyle(view: SheetView): { title: string; icon: string; gr
       return { title: 'การเงินและทรัพย์สิน', icon: '💰', gradient: 'from-emerald-600 to-teal-700' };
     case 'market':
       return { title: 'ตลาดหุ้น / คริปโต / พันธบัตร', icon: '📈', gradient: 'from-emerald-600 to-cyan-700' };
+    case 'tax_launder':
+      return { title: 'ลดหย่อนภาษี & ฟอกเงิน', icon: '🧾', gradient: 'from-teal-600 to-rose-700' };
     case 'empire':
       return { title: 'ตลาดมืด / ลัทธิ / สายลับ / สวนสัตว์ / บ่อน', icon: '🏛️', gradient: 'from-slate-800 to-amber-700' };
     case 'family':
@@ -449,7 +451,7 @@ export function ThaiLifeApp() {
   ];
 
   const sheetMeta = getSheetHeaderStyle(sheetView);
-  const isFinanceGroup = sheetView === 'finance' || sheetView === 'market' || sheetView === 'empire' || sheetView === 'heirlooms';
+  const isFinanceGroup = sheetView === 'finance' || sheetView === 'market' || sheetView === 'tax_launder' || sheetView === 'empire' || sheetView === 'heirlooms';
   const isActivityGroup = sheetView === 'ultimate_act' || sheetView === 'health' || sheetView === 'ventures' || sheetView === 'challenges';
 
   const handleUltimateUpdate = (next: GameState, msg?: string) => {
@@ -763,6 +765,7 @@ export function ThaiLifeApp() {
                       [
                         ['finance', '🏦 ธนาคาร/บ้าน/รถ'],
                         ['market', '📈 หุ้น/คริปโต'],
+                        ['tax_launder', '🧾 ภาษี/ฟอกเงิน'],
                         ['empire', '🏛️ ตลาดมืด/ลัทธิ/บ่อน'],
                         ['heirlooms', '🏺 ของเก่า'],
                       ] as const
@@ -812,6 +815,8 @@ export function ThaiLifeApp() {
                 <div className="flex-1 overflow-y-auto p-3.5">
                   {sheetView === 'market' ? (
                     <MarketPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'tax_launder' ? (
+                    <TaxAndLaunderPanel state={state} onUpdateState={handleUltimateUpdate} />
                   ) : sheetView === 'empire' ? (
                     <EmpirePanel state={state} onUpdateState={handleUltimateUpdate} />
                   ) : sheetView === 'ultimate_act' ? (
