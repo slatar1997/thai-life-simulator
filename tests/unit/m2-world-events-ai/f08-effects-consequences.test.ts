@@ -39,7 +39,8 @@ describe('F08: ActionEffectRegistry & ConsequenceEngine', () => {
     expect(res.ok).toBe(true);
     expect(res.rolledBack).toBe(false);
     expect(res.appliedImmediateCount).toBe(9);
-    expect(res.state.finance.cashTHB).toBe(47500);
+    expect(res.state.finance.bankBalanceTHB).toBe(97500);
+    expect(res.state.finance.cashTHB).toBe(50000);
     expect(res.state.finance.ledger.length).toBe(state.finance.ledger.length + 1);
     expect(res.state.skills.skill_comm?.level).toBe(15);
     expect(res.state.law.criminalRecordCodes).toContain('MINOR_TRAFFIC');

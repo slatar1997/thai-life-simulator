@@ -6,7 +6,7 @@ import {
   Relationship,
   roundTHB,
 } from '../../domain/index.ts';
-import { postLedgerTransaction } from '../finance/index.ts';
+import { deductBankFirst, postLedgerTransaction } from '../finance/index.ts';
 
 export type InterpersonalActionId =
   | 'talk_chat'
@@ -94,12 +94,10 @@ export function executeInterpersonalAction(
     case 'spend_time': {
       const outingCost = Math.max(0, roundTHB(amountTHB || 200));
       if (outingCost > 0) {
-        const led = postLedgerTransaction(nextState, {
+        const led = deductBankFirst(nextState, {
           transactionId: `social_outing_${rel.id}_${yearCE}_${nextState.finance.ledger.length + 1}`,
           yearCE,
           subMonth: nextState.meta.subMonth,
-          accountScope: 'personal_cash',
-          direction: 'outflow',
           category: 'social',
           amountTHB: outingCost,
           descriptionTH: `ใช้เวลาและทำกิจกรรมร่วมกับ ${target.firstNameTH}`,
@@ -165,12 +163,10 @@ export function executeInterpersonalAction(
 
     case 'give_money': {
       const giveAmount = Math.max(100, roundTHB(amountTHB || 1000));
-      const led = postLedgerTransaction(nextState, {
+      const led = deductBankFirst(nextState, {
         transactionId: `give_money_${rel.id}_${yearCE}_${nextState.finance.ledger.length + 1}`,
         yearCE,
         subMonth: nextState.meta.subMonth,
-        accountScope: 'personal_cash',
-        direction: 'outflow',
         category: 'gift',
         amountTHB: giveAmount,
         descriptionTH: `ให้เงิน ${target.firstNameTH}`,
@@ -192,12 +188,10 @@ export function executeInterpersonalAction(
 
     case 'give_gift': {
       const giftCost = Math.max(100, roundTHB(amountTHB || 500));
-      const led = postLedgerTransaction(nextState, {
+      const led = deductBankFirst(nextState, {
         transactionId: `give_gift_${rel.id}_${yearCE}_${nextState.finance.ledger.length + 1}`,
         yearCE,
         subMonth: nextState.meta.subMonth,
-        accountScope: 'personal_cash',
-        direction: 'outflow',
         category: 'gift',
         amountTHB: giftCost,
         descriptionTH: `มอบของขวัญให้ ${target.firstNameTH}`,

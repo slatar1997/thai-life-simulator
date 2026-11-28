@@ -5,7 +5,7 @@ import {
   roundTHB,
 } from '../../domain/index.ts';
 import { LOAN_BY_TYPE } from '../../data/assets/index.ts';
-import { computeNetWorth, postLedgerTransaction } from './ledger.ts';
+import { computeNetWorth, deductBankFirst, postLedgerTransaction } from './ledger.ts';
 
 export function adjustCreditScore(currentScore: number, delta: number): number {
   return Math.round(clampStat(currentScore + delta, 300, 900));
@@ -224,24 +224,19 @@ export function processMonthlyDebtService(
     const monthlyInterest = roundTHB(liab.remainingBalanceTHB * (liab.annualInterestRate / 12));
     const totalDue = Math.min(roundTHB(liab.remainingBalanceTHB + monthlyInterest), liab.monthlyPaymentTHB);
 
-    // Try paying from personal_cash first, then bank_deposit
-    const availableCash = nextState.finance.cashTHB;
-    const availableBank = nextState.finance.bankBalanceTHB;
-    let payScope: 'personal_cash' | 'bank_deposit' | null = null;
-    if (availableCash >= totalDue) payScope = 'personal_cash';
-    else if (availableBank >= totalDue) payScope = 'bank_deposit';
+    // หักค่างวดหนี้จากบัญชีธนาคารก่อน แล้วค่อยหักจากเงินสด
+    const totalLiquid = roundTHB(Math.max(0, nextState.finance.bankBalanceTHB) + Math.max(0, nextState.finance.cashTHB));
+    const canPay = totalLiquid >= totalDue;
 
-    if (payScope) {
+    if (canPay) {
       const interestPaid = Math.min(totalDue, monthlyInterest);
       const principalPaid = roundTHB(Math.max(0, totalDue - interestPaid));
 
       if (interestPaid > 0) {
-        const resInt = postLedgerTransaction(nextState, {
+        const resInt = deductBankFirst(nextState, {
           transactionId: `debt_int_${liab.id}_${yearCE}_${month}`,
           yearCE,
           subMonth: month,
-          accountScope: payScope,
-          direction: 'outflow',
           category: 'debt_interest',
           amountTHB: interestPaid,
           descriptionTH: `จ่ายดอกเบี้ย: ${liab.lenderNameTH}`,
@@ -250,12 +245,10 @@ export function processMonthlyDebtService(
       }
 
       if (principalPaid > 0) {
-        const resPrin = postLedgerTransaction(nextState, {
+        const resPrin = deductBankFirst(nextState, {
           transactionId: `debt_prin_${liab.id}_${yearCE}_${month}`,
           yearCE,
           subMonth: month,
-          accountScope: payScope,
-          direction: 'outflow',
           category: 'debt_principal',
           amountTHB: principalPaid,
           descriptionTH: `จ่ายเงินต้น: ${liab.lenderNameTH}`,

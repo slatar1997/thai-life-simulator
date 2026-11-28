@@ -318,23 +318,28 @@ export class ActionEffectRegistry {
           return { ok: true, state: nextState };
         }
         if (normalized.op === 'deduct_cash') {
-          if (state.finance.cashTHB < amt) {
+          const totalAvail = roundTHB(Math.max(0, state.finance.bankBalanceTHB) + Math.max(0, state.finance.cashTHB));
+          if (totalAvail < amt) {
             return {
               ok: false,
               state,
               errorCode: 'INSUFFICIENT_CASH',
-              messageTH: 'เงินสดไม่เพียงพอสำหรับการทำรายการ',
+              messageTH: 'ยอดเงินไม่เพียงพอสำหรับการทำรายการ',
             };
           }
-          const newCash = roundTHB(state.finance.cashTHB - amt);
+          const fromBank = roundTHB(Math.min(Math.max(0, state.finance.bankBalanceTHB), amt));
+          const fromCash = roundTHB(amt - fromBank);
+          const newBank = roundTHB(state.finance.bankBalanceTHB - fromBank);
+          const newCash = roundTHB(state.finance.cashTHB - fromCash);
+          const usedBank = fromBank > 0;
           const nextState = appendLedgerEntry(
-            { ...state, finance: { ...state.finance, cashTHB: newCash } },
+            { ...state, finance: { ...state.finance, bankBalanceTHB: newBank, cashTHB: newCash } },
             ctx,
-            'personal_cash',
+            usedBank ? 'bank_deposit' : 'personal_cash',
             'outflow',
             'event_expense',
             amt,
-            newCash,
+            usedBank ? newBank : newCash,
             String(normalized.payload?.descriptionTH ?? 'รายจ่ายจากเหตุการณ์'),
           );
           return { ok: true, state: nextState };

@@ -239,6 +239,19 @@ function applyBaselineEffect(state: GameState, eff: EffectDescriptor): GameState
   }
 
   if (eff.domain === 'finance' && eff.amount !== undefined) {
+    if (eff.amount < 0) {
+      const cost = Math.abs(eff.amount);
+      const fromBank = roundTHB(Math.min(Math.max(0, state.finance.bankBalanceTHB), cost));
+      const fromCash = roundTHB(cost - fromBank);
+      return {
+        ...state,
+        finance: {
+          ...state.finance,
+          bankBalanceTHB: roundTHB(state.finance.bankBalanceTHB - fromBank),
+          cashTHB: roundTHB(state.finance.cashTHB - fromCash),
+        },
+      };
+    }
     const newCash = roundTHB(state.finance.cashTHB + eff.amount);
     return {
       ...state,

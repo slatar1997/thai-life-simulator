@@ -156,6 +156,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [assetShopTab, setAssetShopTab] = useState<'real_estate' | 'vehicles' | 'insurance'>('real_estate');
   const [buyWithLoan, setBuyWithLoan] = useState(false);
   const [buyUsedCar, setBuyUsedCar] = useState(false);
+  const [careerSubTab, setCareerSubTab] = useState<'education' | 'jobs'>('education');
+  const [financeSubTab, setFinanceSubTab] = useState<'bank' | 'shop' | 'ledger'>('bank');
+  const [healthSubTab, setHealthSubTab] = useState<'medical' | 'hobbies' | 'travel'>('medical');
   const [selectedProvinceDraft, setSelectedProvince] = useState<string | null>(null);
   const currentThaiProvince = THAI_PROVINCES_77.some((p) => p.id === state.world.currentLocationId)
     ? state.world.currentLocationId
@@ -842,7 +845,33 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     const skills = Object.values(state.skills);
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCareerSubTab('education')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              careerSubTab === 'education'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            🎓 การศึกษา & ทักษะ
+          </button>
+          <button
+            type="button"
+            onClick={() => setCareerSubTab('jobs')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              careerSubTab === 'jobs'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            💼 อาชีพ & ใบอนุญาต ({OCCUPATIONS.length})
+          </button>
+        </div>
+
+        {careerSubTab === 'education' && (
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-bold text-rose-700 dark:text-rose-300">การศึกษา (เลือกสาย/คณะได้อย่างอิสระ)</h3>
@@ -1074,7 +1103,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             </div>
           )}
         </div>
+        )}
 
+        {careerSubTab === 'jobs' && (
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-bold text-rose-700 dark:text-rose-300">อาชีพและการทำงาน ({OCCUPATIONS.length} อาชีพ · {CAREER_GROUP_LIST.length} หมวดหมู่)</h3>
@@ -1569,6 +1600,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             )}
           </div>
         </div>
+        )}
       </div>
     );
   }
@@ -1615,7 +1647,30 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              ['bank', '🏦 บัญชี/สินเชื่อ'],
+              ['shop', '🏡 บ้าน/รถ/ประกัน'],
+              ['ledger', '📜 เดินบัญชี'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFinanceSubTab(id)}
+              className={`rounded-xl py-2 text-xs font-bold transition ${
+                financeSubTab === id
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
             <div className="text-xs text-slate-500">เงินสด</div>
@@ -1635,6 +1690,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           </div>
         </div>
 
+        {financeSubTab === 'bank' && (
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -1688,7 +1744,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           )}
         </div>
 
-        {age >= 18 && (
+        )}
+
+        {financeSubTab === 'shop' && (age >= 18 ? (
           <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-bold text-slate-700 dark:text-slate-200">🏡 ตลาดอสังหาฯ · ยานพาหนะ · ประกัน</div>
@@ -1913,8 +1971,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               </div>
             )}
           </div>
-        )}
+        ) : (
+          <p className="rounded-xl bg-slate-100 p-3 text-xs text-slate-500 dark:bg-slate-800">ต้องอายุ 18 ปีขึ้นไปจึงจะซื้ออสังหาฯ ยานพาหนะ หรือประกันได้</p>
+        ))}
 
+        {financeSubTab === 'ledger' && (
         <div>
           <h4 className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">บัญชีรายรับ-รายจ่ายล่าสุด</h4>
           <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
@@ -1932,6 +1993,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             )}
           </div>
         </div>
+        )}
       </div>
     );
   }
@@ -2032,13 +2094,37 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const exerciseActivityId =
     age < 3 ? 'act_infant_play_toys' : age < 12 ? 'act_child_play_friends' : 'act_adult_exercise_fitness';
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-1.5">
+        {(
+          [
+            ['medical', '🏥 สุขภาพ/รพ.'],
+            ['hobbies', '🎯 งานอดิเรก'],
+            ['travel', '✈️ ย้ายจังหวัด'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setHealthSubTab(id)}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              healthSubTab === id
+                ? 'bg-purple-600 text-white shadow-sm'
+                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {healthSubTab === 'hobbies' && (
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="font-bold text-rose-700 dark:text-rose-300">🎯 กิจกรรมและงานอดิเรกตามช่วงวัย ({eligibleActivities.length})</div>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {eligibleActivities.map((act) => {
             const costCash = act.gates.minCashTHB ?? 0;
-                        const disabled = state.finance.cashTHB < costCash;
+                        const disabled = state.finance.cashTHB + state.finance.bankBalanceTHB < costCash;
             return (
               <button
                 key={act.id}
@@ -2062,6 +2148,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           })}
         </div>
       </div>
+      )}
+
+      {healthSubTab === 'medical' && (
       <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2132,6 +2221,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         )}
       </div>
 
+      )}
+
+      {healthSubTab === 'travel' && (
       <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="font-semibold">ย้ายจังหวัดที่อยู่อาศัย (ค่าขนย้าย ฿12,000 · หักจากบัญชีก่อนเงินสด)</div>
         <div className="flex flex-wrap gap-2">
@@ -2179,6 +2271,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

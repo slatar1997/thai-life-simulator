@@ -323,7 +323,8 @@ export function applyWorldEventImpacts(state: GameState, market: Market, yearCE:
     finance: {
       ...state.finance,
       assets: nextAssets,
-      cashTHB: roundTHB(Math.max(0, state.finance.cashTHB - totalRepairCostTHB)),
+      bankBalanceTHB: roundTHB(Math.max(0, state.finance.bankBalanceTHB - Math.min(Math.max(0, state.finance.bankBalanceTHB), totalRepairCostTHB))),
+      cashTHB: roundTHB(Math.max(0, state.finance.cashTHB - Math.max(0, totalRepairCostTHB - Math.max(0, state.finance.bankBalanceTHB)))),
     },
   };
 }
