@@ -12,6 +12,7 @@ export interface SpecialRoleEvent {
   badgeTH: string;
   titleTH: string;
   descriptionTH: string;
+  isTurningPoint?: boolean;
   choices: SpecialRoleEventChoice[];
 }
 

@@ -32,6 +32,7 @@ import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
 import { rollSpecialRoleEvent, type SpecialRoleEvent } from './specialRoleEvents.ts';
+import { rollTurningPointEvent } from './turningPointEvents.ts';
 import { MafiaPanel, MonasticPanel, PoliticsPanel, PrisonPanel } from './GddExtraPanels.tsx';
 import { EmpirePanel, MarketPanel, TaxAndLaunderPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
 import { addToBank, getUltimateData, MAFIA_RANKS, MONASTIC_RANKS, POLITICS_OFFICES, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
@@ -209,10 +210,13 @@ export function ThaiLifeApp() {
     }
     if (res.status === 'awaiting_event_choice' && res.activeEvent) {
       setActiveEvent(res.activeEvent);
+      const tpEv = rollTurningPointEvent(tickedState);
+      if (tpEv) setSpecialRoleEvent(tpEv);
     } else if (!res.ok) {
       setNotice(`ไม่สามารถดำเนินรอบปีได้ (${res.errorCode ?? 'UNKNOWN'})`);
     } else {
-      const roleEv = rollSpecialRoleEvent(tickedState);
+      const tpEv = rollTurningPointEvent(tickedState);
+      const roleEv = tpEv ?? rollSpecialRoleEvent(tickedState);
       if (roleEv) setSpecialRoleEvent(roleEv);
     }
   };
@@ -1079,11 +1083,23 @@ export function ThaiLifeApp() {
         </div>
 
         {specialRoleEvent && !activeEvent && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
-            <div role="dialog" aria-label={specialRoleEvent.titleTH} className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900">
-              <div className="bg-gradient-to-r from-indigo-600 to-rose-600 px-4 py-3 text-white">
-                <div className="text-[11px] font-semibold text-white/90">{specialRoleEvent.badgeTH}</div>
-                <h2 className="text-sm font-bold">{specialRoleEvent.titleTH}</h2>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]">
+            <div
+              role="dialog"
+              aria-label={specialRoleEvent.titleTH}
+              className={`w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900 ${
+                specialRoleEvent.isTurningPoint ? 'ring-2 ring-amber-400/90' : ''
+              }`}
+            >
+              <div
+                className={`px-4 py-3 text-white ${
+                  specialRoleEvent.isTurningPoint
+                    ? 'bg-gradient-to-r from-amber-500 via-rose-600 to-purple-700'
+                    : 'bg-gradient-to-r from-indigo-600 to-rose-600'
+                }`}
+              >
+                <div className="text-[11px] font-bold tracking-wide text-white/95">{specialRoleEvent.badgeTH}</div>
+                <h2 className="text-sm font-extrabold">{specialRoleEvent.titleTH}</h2>
               </div>
               <div className="space-y-3 p-4 text-xs text-slate-700 dark:text-slate-200">
                 <p className="leading-relaxed">{specialRoleEvent.descriptionTH}</p>

@@ -29,52 +29,69 @@ export function EducationChoiceModal({
   const hasLoanOption = prompt.options.some((o) => o.supportsLoan);
   const isUniversityMilestone =
     prompt.milestoneId === 'higher_education' || prompt.milestoneId === 'graduate_master';
+  const hasVocationalOption = useMemo(
+    () =>
+      prompt.options.some((opt) => {
+        const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
+        return prog != null && prog.level !== 'bachelor' && prog.level !== 'master' && prog.level !== 'doctorate';
+      }),
+    [prompt.options],
+  );
 
   const [funding, setFunding] = useState<TuitionFundingMode>('family');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [uniTier, setUniTier] = useState<UniversityTierId | 'all'>('all');
+  const [uniTier, setUniTier] = useState<UniversityTierId | 'all' | 'vocational'>('all');
   const [selectedUniId, setSelectedUniId] = useState<string>('uni_cu');
 
-  const selectedUni = isUniversityMilestone ? THAI_UNIVERSITY_BY_ID.get(selectedUniId) : undefined;
+  const isVocationalMode = isUniversityMilestone && uniTier === 'vocational';
+  const selectedUni = isUniversityMilestone && !isVocationalMode ? THAI_UNIVERSITY_BY_ID.get(selectedUniId) : undefined;
   const visibleUniversities = useMemo(
-    () => (uniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === uniTier)),
+    () => (uniTier === 'all' || uniTier === 'vocational' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === uniTier)),
     [uniTier],
   );
 
+  // ขั้นตอน 1: กรองตามมหาวิทยาลัยที่เลือกก่อน (เฉพาะ ป.ตรี / ป.โท / ป.เอก ที่เปิดสอนจริง หรือเฉพาะสายอาชีวะ)
+  const scopedOptions = useMemo(() => {
+    if (!isUniversityMilestone) return prompt.options;
+    if (isVocationalMode) {
+      return prompt.options.filter((opt) => {
+        const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
+        return prog != null && prog.level !== 'bachelor' && prog.level !== 'master' && prog.level !== 'doctorate';
+      });
+    }
+    if (!selectedUni) return prompt.options;
+    return prompt.options.filter((opt) => {
+      const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
+      if (!prog) return false;
+      if (prog.level !== 'bachelor' && prog.level !== 'master' && prog.level !== 'doctorate') return false;
+      return prog.majorId != null && selectedUni.majors.includes(prog.majorId);
+    });
+  }, [prompt.options, isUniversityMilestone, isVocationalMode, selectedUni]);
+
   const categories = useMemo(() => {
     const seen = new Map<string, { id: string; label: string; count: number }>();
-    for (const opt of prompt.options) {
+    for (const opt of scopedOptions) {
       if (!opt.categoryId || !opt.categoryLabelTH) continue;
       const prev = seen.get(opt.categoryId);
       if (prev) prev.count += 1;
       else seen.set(opt.categoryId, { id: opt.categoryId, label: opt.categoryLabelTH, count: 1 });
     }
     return [...seen.values()];
-  }, [prompt.options]);
+  }, [scopedOptions]);
+
+  const effectiveCategory = selectedCategory !== 'all' && categories.some((c) => c.id === selectedCategory) ? selectedCategory : 'all';
 
   const filteredOptions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return prompt.options.filter((opt) => {
-      if (selectedCategory !== 'all' && opt.categoryId !== selectedCategory) return false;
+    return scopedOptions.filter((opt) => {
+      if (effectiveCategory !== 'all' && opt.categoryId !== effectiveCategory) return false;
       if (q && !`${opt.labelTH} ${opt.descriptionTH} ${opt.categoryLabelTH ?? ''}`.toLowerCase().includes(q)) {
         return false;
       }
-      // กรองเฉพาะคณะที่เปิดสอนจริงในมหาวิทยาลัยที่เลือก (ไม่กรองสายอาชีวะ ปวส.)
-      if (isUniversityMilestone && selectedUni) {
-        const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
-        if (
-          prog &&
-          (prog.level === 'bachelor' || prog.level === 'master' || prog.level === 'doctorate') &&
-          prog.majorId &&
-          !selectedUni.majors.includes(prog.majorId)
-        ) {
-          return false;
-        }
-      }
       return true;
     });
-  }, [prompt.options, selectedCategory, searchQuery, isUniversityMilestone, selectedUni]);
+  }, [scopedOptions, effectiveCategory, searchQuery]);
 
   return (
     <div
@@ -91,16 +108,21 @@ export function EducationChoiceModal({
           <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{prompt.subtitleTH}</p>
         </div>
 
-        {/* เลือกมหาวิทยาลัยไทย (เฉพาะ ป.ตรี / ป.โท ไม่บังคับสายอาชีวะ) */}
+        {/* เลือกมหาวิทยาลัยไทย (แสดงเฉพาะคณะ ป.ตรี/โท/เอก ที่เปิดสอนจริง · หรือสลับไปสายอาชีวะ ปวส.) */}
         {isUniversityMilestone && (
           <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs dark:border-indigo-800 dark:bg-indigo-950/30">
             <div className="font-bold text-indigo-800 dark:text-indigo-200">
-              🏛️ เลือกมหาวิทยาลัย (แสดงเฉพาะคณะที่เปิดสอนจริง · ปวส. ไม่ต้องเลือก)
+              {isVocationalMode
+                ? '🔧 สายอาชีวะ (ปวส.) — ไม่ต้องเลือกมหาวิทยาลัย'
+                : '🏛️ เลือกมหาวิทยาลัย (แสดงเฉพาะ ป.ตรี/โท/เอก ที่คณะเปิดสอนจริง)'}
             </div>
             <div className="flex flex-wrap gap-1">
               <button
                 type="button"
-                onClick={() => setUniTier('all')}
+                onClick={() => {
+                  setUniTier('all');
+                  setSelectedCategory('all');
+                }}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                   uniTier === 'all' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
@@ -113,6 +135,7 @@ export function EducationChoiceModal({
                   type="button"
                   onClick={() => {
                     setUniTier(tierId);
+                    setSelectedCategory('all');
                     const first = THAI_UNIVERSITIES.find((u) => u.tier === tierId);
                     if (first) setSelectedUniId(first.id);
                   }}
@@ -123,19 +146,38 @@ export function EducationChoiceModal({
                   {label}
                 </button>
               ))}
+              {hasVocationalOption && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUniTier('vocational');
+                    setSelectedCategory('all');
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    uniTier === 'vocational' ? 'bg-amber-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  🔧 สายอาชีวะ (ปวส.)
+                </button>
+              )}
             </div>
-            <select
-              aria-label="เลือกมหาวิทยาลัย"
-              value={selectedUniId}
-              onChange={(e) => setSelectedUniId(e.target.value)}
-              className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
-            >
-              {visibleUniversities.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
-                </option>
-              ))}
-            </select>
+            {!isVocationalMode && (
+              <select
+                aria-label="เลือกมหาวิทยาลัย"
+                value={selectedUniId}
+                onChange={(e) => {
+                  setSelectedUniId(e.target.value);
+                  setSelectedCategory('all');
+                }}
+                className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
+              >
+                {visibleUniversities.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         )}
 

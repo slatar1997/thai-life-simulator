@@ -149,7 +149,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
   const [eduFunding, setEduFunding] = useState<'family' | 'loan_scholarship' | 'self'>('family');
   const [eduCategory, setEduCategory] = useState<string>('all');
   const [eduSearch, setEduSearch] = useState('');
-  const [eduUniTier, setEduUniTier] = useState<UniversityTierId | 'all'>('all');
+  const [eduUniTier, setEduUniTier] = useState<UniversityTierId | 'all' | 'vocational'>('all');
   const [eduUniId, setEduUniId] = useState<string>('uni_cu');
   const [showTransferPicker, setShowTransferPicker] = useState(false);
   const [careerGroup, setCareerGroup] = useState<'all' | CareerGroupId>('all');
@@ -828,8 +828,28 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
         })
       : [];
 
+    const hasUniEligiblePrograms = eligiblePrograms.some(
+      (p) => p.level === 'bachelor' || p.level === 'master' || p.level === 'doctorate',
+    );
+    const hasNonUniEligiblePrograms = eligiblePrograms.some(
+      (p) => p.level !== 'bachelor' && p.level !== 'master' && p.level !== 'doctorate',
+    );
+    const isEduVocationalMode = hasUniEligiblePrograms && hasNonUniEligiblePrograms && eduUniTier === 'vocational';
+    const pickedUni = hasUniEligiblePrograms && !isEduVocationalMode ? THAI_UNIVERSITY_BY_ID.get(eduUniId) : undefined;
+
+    const scopedEligiblePrograms = eligiblePrograms.filter((p) => {
+      if (!hasUniEligiblePrograms) return true;
+      const isUniProg = p.level === 'bachelor' || p.level === 'master' || p.level === 'doctorate';
+      if (isEduVocationalMode) return !isUniProg;
+      if (!isUniProg) return false;
+      if (pickedUni) {
+        return p.majorId != null && pickedUni.majors.includes(p.majorId);
+      }
+      return true;
+    });
+
     const eduCategoriesMap = new Map<string, { id: string; label: string; count: number }>();
-    for (const p of eligiblePrograms) {
+    for (const p of scopedEligiblePrograms) {
       const catId = getEducationProgramCategory(p);
       const prev = eduCategoriesMap.get(catId);
       if (prev) prev.count += 1;
@@ -839,12 +859,8 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     const activeEduCat =
       eduCategory !== 'all' && eduCategoriesMap.has(eduCategory) ? eduCategory : 'all';
     const eduQuery = eduSearch.trim().toLowerCase();
-    const filteredEduPrograms = eligiblePrograms.filter((p) => {
+    const filteredEduPrograms = scopedEligiblePrograms.filter((p) => {
       if (activeEduCat !== 'all' && getEducationProgramCategory(p) !== activeEduCat) return false;
-      if (p.level === 'bachelor' || p.level === 'master' || p.level === 'doctorate') {
-        const pickedUni = THAI_UNIVERSITY_BY_ID.get(eduUniId);
-        if (pickedUni && p.majorId && !pickedUni.majors.includes(p.majorId)) return false;
-      }
       if (eduQuery) {
         const skillsText = p.primarySkillGains
           .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
@@ -1080,15 +1096,20 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                   </div>
                 )}
 
-                {eligiblePrograms.some((ep) => ep.level === 'bachelor' || ep.level === 'master' || ep.level === 'doctorate') && (
+                {hasUniEligiblePrograms && (
                   <div className="space-y-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-xs dark:border-indigo-800 dark:bg-indigo-950/30">
                     <div className="font-bold text-indigo-800 dark:text-indigo-200">
-                      🏛️ เลือกมหาวิทยาลัย (ป.ตรี / ป.โท / ป.เอก · สายอาชีวะไม่ต้องเลือก)
+                      {isEduVocationalMode
+                        ? '🔧 สายอาชีวะ/มัธยม (ไม่ต้องเลือกมหาวิทยาลัย)'
+                        : '🏛️ เลือกมหาวิทยาลัย (แสดงเฉพาะ ป.ตรี / ป.โท / ป.เอก ที่คณะเปิดสอนจริง)'}
                     </div>
                     <div className="flex flex-wrap gap-1">
                       <button
                         type="button"
-                        onClick={() => setEduUniTier('all')}
+                        onClick={() => {
+                          setEduUniTier('all');
+                          setEduCategory('all');
+                        }}
                         className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           eduUniTier === 'all' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         }`}
@@ -1101,6 +1122,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           type="button"
                           onClick={() => {
                             setEduUniTier(tid);
+                            setEduCategory('all');
                             const first = THAI_UNIVERSITIES.find((u) => u.tier === tid);
                             if (first) setEduUniId(first.id);
                           }}
@@ -1111,22 +1133,41 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                           {lbl}
                         </button>
                       ))}
+                      {hasNonUniEligiblePrograms && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEduUniTier('vocational');
+                            setEduCategory('all');
+                          }}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            eduUniTier === 'vocational' ? 'bg-amber-600 text-white' : 'bg-white text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          🔧 สายอาชีวะ/อื่นๆ
+                        </button>
+                      )}
                     </div>
-                    <select
-                      aria-label="เลือกมหาวิทยาลัยที่ต้องการสมัคร"
-                      value={eduUniId}
-                      onChange={(e) => setEduUniId(e.target.value)}
-                      className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
-                    >
-                      {(eduUniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === eduUniTier)).map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
-                        </option>
-                      ))}
-                    </select>
+                    {!isEduVocationalMode && (
+                      <select
+                        aria-label="เลือกมหาวิทยาลัยที่ต้องการสมัคร"
+                        value={eduUniId}
+                        onChange={(e) => {
+                          setEduUniId(e.target.value);
+                          setEduCategory('all');
+                        }}
+                        className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
+                      >
+                        {(eduUniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === eduUniTier)).map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 )}
-                {eligiblePrograms.length > 5 && (
+                {scopedEligiblePrograms.length > 5 && (
                   <input
                     type="search"
                     value={eduSearch}
@@ -1138,6 +1179,9 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
 
                 <div className="grid max-h-60 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
                   {filteredEduPrograms.map((prog) => {
+                    const isUniProg = prog.level === 'bachelor' || prog.level === 'master' || prog.level === 'doctorate';
+                    const effectiveTuition =
+                      isUniProg && pickedUni ? Math.round(prog.tuitionPerTermTHB * pickedUni.tuitionMultiplier) : prog.tuitionPerTermTHB;
                     const skillNames = prog.primarySkillGains
                       .map((s) => SKILL_META_BY_CODE.get(s.skillCode)?.nameTH ?? s.skillCode)
                       .join(', ');
@@ -1153,6 +1197,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                             applyScholarship: eduFunding === 'loan_scholarship',
                             useStudentLoan: eduFunding === 'loan_scholarship',
                             isTransfer: isTransferMode,
+                            universityId: isUniProg && pickedUni ? pickedUni.id : undefined,
                           });
                         }}
                         className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-left text-xs transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60"
@@ -1160,11 +1205,18 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <div className="flex items-start justify-between gap-1 font-semibold text-slate-900 dark:text-white">
                           <span className="leading-snug">{prog.nameTH}</span>
                           <span className="shrink-0 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            {prog.tuitionPerTermTHB === 0 ? 'ฟรี' : `฿${prog.tuitionPerTermTHB.toLocaleString()}`}
+                            {effectiveTuition === 0 ? 'ฟรี' : `฿${effectiveTuition.toLocaleString()}`}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[10px] text-slate-600 dark:text-slate-400">
-                          {prog.durationYears} ปี{skillNames ? ` · ${skillNames}` : ''}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400">
+                          {isUniProg && pickedUni && (
+                            <span className="rounded bg-indigo-100 px-1 py-0.5 font-bold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
+                              🏛️ {pickedUni.shortTH}
+                            </span>
+                          )}
+                          <span>
+                            {prog.durationYears} ปี{skillNames ? ` · ${skillNames}` : ''}
+                          </span>
                         </div>
                       </button>
                     );
