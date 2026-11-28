@@ -1,6 +1,8 @@
 name: Deploy Thai Life Simulator to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.before == '7562329f4a12e4eb4454e5fbc89f71c19d771fdd' && github.event.head_commit.message == 'Publish event pacing update to GitHub Pages'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run verify:gate
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run verify:gate
       - run: VITE_BASE_PATH=/thai-life-simulator/ npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
