@@ -31,8 +31,9 @@ import { EducationChoiceModal, type TuitionFundingMode } from './EducationChoice
 import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
+import { MafiaPanel, MonasticPanel, PoliticsPanel, PrisonPanel } from './GddExtraPanels.tsx';
 import { EmpirePanel, MarketPanel, TaxAndLaunderPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
-import { addToBank, getUltimateData, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
+import { addToBank, getUltimateData, MAFIA_RANKS, MONASTIC_RANKS, POLITICS_OFFICES, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
 
 const STAGE_TH: Record<string, string> = {
   infant: 'วัยทารก',
@@ -42,7 +43,7 @@ const STAGE_TH: Record<string, string> = {
   senior: 'วัยผู้สูงอายุ',
 };
 
-type SheetView = TabId | 'market' | 'tax_launder' | 'empire' | 'heirlooms' | 'ultimate_act' | 'challenges';
+type SheetView = TabId | 'prison' | 'mafia' | 'politics' | 'monastic' | 'market' | 'tax_launder' | 'empire' | 'heirlooms' | 'ultimate_act' | 'challenges';
 
 function getBarColor(v: number): string {
   if (v >= 65) return 'bg-emerald-500';
@@ -54,6 +55,14 @@ function getSheetHeaderStyle(view: SheetView): { title: string; icon: string; gr
   switch (view) {
     case 'career':
       return { title: 'เรียน/อาชีพ', icon: '💼', gradient: 'from-sky-600 to-blue-700' };
+    case 'prison':
+      return { title: 'เรือนจำ (Prison)', icon: '⛓️', gradient: 'from-orange-600 to-red-700' };
+    case 'mafia':
+      return { title: 'โลกใต้ดิน & แก๊งมาเฟีย', icon: '🎩', gradient: 'from-slate-800 to-rose-900' };
+    case 'politics':
+      return { title: 'การเมืองและบริหารประเทศ', icon: '🏛️', gradient: 'from-sky-700 to-indigo-800' };
+    case 'monastic':
+      return { title: 'เส้นทางธรรม & บวชเรียน', icon: '🙏', gradient: 'from-amber-600 to-orange-600' };
     case 'finance':
       return { title: 'การเงินและทรัพย์สิน', icon: '💰', gradient: 'from-emerald-600 to-teal-700' };
     case 'market':
@@ -451,6 +460,7 @@ export function ThaiLifeApp() {
   ];
 
   const sheetMeta = getSheetHeaderStyle(sheetView);
+  const isCareerGroup = sheetView === 'career' || sheetView === 'politics' || sheetView === 'mafia' || sheetView === 'monastic' || sheetView === 'prison';
   const isFinanceGroup = sheetView === 'finance' || sheetView === 'market' || sheetView === 'tax_launder' || sheetView === 'empire' || sheetView === 'heirlooms';
   const isActivityGroup = sheetView === 'ultimate_act' || sheetView === 'health' || sheetView === 'ventures' || sheetView === 'challenges';
 
@@ -550,7 +560,27 @@ export function ThaiLifeApp() {
             {/* Dynamic Status Badges */}
             <div className="mt-2 flex flex-wrap gap-1 empty:hidden">
               {state.law.isIncarcerated && (
-                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-semibold text-white">⛓️ ถูกคุมขัง</span>
+                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  ⛓️ คุก {ultData.prisonYearsLeft > 0 ? `${ultData.prisonYearsLeft} ปี` : ''}
+                </span>
+              )}
+              {ultData.escapedPrison && (
+                <span className="rounded-full bg-red-900 px-2 py-0.5 text-[10px] font-semibold text-white">🚨 หนีคุก</span>
+              )}
+              {ultData.politics.officeIndex >= 0 && (
+                <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  🏛️ {POLITICS_OFFICES[ultData.politics.officeIndex]?.titleTH}
+                </span>
+              )}
+              {ultData.mafia.active && (
+                <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  🎩 {MAFIA_RANKS[ultData.mafia.rankIndex]}
+                </span>
+              )}
+              {ultData.monastic.isOrdained && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-900">
+                  🙏 {MONASTIC_RANKS[ultData.monastic.rankIndex]} ({ultData.monastic.vassa} พรรษา)
+                </span>
               )}
               {activeDiseases.length > 0 && (
                 <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white">
@@ -663,13 +693,13 @@ export function ThaiLifeApp() {
           <nav className="relative z-20 grid shrink-0 grid-cols-5 items-end border-t border-slate-200 bg-slate-100 px-2 pb-2 pt-1.5 dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
-              onClick={() => setSheetView('career')}
+              onClick={() => setSheetView(state.law.isIncarcerated ? 'prison' : 'career')}
               className="flex flex-col items-center justify-center py-1 text-slate-600 transition hover:text-sky-600 dark:text-slate-300"
             >
               <span className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base shadow-sm dark:bg-[#1a1e26]">
-                {age < 18 ? '🎓' : '💼'}
+                {state.law.isIncarcerated ? '⛓️' : age < 18 ? '🎓' : '💼'}
               </span>
-              <span className="max-w-full truncate text-[10px] font-medium">เรียน/อาชีพ</span>
+              <span className="max-w-full truncate text-[10px] font-medium">{state.law.isIncarcerated ? 'เรือนจำ' : 'เรียน/อาชีพ'}</span>
             </button>
 
             <button
@@ -759,6 +789,34 @@ export function ThaiLifeApp() {
                   </button>
                 </div>
 
+                {isCareerGroup && (
+                  <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                    {(
+                      [
+                        ...(state.law.isIncarcerated ? ([['prison', '⛓️ เรือนจำ']] as const) : []),
+                        ['career', '💼 เรียน/อาชีพ'],
+                        ['politics', '🏛️ การเมือง/นายกฯ'],
+                        ['mafia', '🎩 มาเฟีย/ใต้ดิน'],
+                        ['monastic', '🙏 บวช/เส้นทางธรรม'],
+                        ...(!state.law.isIncarcerated ? ([['prison', '⛓️ ประวัติคุก']] as const) : []),
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSheetView(id)}
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          sheetView === id
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'bg-white text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {isFinanceGroup && (
                   <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
                     {(
@@ -813,7 +871,15 @@ export function ThaiLifeApp() {
                 )}
 
                 <div className="flex-1 overflow-y-auto p-3.5">
-                  {sheetView === 'market' ? (
+                  {sheetView === 'prison' ? (
+                    <PrisonPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'mafia' ? (
+                    <MafiaPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'politics' ? (
+                    <PoliticsPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'monastic' ? (
+                    <MonasticPanel state={state} onUpdateState={handleUltimateUpdate} />
+                  ) : sheetView === 'market' ? (
                     <MarketPanel state={state} onUpdateState={handleUltimateUpdate} />
                   ) : sheetView === 'tax_launder' ? (
                     <TaxAndLaunderPanel state={state} onUpdateState={handleUltimateUpdate} />

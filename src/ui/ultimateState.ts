@@ -79,6 +79,25 @@ export interface HeirloomRecord {
   foundYearCE: number;
 }
 
+export interface MafiaState {
+  active: boolean;
+  gangNameTH: string;
+  rankIndex: number; // 0..4
+  notoriety: number; // 0..100
+}
+
+export interface PoliticsState {
+  officeIndex: number; // -1 none, 0 ส.ท./ส.จ., 1 ส.ส., 2 รัฐมนตรี, 3 นายกรัฐมนตรี
+  approval: number; // 0..100
+  termsServed: number;
+}
+
+export interface MonasticState {
+  isOrdained: boolean;
+  vassa: number; // จำนวนพรรษา
+  rankIndex: number; // 0..4
+}
+
 export interface UltimateData {
   marketPrices: Record<string, number>;
   portfolio: Record<string, number>; // assetId -> units
@@ -91,7 +110,35 @@ export interface UltimateData {
   martialBelt: number;
   heirlooms: HeirloomRecord[];
   heirloomLastYearCE: number | null;
+  prisonYearsLeft: number;
+  escapedPrison: boolean;
+  mafia: MafiaState;
+  politics: PoliticsState;
+  monastic: MonasticState;
 }
+
+export const MAFIA_RANKS = [
+  'ลูกน้องหน้าใหม่ (Associate)',
+  'คนเดินงาน (Soldier)',
+  'หัวหน้าสาย (Capo)',
+  'รองหัวหน้าแก๊ง (Underboss)',
+  'เจ้าพ่อมาเฟีย (Godfather)',
+] as const;
+
+export const POLITICS_OFFICES = [
+  { titleTH: 'สมาชิกสภาท้องถิ่น (ส.ท./ส.จ.)', campaignCostTHB: 150_000, salaryTHB: 360_000, minAge: 25 },
+  { titleTH: 'สมาชิกสภาผู้แทนราษฎร (ส.ส.)', campaignCostTHB: 1_500_000, salaryTHB: 1_360_000, minAge: 25 },
+  { titleTH: 'รัฐมนตรีว่าการกระทรวง', campaignCostTHB: 5_000_000, salaryTHB: 1_800_000, minAge: 35 },
+  { titleTH: 'นายกรัฐมนตรี', campaignCostTHB: 15_000_000, salaryTHB: 2_400_000, minAge: 35 },
+] as const;
+
+export const MONASTIC_RANKS = [
+  'พระนวกะ (พระบวชใหม่)',
+  'พระมหาเปรียญ',
+  'เจ้าอาวาส',
+  'เจ้าคณะจังหวัด',
+  'สมเด็จพระราชาคณะ',
+] as const;
 
 export function getDefaultUltimateData(): UltimateData {
   const marketPrices: Record<string, number> = {};
@@ -108,6 +155,11 @@ export function getDefaultUltimateData(): UltimateData {
     martialBelt: 0,
     heirlooms: [],
     heirloomLastYearCE: null,
+    prisonYearsLeft: 0,
+    escapedPrison: false,
+    mafia: { active: false, gangNameTH: '', rankIndex: 0, notoriety: 0 },
+    politics: { officeIndex: -1, approval: 50, termsServed: 0 },
+    monastic: { isOrdained: false, vassa: 0, rankIndex: 0 },
   };
 }
 
@@ -127,10 +179,20 @@ export function getUltimateData(state: GameState): UltimateData {
     martialBelt: typeof raw.martialBelt === 'number' ? raw.martialBelt : 0,
     heirlooms: Array.isArray(raw.heirlooms) ? [...raw.heirlooms] : [],
     heirloomLastYearCE: typeof raw.heirloomLastYearCE === 'number' ? raw.heirloomLastYearCE : null,
+    prisonYearsLeft: typeof raw.prisonYearsLeft === 'number' ? raw.prisonYearsLeft : 0,
+    escapedPrison: Boolean(raw.escapedPrison),
+    mafia: raw.mafia ? { ...def.mafia, ...raw.mafia } : def.mafia,
+    politics: raw.politics ? { ...def.politics, ...raw.politics } : def.politics,
+    monastic: raw.monastic ? { ...def.monastic, ...raw.monastic } : def.monastic,
   };
 }
 
-export function withUltimateData(state: GameState, data: UltimateData, logTextTH?: string, category: 'finance' | 'meta' | 'activity' | 'health' | 'law' = 'meta'): GameState {
+export function withUltimateData(
+  state: GameState,
+  data: UltimateData,
+  logTextTH?: string,
+  category: 'finance' | 'meta' | 'activity' | 'health' | 'law' | 'career' | 'education' = 'meta',
+): GameState {
   const prot = state.people[state.protagonistId];
   return {
     ...state,
@@ -226,15 +288,68 @@ export function processUltimateAnnualTick(state: GameState): GameState {
     passiveIncome += rev;
     notes.push(`รายได้โซเชียล +฿${rev.toLocaleString()}`);
   }
+  if (data.mafia.active && !state.law.isIncarcerated) {
+    const rev = (data.mafia.rankIndex + 1) * 450_000;
+    passiveIncome += rev;
+    notes.push(`ส่วนแบ่งแก๊งมาเฟีย +฿${rev.toLocaleString()}`);
+  }
+  if (data.politics.officeIndex >= 0 && !state.law.isIncarcerated) {
+    const office = POLITICS_OFFICES[data.politics.officeIndex];
+    if (office) {
+      passiveIncome += office.salaryTHB;
+      notes.push(`เงินเดือน${office.titleTH} +฿${office.salaryTHB.toLocaleString()}`);
+    }
+  }
 
-  const nextData: UltimateData = { ...data, marketPrices: nextPrices };
   let nextState = state;
+  let nextPrisonYears = data.prisonYearsLeft;
+  if (state.law.isIncarcerated) {
+    const curYears = nextPrisonYears > 0 ? nextPrisonYears : 3;
+    nextPrisonYears = Math.max(0, curYears - 1);
+    if (nextPrisonYears === 0) {
+      nextState = {
+        ...nextState,
+        law: { ...nextState.law, isIncarcerated: false },
+      };
+      notes.push('พ้นโทษออกจากเรือนจำแล้ว!');
+    }
+  }
+
+  const nextMonastic = data.monastic.isOrdained
+    ? { ...data.monastic, vassa: data.monastic.vassa + 1 }
+    : data.monastic;
+  if (nextMonastic.isOrdained) {
+    const p = nextState.people[nextState.protagonistId];
+    if (p) {
+      nextState = {
+        ...nextState,
+        people: {
+          ...nextState.people,
+          [p.id]: {
+            ...p,
+            secondaryStats: {
+              ...p.secondaryStats,
+              conduct: Math.min(100, p.secondaryStats.conduct + 4),
+              stress: Math.max(0, p.secondaryStats.stress - 8),
+            },
+          },
+        },
+      };
+    }
+  }
+
+  const nextData: UltimateData = {
+    ...data,
+    marketPrices: nextPrices,
+    prisonYearsLeft: nextPrisonYears,
+    monastic: nextMonastic,
+  };
   if (passiveIncome > 0) {
     nextState = addToBank(nextState, passiveIncome);
   }
   const summary =
     notes.length > 0
-      ? `💼 รายได้พิเศษประจำปีเข้าบัญชีรวม ฿${passiveIncome.toLocaleString()} (${notes.join(' · ')})`
+      ? `💼 สรุปรายปีพิเศษ: ${passiveIncome > 0 ? `รายได้รวม ฿${passiveIncome.toLocaleString()} · ` : ''}${notes.join(' · ')}`
       : undefined;
   return withUltimateData(nextState, nextData, summary, 'finance');
 }

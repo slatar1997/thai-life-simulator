@@ -1,5 +1,6 @@
 import type { GameState } from '../domain/index.ts';
 import { computeNetWorth } from '../engine/finance/index.ts';
+import { getUltimateData } from './ultimateState.ts';
 
 export interface HeirloomItem {
   id: string;
@@ -42,6 +43,11 @@ export function calculateRibbon(state: GameState): RibbonInfo {
   const kidsCount = prot?.childIds.length ?? 0;
   const crimes = state.law.criminalRecordCodes.length;
 
+  const ult = getUltimateData(state);
+  if (ult.mafia.active && ult.mafia.rankIndex >= 4) return { name: 'Mafia Boss (เจ้าพ่อมาเฟีย)', icon: '🎩', desc: 'ผู้ยิ่งใหญ่แห่งโลกใต้ดิน' };
+  if (ult.politics.officeIndex >= 3) return { name: 'Prime Minister (นายกรัฐมนตรี)', icon: '🏛️', desc: 'ผู้นำสูงสุดผู้บริหารประเทศ' };
+  if (ult.escapedPrison) return { name: 'Houdini (จอมแหกคุก)', icon: '🗝️', desc: 'ไม่มีกรงขังใดกักขังคุณไว้ได้' };
+  if (ult.monastic.isOrdained && ult.monastic.rankIndex >= 2) return { name: 'Enlightened (ผู้ทรงศีล)', icon: '🙏', desc: 'อุทิศชีวิตบนเส้นทางธรรมอย่างสงบงาม' };
   if (nw >= 1_000_000_000) return { name: 'Billionaire (มหาเศรษฐีพันล้าน)', icon: '🌌', desc: 'ความมั่งคั่งระดับตำนาน' };
   if (nw >= 100_000_000) return { name: 'Loaded (มหาเศรษฐีร้อยล้าน)', icon: '💎', desc: 'ร่ำรวยจนใช้ทั้งชาติก็ไม่หมด' };
   if (nw >= 15_000_000) return { name: 'Rich (คนรวย)', icon: '💰', desc: 'สร้างฐานะได้อย่างมั่งคั่งมั่นคง' };
