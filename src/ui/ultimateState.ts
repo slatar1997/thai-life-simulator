@@ -71,6 +71,14 @@ export interface ZooAnimalOwned {
   icon: string;
 }
 
+export interface HeirloomRecord {
+  id: string;
+  nameTH: string;
+  icon: string;
+  valueTHB: number;
+  foundYearCE: number;
+}
+
 export interface UltimateData {
   marketPrices: Record<string, number>;
   portfolio: Record<string, number>; // assetId -> units
@@ -81,6 +89,8 @@ export interface UltimateData {
   casino: { active: boolean; nameTH: string; edge: number };
   social: { instagram: number; tiktok: number; youtube: number };
   martialBelt: number;
+  heirlooms: HeirloomRecord[];
+  heirloomLastYearCE: number | null;
 }
 
 export function getDefaultUltimateData(): UltimateData {
@@ -96,6 +106,8 @@ export function getDefaultUltimateData(): UltimateData {
     casino: { active: false, nameTH: '', edge: 5 },
     social: { instagram: 0, tiktok: 0, youtube: 0 },
     martialBelt: 0,
+    heirlooms: [],
+    heirloomLastYearCE: null,
   };
 }
 
@@ -113,6 +125,8 @@ export function getUltimateData(state: GameState): UltimateData {
     casino: raw.casino ? { ...def.casino, ...raw.casino } : def.casino,
     social: raw.social ? { ...def.social, ...raw.social } : def.social,
     martialBelt: typeof raw.martialBelt === 'number' ? raw.martialBelt : 0,
+    heirlooms: Array.isArray(raw.heirlooms) ? [...raw.heirlooms] : [],
+    heirloomLastYearCE: typeof raw.heirloomLastYearCE === 'number' ? raw.heirloomLastYearCE : null,
   };
 }
 

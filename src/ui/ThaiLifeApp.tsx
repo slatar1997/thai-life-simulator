@@ -32,7 +32,7 @@ import { EventModal } from './EventModal.tsx';
 import { MinigameModal } from './MinigameModal.tsx';
 import { NewLifeModal } from './NewLifeModal.tsx';
 import { EmpirePanel, MarketPanel, UltimateActivitiesPanel } from './UltimatePanels.tsx';
-import { processUltimateAnnualTick } from './ultimateState.ts';
+import { addToBank, getUltimateData, processUltimateAnnualTick, withUltimateData } from './ultimateState.ts';
 
 const STAGE_TH: Record<string, string> = {
   infant: 'วัยทารก',
@@ -97,8 +97,9 @@ export function ThaiLifeApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dismissedEduIds, setDismissedEduIds] = useState<Set<string>>(() => new Set());
   const [eduModalError, setEduModalError] = useState<string | null>(null);
-  const [heirlooms, setHeirlooms] = useState<HeirloomItem[]>([]);
-  const [heirloomLastYearCE, setHeirloomLastYearCE] = useState<number | null>(null);
+  const ultData = getUltimateData(state);
+  const heirlooms: HeirloomItem[] = ultData.heirlooms;
+  const heirloomLastYearCE = ultData.heirloomLastYearCE;
 
   const prot = state.people[state.protagonistId];
   const currentLoc = getLocationById(state.world.currentLocationId);
@@ -262,54 +263,18 @@ export function ThaiLifeApp() {
       ...picked,
       foundYearCE: state.meta.calendarYearCE,
     };
-    setHeirlooms((prev) => [item, ...prev]);
-    setHeirloomLastYearCE(state.meta.calendarYearCE);
-    setState((prev) => ({
-      ...prev,
-      dynasty: {
-        ...prev.dynasty,
-        lifeLog: [
-          ...prev.dynasty.lifeLog,
-          {
-            id: `log_hl_${Date.now()}`,
-            yearCE: prev.meta.calendarYearCE,
-            subMonth: prev.meta.subMonth,
-            age,
-            category: 'meta',
-            textTH: `🎁 เปิดกล่องสุ่มของเก่าได้ ${item.icon} ${item.nameTH} (มูลค่า ฿${item.valueTHB.toLocaleString()})!`,
-          },
-        ],
-      },
-    }));
-    setNotice(`🎁 ได้รับของเก่า: ${item.nameTH} (฿${item.valueTHB.toLocaleString()})`);
+    const msg = `🎁 เปิดกล่องสุ่มของเก่าได้ ${item.icon} ${item.nameTH} (มูลค่า ฿${item.valueTHB.toLocaleString()})!`;
+    setState(withUltimateData(state, { ...ultData, heirlooms: [item, ...ultData.heirlooms], heirloomLastYearCE: state.meta.calendarYearCE }, msg, 'meta'));
+    setNotice(msg);
   };
 
   const handleSellHeirloom = (id: string) => {
     const target = heirlooms.find((h) => h.id === id);
     if (!target) return;
-    setHeirlooms((prev) => prev.filter((h) => h.id !== id));
-    setState((prev) => ({
-      ...prev,
-      finance: {
-        ...prev.finance,
-        bankBalanceTHB: prev.finance.bankBalanceTHB + target.valueTHB,
-      },
-      dynasty: {
-        ...prev.dynasty,
-        lifeLog: [
-          ...prev.dynasty.lifeLog,
-          {
-            id: `log_hl_sell_${Date.now()}`,
-            yearCE: prev.meta.calendarYearCE,
-            subMonth: prev.meta.subMonth,
-            age,
-            category: 'finance',
-            textTH: `💰 ขายของเก่า ${target.nameTH} ได้เงินเข้าบัญชี ฿${target.valueTHB.toLocaleString()}`,
-          },
-        ],
-      },
-    }));
-    setNotice(`💰 ขาย ${target.nameTH} ได้เงินเข้าบัญชี ฿${target.valueTHB.toLocaleString()}`);
+    const msg = `💰 ขายของเก่า ${target.nameTH} ได้เงินเข้าบัญชี ฿${target.valueTHB.toLocaleString()}`;
+    const nextHeirlooms = ultData.heirlooms.filter((h) => h.id !== id);
+    setState(withUltimateData(addToBank(state, target.valueTHB), { ...ultData, heirlooms: nextHeirlooms }, msg, 'finance'));
+    setNotice(msg);
   };
 
   const handleSurrender = () => {
@@ -379,8 +344,6 @@ export function ThaiLifeApp() {
   const handleStartNewLife = (opts: CreateNewLifeOptions) => {
     setState(controller.newGame(opts));
     setHistory([]);
-    setHeirlooms([]);
-    setHeirloomLastYearCE(null);
     setActiveEvent(null);
     setActiveMinigame(null);
     setDismissedEduIds(new Set());
@@ -407,6 +370,7 @@ export function ThaiLifeApp() {
   const handleSave = async () => {
     const res = await saveManager.saveCheckpoint(slotId, state, { confirmOverwrite: true });
     if (res.ok) {
+      setMenuOpen(false);
       setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
     } else {
       setNotice(`ไม่สามารถบันทึกเกมได้ (${res.errorCode})`);
@@ -417,6 +381,7 @@ export function ThaiLifeApp() {
     const res = await saveManager.loadAndRecoverSlot(slotId);
     if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
       applyLoadedState(res.state);
+      setMenuOpen(false);
       setNotice(`โหลดเกมจาก Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
     } else {
       setNotice(`ไม่พบข้อมูลเซฟใน Slot ${slotId.slice(-1)}`);
