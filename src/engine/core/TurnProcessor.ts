@@ -501,6 +501,34 @@ export class TurnProcessor {
       const ev = state.events.instances[nextId];
       if (!ev || ev.status !== 'queued') continue;
 
+      if (ev.choices.length === 0) {
+        state = {
+          ...state,
+          events: {
+            ...state.events,
+            instances: {
+              ...state.events.instances,
+              [ev.id]: { ...ev, status: 'completed' },
+            },
+          },
+          dynasty: {
+            ...state.dynasty,
+            lifeLog: [
+              ...state.dynasty.lifeLog,
+              {
+                id: `log_ev_${ev.id}`,
+                yearCE: ev.yearCE,
+                subMonth: ev.subMonth,
+                age: prot.age,
+                category: 'event',
+                textTH: `${ev.titleTH}: ${ev.narrativeTH}`,
+              },
+            ],
+          },
+        };
+        continue;
+      }
+
       const activeEv: EventInstance = {
         ...ev,
         status: 'awaiting_choice',
@@ -740,6 +768,27 @@ export class TurnProcessor {
 
     if (lock.phase === 'awaiting_event_choice' && lock.activeEventInstanceId) {
       const activeEv = state.events.instances[lock.activeEventInstanceId] ?? null;
+      if (activeEv && activeEv.choices.length === 0) {
+        return this.dequeueNextEventOrFinalize({
+          ...state,
+          events: {
+            ...state.events,
+            instances: {
+              ...state.events.instances,
+              [activeEv.id]: { ...activeEv, status: 'queued' },
+            },
+          },
+          meta: {
+            ...state.meta,
+            turnLock: {
+              ...lock,
+              phase: 'queueing_events',
+              activeEventInstanceId: null,
+              queuedEventInstanceIds: [activeEv.id, ...lock.queuedEventInstanceIds],
+            },
+          },
+        });
+      }
       return {
         ok: true,
         state,

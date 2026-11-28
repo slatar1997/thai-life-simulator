@@ -11,6 +11,29 @@ import { BASELINE_APPROVED_TEMPLATES, FallbackEngine } from './FallbackEngine.ts
 
 const DEFAULT_CATALOG: readonly EventTemplate[] = [...BASELINE_APPROVED_TEMPLATES, ...APPROVED_EVENT_CATALOG];
 
+// Routine mood and energy changes can be described in the timeline. Costs,
+// lasting effects, and substantial stat changes still need a player decision.
+function needsPlayerChoice(choices: EventInstance['choices']): boolean {
+  return choices.some((choice) =>
+    !choice.isDisabled && (
+      (choice.minCashTHB ?? 0) > 0 ||
+      choice.timePointsCost > 0 ||
+      choice.outcomes.some((outcome) =>
+        outcome.weight > 0 && (
+          Boolean(outcome.followUpChainId) ||
+          outcome.effects.some((effect) =>
+            effect.domain !== 'stat' ||
+            effect.op !== 'add_stat' ||
+            (effect.delayYears ?? 0) > 0 ||
+            (effect.delayMonths ?? 0) > 0 ||
+            Math.abs(effect.amount ?? 0) >= 8,
+          )
+        ),
+      )
+    ),
+  );
+}
+
 export class EventDirector {
   private catalog: readonly EventTemplate[];
   private validator: EventValidator;
@@ -121,12 +144,14 @@ export class EventDirector {
     const slotCount = rng.rollAnnualRandomEventCount(yearCE, `annual_count_${yearCE}`);
     const eligibleTemplates = this.catalog.filter((tpl) => this.isTemplateEligible(workingState, tpl, yearCE));
 
-    // Tone pacing check: track recent voluntary tones to gently balance toward 30/45/25%
     const usedSemanticGroups = new Set<string>();
     const cooldowns = { ...workingState.events.cooldownsByTemplateId };
+    let hasDecision = proposedEvents.length > 0;
 
     for (let slot = 0; slot < slotCount; slot += 1) {
-      const remainingEligible = eligibleTemplates.filter((t) => !usedSemanticGroups.has(t.semanticGroupId));
+      const remainingEligible = eligibleTemplates.filter((t) =>
+        !usedSemanticGroups.has(t.semanticGroupId) && (!hasDecision || !needsPlayerChoice(t.choices)),
+      );
       const countsByRarity: Record<EventRarity, number> = {
         common: 0,
         uncommon: 0,
@@ -169,6 +194,8 @@ export class EventDirector {
 
       // Tier 2 -> Tier 3 -> Tier 4 Offline Fallback Cascade
       if (!chosenInstance) {
+        // A second consequential random event can wait for a future year.
+        if (hasDecision) continue;
         const proc = FallbackEngine.generateProceduralEvent(workingState, rng, slot);
         if (this.validator.validate(workingState, proc, 'pre_queue').valid) {
           chosenInstance = { ...proc, status: 'queued' };
@@ -182,7 +209,12 @@ export class EventDirector {
         }
       }
 
-      proposedEvents.push(chosenInstance);
+      if (needsPlayerChoice(chosenInstance.choices)) {
+        hasDecision = true;
+        proposedEvents.push(chosenInstance);
+      } else {
+        proposedEvents.push({ ...chosenInstance, choices: [] });
+      }
     }
 
     const serialized = rng.serialize(10, yearCE);

@@ -51,8 +51,8 @@ export function rollSpecialRoleEvent(state: GameState): SpecialRoleEvent | null 
   if (!prot || !prot.isAlive) return null;
   const ult = getUltimateData(state);
 
-  // 1. เรือนจำ (โอกาส 55% ต่อปีขณะติดคุก)
-  if (state.law.isIncarcerated && rollChance(0.55)) {
+  // 1. เรือนจำ (โอกาส 25% ต่อปีขณะติดคุก)
+  if (state.law.isIncarcerated && rollChance(0.25)) {
     return {
       id: `sre_prison_${state.meta.calendarYearCE}`,
       badgeTH: '⛓️ เหตุการณ์ในเรือนจำ',
@@ -97,8 +97,8 @@ export function rollSpecialRoleEvent(state: GameState): SpecialRoleEvent | null 
     };
   }
 
-  // 2. การเมือง / นายกรัฐมนตรี (โอกาส 45% ต่อปี)
-  if (ult.politics.officeIndex >= 0 && rollChance(0.45)) {
+  // 2. การเมือง / นายกรัฐมนตรี (โอกาส 20% ต่อปี)
+  if (ult.politics.officeIndex >= 0 && rollChance(0.20)) {
     return {
       id: `sre_politics_${state.meta.calendarYearCE}`,
       badgeTH: '🏛️ เหตุการณ์การเมือง',
@@ -147,8 +147,8 @@ export function rollSpecialRoleEvent(state: GameState): SpecialRoleEvent | null 
     };
   }
 
-  // 3. แก๊งมาเฟีย (โอกาส 45% ต่อปี)
-  if (ult.mafia.active && rollChance(0.45)) {
+  // 3. แก๊งมาเฟีย (โอกาส 20% ต่อปี)
+  if (ult.mafia.active && rollChance(0.20)) {
     return {
       id: `sre_mafia_${state.meta.calendarYearCE}`,
       badgeTH: '🎩 เหตุการณ์โลกใต้ดิน',
@@ -188,8 +188,8 @@ export function rollSpecialRoleEvent(state: GameState): SpecialRoleEvent | null 
     };
   }
 
-  // 4. เส้นทางธรรม / พระภิกษุ (โอกาส 45% ต่อปี)
-  if (ult.monastic.isOrdained && rollChance(0.45)) {
+  // 4. เส้นทางธรรม / พระภิกษุ (โอกาส 20% ต่อปี)
+  if (ult.monastic.isOrdained && rollChance(0.20)) {
     return {
       id: `sre_monastic_${state.meta.calendarYearCE}`,
       badgeTH: '🙏 เหตุการณ์เส้นทางธรรม',

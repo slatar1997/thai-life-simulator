@@ -220,9 +220,7 @@ export function ThaiLifeApp() {
     }
     if (res.status === 'awaiting_event_choice' && res.activeEvent) {
       setActiveEvent(res.activeEvent);
-      const tpEv = rollTurningPointEvent(tickedState);
-      if (tpEv) setSpecialRoleEvent(tpEv);
-    } else {
+    } else if (!getPendingEducationMilestone(tickedState, dismissedEduIds)) {
       const tpEv = rollTurningPointEvent(tickedState);
       const roleEv = tpEv ?? rollSpecialRoleEvent(tickedState);
       if (roleEv) setSpecialRoleEvent(roleEv);
