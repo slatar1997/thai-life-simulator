@@ -4,18 +4,21 @@ import {
   canAddSecondaryContract,
   computeAnnualPerformance,
   executeWorkplaceAction,
+  evaluateHardRequirements,
   processCareerYearEnd,
   resolveEmploymentStatus,
   selectCareerEventCategory,
   startPartTimeContract,
 } from '../../../src/engine/career/index.ts';
 import { createAdultTestState } from './testHelpers.ts';
-import { getRankById } from '../../../src/data/careers/index.ts';
-import { GameStateSchema } from '../../../src/domain/index.ts';
+import { getOccupationById, getRankById } from '../../../src/data/careers/index.ts';
+import { GameController } from '../../../src/game/GameController.ts';
+import { getWorkAssignment } from '../../../src/data/careers/workAssignments.ts';
+import { GameStateSchema, type GameState } from '../../../src/domain/index.ts';
 import { practiceSkill } from '../../../src/engine/education/skillsAndActivities.ts';
 import { MAX_SKILL_PRACTICES_PER_YEAR } from '../../../src/engine/core/index.ts';
 
-function withPrimaryContract(occupationId: string, rankId: string) {
+function withPrimaryContract(occupationId: string, rankId: string): GameState {
   const s0 = createAdultTestState({ age: 26, educationLevel: 'bachelor', majorId: 'computer_science' });
   const cid = 'CTR-PRIMARY-1';
   return {
@@ -99,6 +102,49 @@ function withPrimaryContract(occupationId: string, rankId: string) {
 }
 
 describe('M4 F20 Workplace, Performance, Actions & Side-Jobs', () => {
+  it('routes career tasks through the controller, records them in the save and limits each category annually', () => {
+    const controller = new GameController();
+    const state = withPrimaryContract('C06-05', 'RANK-C06-05-1');
+    const contractId = 'CTR-PRIMARY-1';
+    const dispatch = (current: GameState, choice: string) =>
+      controller.dispatchAction(current, 'career', 'work_assignment', 0, { contractId, choice });
+
+    const routine = dispatch(state, 'routine');
+    expect(routine.ok).toBe(true);
+    expect(routine.state.dynasty.lifeLog.at(-1)?.textTH).toContain('ตรวจโค้ดและแก้บั๊ก');
+    const restored = GameStateSchema.parse(routine.state);
+    expect(dispatch(restored, 'routine').ok).toBe(false);
+    const scenario = dispatch(restored, 'careful');
+    expect(scenario.ok).toBe(true);
+    expect(dispatch(scenario.state, 'ambitious').ok).toBe(false);
+    expect(dispatch(scenario.state, 'lead').ok).toBe(false);
+    const nextYear = { ...scenario.state, meta: {
+      ...scenario.state.meta, calendarYearCE: scenario.state.meta.calendarYearCE + 1,
+    } };
+    expect(dispatch(nextYear, 'ambitious').ok).toBe(true);
+
+    restored.career.contracts[contractId]!.workAssignmentProgress = { successes: 3 };
+    const tracked = dispatch(restored, 'lead');
+    expect(tracked.state.career.contracts[contractId]?.workAssignmentProgress?.track).toBe('lead');
+    expect(dispatch(tracked.state, 'specialist').ok).toBe(false);
+  });
+
+  it('uses prior software assignments as an alternate education requirement for developer jobs', () => {
+    const state = withPrimaryContract('C06-03', 'RANK-C06-03-1');
+    state.education.credentials = {};
+    const role = getOccupationById('C06-05')!;
+    expect(evaluateHardRequirements(state, role).passed).toBe(false);
+    state.career.contracts['CTR-PRIMARY-1']!.workAssignmentProgress = { successes: 3 };
+    expect(evaluateHardRequirements(state, role).missingReasonsTH).toEqual([]);
+  });
+
+  it('includes distinct assignments for each planned career path', () => {
+    const occupations = ['C06-05', 'C06-01', 'C06-12', 'C06-15', 'C10-02', 'C11-03',
+      'C08-04', 'C13-01', 'C18-12', 'C17-02', 'C20-01'];
+    expect(new Set(occupations.map((id) => getWorkAssignment(id)?.scenarioTH)).size).toBe(occupations.length);
+    expect(occupations.every((id) => getWorkAssignment(id))).toBe(true);
+  });
+
   it('only advances a service rank after a qualifying promotion exam', () => {
     const request = { actionId: 'request_promotion', domain: 'career', timePointsCost: 1, payload: {} };
     const state = withPrimaryContract('C15-01', 'RANK-C15-01-1');

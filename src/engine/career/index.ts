@@ -31,6 +31,8 @@ import {
   startPartTimeContract,
 } from './workplace.ts';
 
+import { executeWorkAssignment } from './workAssignments.ts';
+
 export * from './careerHelpers.ts';
 export * from './laborMarket.ts';
 export * from './workplace.ts';
@@ -143,6 +145,8 @@ export const careerModule: SimulationModule = {
       const partTimeJobId = String(payload.partTimeJobId ?? '');
       return startPartTimeContract(state, partTimeJobId);
     }
+
+    if (action.actionId === 'work_assignment') return executeWorkAssignment(state, action);
 
     if (action.actionId === 'work_normal') {
       return executeWorkplaceAction(state, 'work_normal', action);

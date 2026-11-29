@@ -21,6 +21,7 @@ import {
   OCCUPATIONS_BY_GROUP,
   PART_TIME_JOBS,
 } from '../../data/careers/index.ts';
+import { SOFTWARE_PORTFOLIO_OCCUPATIONS, SOFTWARE_PORTFOLIO_REQUIRED_SUCCESSES } from '../../data/careers/workAssignments.ts';
 import { computeEligibleSubMonths, THAI_PROVINCE_BY_ID } from '../core/index.ts';
 import {
   createCareerRng,
@@ -92,16 +93,26 @@ export function evaluateHardRequirements(
 
   // 2. Education level & major
   const edu = getHighestEducationRank(state);
-  if (req.requiredEducationLevels.length > 0) {
+  const supportsPortfolio = occupation.id === 'C06-05';
+  const portfolioSuccesses = supportsPortfolio
+    ? Object.values(state.career.contracts).reduce((count, contract) =>
+        contract.employeePersonId === person.id && SOFTWARE_PORTFOLIO_OCCUPATIONS.includes(contract.occupationId)
+          ? count + (contract.workAssignmentProgress?.successes ?? 0)
+          : count, 0)
+    : 0;
+  const meetsPortfolioRequirement = portfolioSuccesses >= SOFTWARE_PORTFOLIO_REQUIRED_SUCCESSES;
+  if (!meetsPortfolioRequirement && req.requiredEducationLevels.length > 0) {
     const minReqRank = Math.min(
       ...req.requiredEducationLevels.map((lvl) => EDUCATION_LEVEL_ORDER[lvl] ?? 99),
     );
     if (edu.highestRank < minReqRank) {
       missingReasonsTH.push(`วุฒิการศึกษาไม่ถึงเกณฑ์ (${req.requiredEducationLevels.join(' / ')})`);
-      remediationHintsTH.push('ศึกษาต่อในระดับวุฒิการศึกษาที่กำหนดก่อนสมัคร');
+      remediationHintsTH.push(supportsPortfolio
+        ? `ใช้วุฒิตามเกณฑ์หรือสะสมผลงานซอฟต์แวร์สำเร็จ ${SOFTWARE_PORTFOLIO_REQUIRED_SUCCESSES} ครั้ง (ปัจจุบัน ${portfolioSuccesses})`
+        : 'ศึกษาต่อในระดับวุฒิการศึกษาที่กำหนดก่อนสมัคร');
     }
   }
-  if (req.acceptedMajorIds.length > 0 && req.requiredEducationLevels.some((l) => l === 'bachelor' || l === 'master' || l === 'doctorate')) {
+  if (!meetsPortfolioRequirement && req.acceptedMajorIds.length > 0 && req.requiredEducationLevels.some((l) => l === 'bachelor' || l === 'master' || l === 'doctorate')) {
     const hasAcceptedMajor = req.acceptedMajorIds.some((m) => edu.majors.has(m));
     if (!hasAcceptedMajor) {
       missingReasonsTH.push(`สาขาวิชาไม่ตรงกับที่กำหนด (${req.acceptedMajorIds.join(', ')})`);

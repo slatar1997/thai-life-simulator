@@ -392,7 +392,8 @@ export function ThaiLifeApp() {
     const res = controller.dispatchAction(state, moduleId, actionId, cost, payload);
     setState(res.state);
     if (res.ok) autoSave(res.state, 'player_action');
-    setNotice(res.messageTH ?? (res.ok ? 'ดำเนินการสำเร็จ' : 'ไม่สามารถดำเนินการได้'));
+    setNotice(res.ok && moduleId === 'career' && actionId === 'work_assignment'
+      ? null : res.messageTH ?? (res.ok ? 'ดำเนินการสำเร็จ' : 'ไม่สามารถดำเนินการได้'));
   };
 
   const handleStartNewLife = (opts: CreateNewLifeOptions) => {

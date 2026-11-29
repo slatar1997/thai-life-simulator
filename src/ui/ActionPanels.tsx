@@ -26,6 +26,8 @@ import {
   SKILL_META_BY_CODE,
 } from '../data/education/index.ts';
 import { evaluateHardRequirements, getSalaryRaiseBlockTH } from '../engine/career/index.ts';
+import { getWorkAssignment } from '../data/careers/workAssignments.ts';
+import { WORK_TRACK_REQUIRED_SUCCESSES } from '../engine/career/workAssignments.ts';
 import { MedicalTrainingPanel } from './MedicalTrainingPanel.tsx';
 import { getEducationAdmissionAgeBlockTH, getEducationReturnBlockTH } from '../engine/education/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
@@ -1351,6 +1353,12 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame, onOpenPolit
                 const raiseBlock = getSalaryRaiseBlockTH(c, state.meta.calendarYearCE);
                 const rank = c.rankId ? getRankById(c.rankId) : undefined;
                 const serviceRank = rank?.ladderFamily === 'police_rank' || rank?.ladderFamily === 'military_rank';
+                const assignment = getWorkAssignment(c.occupationId);
+                const progress = c.workAssignmentProgress;
+                const year = state.meta.calendarYearCE;
+                const canWork = !state.law.isIncarcerated && (c.status === 'active' || c.status === 'probation');
+                const doAssignment = (choice: string) => onAction('career', 'work_assignment', 0, { contractId: c.id, choice });
+
                 return (
                   <div
                     key={c.id}
@@ -1407,6 +1415,52 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame, onOpenPolit
                         ลาออก
                       </button>
                     </div>
+                    {assignment && (
+                      <details className="w-full rounded-lg border border-emerald-300 p-2.5 text-xs dark:border-emerald-800">
+                        <summary className="cursor-pointer font-semibold">กิจกรรมเฉพาะอาชีพ · {assignment.titleTH}</summary>
+                        <div className="mt-2 space-y-2">
+                          <button type="button" onClick={() => doAssignment('routine')}
+                            disabled={!canWork || progress?.lastRoutineYearCE === year}
+                            className="rounded-md border border-slate-400 px-3 py-2 text-left disabled:opacity-50">
+                            {assignment.routineTH}
+                          </button>
+                          <fieldset className="space-y-1.5">
+                            <legend className="py-1 font-semibold">{assignment.scenarioTH}</legend>
+                            {progress?.lastScenarioYearCE === year ? (
+                              <p>ทำภารกิจปีนี้แล้ว</p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                <button type="button" onClick={() => doAssignment('careful')} disabled={!canWork}
+                                  className="rounded-md border border-sky-500 px-3 py-2 text-left disabled:opacity-50">
+                                  {assignment.carefulTH}
+                                </button>
+                                <button type="button" onClick={() => doAssignment('ambitious')} disabled={!canWork}
+                                  className="rounded-md border border-amber-600 px-3 py-2 text-left disabled:opacity-50">
+                                  {assignment.ambitiousTH} · ลุ้นโบนัสและเครียดเพิ่ม
+                                </button>
+                              </div>
+                            )}
+                          </fieldset>
+                          {progress?.track ? (
+                            <p>เส้นทาง {progress.track === 'specialist' ? assignment.specialistTH : assignment.leadTH}</p>
+                          ) : (progress?.successes ?? 0) >= WORK_TRACK_REQUIRED_SUCCESSES ? (
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" onClick={() => doAssignment('specialist')} disabled={!canWork}
+                                className="rounded-md border border-emerald-600 px-3 py-2 text-left disabled:opacity-50">
+                                {assignment.specialistTH} · เพิ่มโอกาสสำเร็จ
+                              </button>
+                              <button type="button" onClick={() => doAssignment('lead')} disabled={!canWork}
+                                className="rounded-md border border-emerald-600 px-3 py-2 text-left disabled:opacity-50">
+                                {assignment.leadTH} · ลดความเครียดจากภารกิจ
+                              </button>
+                            </div>
+                          ) : (
+                            <p>ทำภารกิจสำเร็จ {progress?.successes ?? 0}/{WORK_TRACK_REQUIRED_SUCCESSES} ครั้งเพื่อเลือกเส้นทางเติบโต</p>
+                          )}
+                          {progress?.lastResultTH && <p role="status">{progress.lastResultTH}</p>}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 );
               })}

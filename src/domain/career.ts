@@ -337,6 +337,13 @@ export const EmploymentContractSchema = z.object({
   workLocationId: NonEmptyIdSchema,
   isRemote: z.boolean(),
   payRateTHB: NonNegativeTHBSchema,
+  workAssignmentProgress: z.object({
+    successes: z.number().int().nonnegative(),
+    lastRoutineYearCE: z.number().int().optional(),
+    lastScenarioYearCE: z.number().int().optional(),
+    track: z.enum(['specialist', 'lead']).optional(),
+    lastResultTH: z.string().optional(),
+  }).optional(),
   lastRaiseRequestYearCE: z.number().int().optional(),
   lastServiceExamYearCE: z.number().int().optional(),
   lastServiceAssignmentYearCE: z.number().int().optional(),
