@@ -49,7 +49,7 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
   // Check เรียน/อาชีพ sheet + Politics/Mafia/Monastic sub-tabs
   await page.getByRole('button', { name: 'เรียน/อาชีพ', exact: true }).click();
   await page.getByRole('button', { name: /การเมือง\/นายกฯ/ }).click();
-  await expect(page.getByText(/ลงสมัครเลือกตั้ง/).first()).toBeVisible();
+  await expect(page.getByText('ลงสมัครรับตำแหน่ง', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /มาเฟีย\/ใต้ดิน/ }).click();
   await page.getByRole('button', { name: /บวช\/เส้นทางธรรม/ }).click();
   await page.getByRole('button', { name: 'ปิด', exact: true }).click();
