@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.before == '7dc945fe440090c28638c96900d91c4b3dbbfaeb' && github.event.head_commit.message == 'Publish game modes to GitHub Pages'))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.before == '3de18c1570ee995c074f776e37a0da6fc8baef5b' && github.event.head_commit.message == 'Retry publishing game modes to GitHub Pages'))
     runs-on: ubuntu-latest
     outputs:
       entry_asset: ${{ steps.entry.outputs.entry_asset }}
