@@ -1,3 +1,4 @@
+export * from './medicalTraining.ts';
 import type { EducationMajorId, EducationProgram, SkillCode } from '../../domain/index.ts';
 
 export function getThaiEntranceExamLabelByEra(yearCE: number): string {
@@ -659,7 +660,7 @@ const BACHELOR_MAJOR_SPECS: Array<{
 export const BACHELOR_PROGRAMS: readonly EducationProgram[] = BACHELOR_MAJOR_SPECS.map((m) =>
   makeProgram({
     id: `edu_bachelor_${m.majorId}`,
-    nameTH: `ปริญญาตรี สาขา${m.nameTH}`,
+    nameTH: m.majorId === 'medicine' ? 'แพทยศาสตรบัณฑิต (พ.บ. 6 ปี)' : `ปริญญาตรี สาขา${m.nameTH}`,
     nameEN: `Bachelor of ${m.nameEN}`,
     level: 'bachelor',
     track: m.track,
@@ -683,7 +684,7 @@ export const BACHELOR_PROGRAMS: readonly EducationProgram[] = BACHELOR_MAJOR_SPE
     includesThesisResearch: m.majorId === 'engineering' || m.majorId === 'natural_sciences' || m.majorId === 'medicine',
     grantedCredentialCode: `DEG_BACHELOR_${m.majorId.toUpperCase()}`,
     primarySkillGains: [
-      { skillCode: m.skill1, annualBaseGain: 7 },
+      { skillCode: m.skill1, annualBaseGain: m.majorId === 'medicine' ? 11 : 7 },
       { skillCode: m.skill2, annualBaseGain: 4 },
     ],
   }),
@@ -1033,9 +1034,49 @@ const EXTRA_DOCTORATE_PROGRAMS: readonly EducationProgram[] = DOCTORATE_SPECS.ma
   }),
 );
 
+const standardMedicine = BACHELOR_PROGRAMS.find((program) => program.majorId === 'medicine')!;
+
+const SPECIAL_MEDICAL_PROGRAMS: readonly EducationProgram[] = [
+  {
+    ...standardMedicine,
+    id: 'edu_medicine_cumedi',
+    nameTH: 'แพทยศาสตรบัณฑิต CU-MEDi (นานาชาติ 4 ปี)',
+    nameEN: 'Chulalongkorn Graduate Entry Medicine',
+    durationYears: 4,
+    minAge: 20,
+    prerequisiteLevels: ['bachelor'],
+    primarySkillGains: standardMedicine.primarySkillGains.map((skill) =>
+      skill.skillCode === 'medical_care' ? { ...skill, annualBaseGain: 17 } : skill,
+    ),
+  },
+  {
+    ...standardMedicine,
+    id: 'edu_medicine_cra',
+    nameTH: 'แพทยศาสตรบัณฑิต ราชวิทยาลัยจุฬาภรณ์ (7 ปี)',
+    nameEN: 'Chulabhorn Royal Academy Medicine',
+    durationYears: 7,
+    primarySkillGains: standardMedicine.primarySkillGains.map((skill) =>
+      skill.skillCode === 'medical_care' ? { ...skill, annualBaseGain: 10 } : skill,
+    ),
+  },
+  {
+    ...standardMedicine,
+    id: 'edu_medicine_cicm',
+    nameTH: 'แพทยศาสตรบัณฑิต CICM (นานาชาติ)',
+    nameEN: 'Chulabhorn International College of Medicine MD',
+  },
+  {
+    ...standardMedicine,
+    id: 'edu_medicine_kmitl',
+    nameTH: 'แพทยศาสตรบัณฑิต สจล. (นานาชาติ)',
+    nameEN: 'KMITL International MD',
+  },
+];
+
 export const ALL_EDUCATION_PROGRAMS: readonly EducationProgram[] = [
   ...EDUCATION_PROGRAMS_CATALOG,
   ...BACHELOR_PROGRAMS,
+  ...SPECIAL_MEDICAL_PROGRAMS,
   ...GRADUATE_PROGRAMS,
   ...EXTRA_MASTER_PROGRAMS,
   ...EXTRA_DOCTORATE_PROGRAMS,

@@ -118,6 +118,12 @@ export const GameStateSchema = z.object({
     currentGPA: z.number().min(0).max(4).nullable(),
     studentLoanBalanceTHB: NonNegativeTHBSchema,
     clubIds: z.array(NonEmptyIdSchema),
+    medicalResidency: z.object({
+      specialtyId: NonEmptyIdSchema,
+      institutionId: NonEmptyIdSchema,
+      yearsCompleted: z.number().int().nonnegative(),
+      lastTrainingYearCE: z.number().int(),
+    }).nullable().optional(),
   }),
   career: z.object({
     contracts: z.record(EmploymentContractSchema).default({}),

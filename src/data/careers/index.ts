@@ -3,6 +3,8 @@ import { OCCUPATIONS_PART_1 } from './occupationsPart1.ts';
 import { OCCUPATIONS_PART_2 } from './occupationsPart2.ts';
 import { OCCUPATIONS_PART_3 } from './occupationsPart3.ts';
 import { buildAllRanks } from './ranks.ts';
+import { buildOccupation } from './occupationBuilder.ts';
+import { MEDICAL_LICENSE_CODE, MEDICAL_SPECIALTIES } from '../education/medicalTraining.ts';
 import {
   FREELANCE_SERVICES,
   ILLEGAL_JOBS,
@@ -28,6 +30,19 @@ export const OCCUPATIONS: Occupation[] = [
   ...OCCUPATIONS_PART_1,
   ...OCCUPATIONS_PART_2,
   ...OCCUPATIONS_PART_3,
+  ...MEDICAL_SPECIALTIES.filter((specialty) => !specialty.existingOccupationId).map((specialty) => ({
+    ...buildOccupation({
+      id: specialty.occupationId,
+      groupId: 'C10',
+      nameTH: specialty.jobTH,
+      nameEN: specialty.jobEN,
+      acceptedMajorIds: ['medicine'],
+      requiredCredentialCodes: [MEDICAL_LICENSE_CODE, specialty.boardCode],
+      specialCareerModule: 'regulated_medical',
+      minSkillLevels: { medical_care: 70 },
+    }),
+    sourceVerification: { isSimulated: true, sourceName: 'รายการสาขาแพทย์ที่เจ้าของเกมให้' },
+  })),
 ];
 
 export const OCCUPATIONS_BY_ID: Record<string, Occupation> = Object.fromEntries(

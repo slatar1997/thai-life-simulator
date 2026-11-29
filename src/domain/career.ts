@@ -337,6 +337,7 @@ export const EmploymentContractSchema = z.object({
   workLocationId: NonEmptyIdSchema,
   isRemote: z.boolean(),
   payRateTHB: NonNegativeTHBSchema,
+  lastRaiseRequestYearCE: z.number().int().optional(),
   payUnit: z.enum(['monthly', 'daily', 'hourly', 'per_deliverable', 'per_season', 'non_salaried']),
   weeklyHours: z.number().min(0).max(80),
   annualTimePointsCommitted: z.number().min(0).max(12),

@@ -129,7 +129,7 @@ function buildRanksForOccupation(occ: Occupation): Rank[] {
   }
 
   // 7. Regulated Medical Doctors (C10-01..06)
-  if (occ.groupId === 'C10' && ['C10-01', 'C10-02', 'C10-03', 'C10-04', 'C10-05', 'C10-06'].includes(id)) {
+  if (occ.groupId === 'C10' && (id.startsWith('EXT-MED-') || ['C10-01', 'C10-02', 'C10-03', 'C10-04', 'C10-05', 'C10-06'].includes(id))) {
     return [
       makeRank({ id: r(1), occupationId: id, titleTH: `${occ.nameTH} (ใช้ทุน/ปฏิบัติการ)`, titleEN: `Junior ${occ.nameEN}`, ladderFamily: 'medical_clinical', tierIndex: 2, salaryMultiplier: 1.0, monthlySalaryCeilingTHB: Math.round(baseMax * 1.2), nextRankIds: [r(2)], minYearsInRank: 2, minTotalRelevantExpYears: 0, minPerformanceScore: 65, dutiesTH: 'ตรวจรักษาผู้ป่วยภายใต้มาตรฐานวิชาชีพเวชกรรม', authorityPermissions: ['medical_signoff'] }),
       makeRank({ id: r(2), occupationId: id, titleTH: `${occ.nameTH} ชำนาญการ`, titleEN: `Staff ${occ.nameEN}`, ladderFamily: 'medical_clinical', tierIndex: 3, salaryMultiplier: 1.35, monthlySalaryCeilingTHB: Math.round(baseMax * 1.7), nextRankIds: [r(3), r(4)], minYearsInRank: 3, minTotalRelevantExpYears: 2, minPerformanceScore: 72, dutiesTH: 'ดูแลเคสซับซ้อนและให้คำปรึกษาแพทย์รุ่นน้อง', authorityPermissions: ['medical_signoff'] }),

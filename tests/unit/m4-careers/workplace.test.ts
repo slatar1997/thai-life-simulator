@@ -10,6 +10,10 @@ import {
   startPartTimeContract,
 } from '../../../src/engine/career/index.ts';
 import { createAdultTestState } from './testHelpers.ts';
+import { getRankById } from '../../../src/data/careers/index.ts';
+import { GameStateSchema } from '../../../src/domain/index.ts';
+import { practiceSkill } from '../../../src/engine/education/skillsAndActivities.ts';
+import { MAX_SKILL_PRACTICES_PER_YEAR } from '../../../src/engine/core/index.ts';
 
 function withPrimaryContract(occupationId: string, rankId: string) {
   const s0 = createAdultTestState({ age: 26, educationLevel: 'bachelor', majorId: 'computer_science' });
@@ -95,6 +99,67 @@ function withPrimaryContract(occupationId: string, rankId: string) {
 }
 
 describe('M4 F20 Workplace, Performance, Actions & Side-Jobs', () => {
+  it('records one raise request per contract and year even when the request is denied', () => {
+    const request = { actionId: 'request_raise', domain: 'career', timePointsCost: 1, payload: {} };
+    const outcomes = new Set<boolean>();
+    for (let n = 0; n < 20 && outcomes.size < 2; n++) {
+      const state = withPrimaryContract('C06-05', 'RANK-C06-05-1');
+      state.meta.saveId = `raise-test-${n}`;
+      state.career.contracts['CTR-PRIMARY-1']!.currentPerformance = 100;
+      const first = executeWorkplaceAction(state, 'request_raise', request);
+      expect(first.ok).toBe(true);
+      const restored = GameStateSchema.parse(first.state);
+      const contract = restored.career.contracts['CTR-PRIMARY-1']!;
+      expect(contract.lastRaiseRequestYearCE).toBe(state.meta.calendarYearCE);
+      outcomes.add(contract.payRateTHB > 25000);
+      const repeat = executeWorkplaceAction(restored, 'request_raise', request);
+      expect(repeat.ok).toBe(false);
+      expect(repeat.state).toBe(restored);
+
+      const nextYear = { ...restored, meta: { ...restored.meta, calendarYearCE: restored.meta.calendarYearCE + 1 } };
+      expect(executeWorkplaceAction(nextYear, 'request_raise', request).ok).toBe(true);
+    }
+    expect(outcomes).toEqual(new Set([true, false]));
+  });
+
+  it('caps a monthly raise at the current rank ceiling', () => {
+    const rank = getRankById('RANK-C06-05-1')!;
+    const request = { actionId: 'request_raise', domain: 'career', timePointsCost: 1, payload: {} };
+    for (let n = 0; n < 20; n++) {
+      const state = withPrimaryContract('C06-05', rank.id);
+      state.meta.saveId = `raise-ceiling-${n}`;
+      const contract = state.career.contracts['CTR-PRIMARY-1']!;
+      contract.currentPerformance = 100;
+      contract.payRateTHB = rank.monthlySalaryCeilingTHB - 1;
+      const result = executeWorkplaceAction(state, 'request_raise', request);
+      const pay = result.state.career.contracts['CTR-PRIMARY-1']!.payRateTHB;
+      if (pay === contract.payRateTHB) continue;
+      expect(pay).toBe(rank.monthlySalaryCeilingTHB);
+      return;
+    }
+    throw new Error('No fixture received a raise');
+  });
+
+  it('shares the same diminishing practice and yearly limit between study and work', () => {
+    const state = withPrimaryContract('C06-05', 'RANK-C06-05-1');
+    const request = { actionId: 'develop_skill', domain: 'career', timePointsCost: 1, payload: {} };
+    const trained = practiceSkill(state, 'computing', 6);
+    let result = executeWorkplaceAction(trained.state, 'develop_skill', request);
+    expect(result.ok).toBe(true);
+    expect(result.state.skills.computing!.level - trained.state.skills.computing!.level).toBeLessThan(trained.gain);
+    for (let n = 2; n < MAX_SKILL_PRACTICES_PER_YEAR; n++) {
+      result = executeWorkplaceAction(result.state, 'develop_skill', request);
+      expect(result.ok).toBe(true);
+    }
+    expect(result.state.skills.computing!.practiceCountCurrentYear).toBe(MAX_SKILL_PRACTICES_PER_YEAR);
+    const blocked = executeWorkplaceAction(result.state, 'develop_skill', request);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.state).toBe(result.state);
+    expect(practiceSkill(blocked.state, 'computing', 6, 500).state).toBe(blocked.state);
+    const nextYear = { ...blocked.state, meta: { ...blocked.state.meta, calendarYearCE: blocked.state.meta.calendarYearCE + 1 } };
+    expect(practiceSkill(nextYear, 'computing', 6).ok).toBe(true);
+  });
+
   it('computes Sec 94 AnnualPerformance bounded 0-100', () => {
     const high = computeAnnualPerformance({
       skillScore: 90,

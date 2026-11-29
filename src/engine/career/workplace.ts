@@ -7,11 +7,12 @@ import {
   type GameState,
   type PlayerActionRequest,
   type Rank,
-  type Skill,
+  type SkillCode,
   type WorkplaceActionType,
 } from '../../domain/index.ts';
 import { getOccupationById, getPartTimeJobById, getRankById } from '../../data/careers/index.ts';
 import { spendTimePoints } from '../core/index.ts';
+import { practiceSkill } from '../education/skillsAndActivities.ts';
 import {
   appendLifeLog,
   applyStressDelta,
@@ -278,6 +279,23 @@ export function checkPromotionEligibility(
   return { eligible: reasonsTH.length === 0, reasonsTH };
 }
 
+function getSalaryCeiling(contract: EmploymentContract): number {
+  const ceiling = contract.payUnit === 'monthly' && contract.rankId
+    ? getRankById(contract.rankId)?.monthlySalaryCeilingTHB
+    : undefined;
+  return ceiling && ceiling > 0 ? ceiling : Infinity;
+}
+
+export function getSalaryRaiseBlockTH(contract: EmploymentContract, yearCE: number): string | null {
+  if (contract.lastRaiseRequestYearCE === yearCE) {
+    return 'ยื่นขอขึ้นเงินเดือนแล้วในปีนี้';
+  }
+  if (contract.payRateTHB >= getSalaryCeiling(contract)) {
+    return 'เงินเดือนถึงเพดานของตำแหน่งนี้แล้ว';
+  }
+  return null;
+}
+
 export function executeWorkplaceAction(
   state: GameState,
   actionType: WorkplaceActionType | 'work_normal',
@@ -362,44 +380,22 @@ export function executeWorkplaceAction(
 
   if (actionType === 'develop_skill') {
     const occ = getOccupationById(contract.occupationId);
-    const primarySkill = (Object.keys(occ?.hardRequirements.minSkillLevels ?? {})[0] ?? 'communication') as Skill['skillCode'];
-    const existing = nextState.skills[primarySkill];
-    const nextSkill: Skill = existing
-      ? {
-          ...existing,
-          level: clampStat(existing.level + 6),
-          practiceCountCurrentYear: existing.practiceCountCurrentYear + 1,
-          lastPracticedYearCE: yearCE,
-        }
-      : {
-          id: primarySkill,
-          version: 1,
-          status: 'active',
-          startDate: { year: yearCE, subMonth },
-          endDate: null,
-          ownerId: person.id,
-          skillCode: primarySkill,
-          nameTH: primarySkill,
-          nameEN: primarySkill,
-          category: 'professional',
-          level: 15,
-          linkedAptitudeKey: null,
-          practiceCountCurrentYear: 1,
-          lastPracticedYearCE: yearCE,
-          annualIdleDecayPoints: 1,
-        };
+    const primarySkill = (Object.keys(occ?.hardRequirements.minSkillLevels ?? {})[0] ?? 'communication') as SkillCode;
+    const practice = practiceSkill(nextState, primarySkill, 6);
+    if (!practice.ok) {
+      return { ok: false, state, messageTH: practice.messageTH };
+    }
     nextState = {
-      ...nextState,
-      skills: { ...nextState.skills, [primarySkill]: nextSkill },
+      ...practice.state,
       career: {
-        ...nextState.career,
+        ...practice.state.career,
         contracts: {
-          ...nextState.career.contracts,
+          ...practice.state.career.contracts,
           [contractId]: { ...contract, currentPerformance: clampStat(contract.currentPerformance + 4) },
         },
       },
     };
-    return { ok: true, state: nextState, messageTH: `อบรมพัฒนาทักษะ ${primarySkill} สำเร็จ` };
+    return { ok: true, state: nextState, messageTH: practice.messageTH };
   }
 
   if (actionType === 'request_promotion') {
@@ -444,22 +440,33 @@ export function executeWorkplaceAction(
   }
 
   if (actionType === 'request_raise') {
+    const block = getSalaryRaiseBlockTH(contract, yearCE);
+    if (block) return { ok: false, state, messageTH: block };
+
     const rng = createCareerRng(nextState);
     const prob = contract.currentPerformance >= 75 ? 0.65 : contract.currentPerformance >= 60 ? 0.35 : 0.1;
     const { success } = rng.rollProbability('outcome', yearCE, `raise-${contractId}-${subMonth}`, prob);
     nextState = persistCareerRng(nextState, rng, yearCE);
-    if (!success) {
-      return { ok: true, state: nextState, messageTH: 'คำขอปรับขึ้นเงินเดือนยังไม่ผ่านการอนุมัติในปีนี้' };
-    }
-    const raised = roundTHB(contract.payRateTHB * 1.07);
+    const raised = success
+      ? roundTHB(Math.min(contract.payRateTHB * 1.07, getSalaryCeiling(contract)))
+      : contract.payRateTHB;
     nextState = {
       ...nextState,
       career: {
         ...nextState.career,
-        contracts: { ...nextState.career.contracts, [contractId]: { ...contract, payRateTHB: raised } },
+        contracts: {
+          ...nextState.career.contracts,
+          [contractId]: { ...contract, payRateTHB: raised, lastRaiseRequestYearCE: yearCE },
+        },
       },
     };
-    return { ok: true, state: nextState, messageTH: `ได้รับการปรับขึ้นเงินเดือนเป็น ${raised.toLocaleString()} บาท/เดือน` };
+    return {
+      ok: true,
+      state: nextState,
+      messageTH: success
+        ? `ได้รับการปรับขึ้นเงินเดือนเป็น ${raised.toLocaleString()} บาท/เดือน`
+        : 'คำขอปรับขึ้นเงินเดือนยังไม่ผ่านการอนุมัติในปีนี้',
+    };
   }
 
   if (actionType === 'request_transfer') {

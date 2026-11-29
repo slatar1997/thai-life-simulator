@@ -2,6 +2,7 @@ import {
   clampStat,
   Credential,
   EducationLevel,
+  type EducationProgram,
   GameState,
   roundTHB,
 } from '../../domain/index.ts';
@@ -9,6 +10,8 @@ import {
   ALL_EDUCATION_PROGRAMS,
   EDUCATION_PROGRAM_BY_ID,
   THAI_UNIVERSITY_BY_ID,
+  universityOffersProgram,
+  matchesMedicalProgramUniversity,
   EDUCATION_UI_CATEGORY_LABELS,
   getEducationProgramCategory,
   getThaiEntranceExamLabelByEra,
@@ -17,6 +20,8 @@ import {
   type EducationUiCategoryId,
 } from '../../data/education/index.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
+import { hasMedicalDegree } from './medicalResidency.ts';
+import { gainSkillFromEducation, practiceSkill } from './skillsAndActivities.ts';
 import { originateLoan, postLedgerTransaction } from '../finance/index.ts';
 
 export interface EducationProgressRecord {
@@ -172,6 +177,26 @@ export function getEducationReturnBlockTH(
   return `อายุ ${effectiveLimit} ปีขึ้นไปไม่สามารถกลับไปเรียนได้อีก (สายการแพทย์เรียนได้ถึง 30 ปี · ย้ายคณะขยายเกณฑ์ได้ · หรือกำลังเรียน ป.โท/ป.เอก อยู่)`;
 }
 
+export function getEducationAdmissionAgeBlockTH(
+  state: GameState,
+  program: EducationProgram,
+  universityId?: string,
+): string | null {
+  const age = state.people[state.protagonistId]?.age ?? 0;
+  const university = universityId ? THAI_UNIVERSITY_BY_ID.get(universityId) : undefined;
+  const lifelongStudy = university?.tier === 'open' &&
+    (program.level === 'bachelor' || program.level === 'master' || program.level === 'doctorate') &&
+    universityOffersProgram(university, program);
+  if (!lifelongStudy) {
+    const returnBlock = getEducationReturnBlockTH(state, program);
+    if (returnBlock) return returnBlock;
+    if (program.maxAge != null && age > program.maxAge) {
+      return `อายุเกินเกณฑ์ของหลักสูตร (${program.maxAge} ปี)`;
+    }
+  }
+  return age < program.minAge ? `อายุต้องไม่ต่ำกว่า ${program.minAge} ปี` : null;
+}
+
 export function enrollInProgram(
   state: GameState,
   programId: string,
@@ -187,20 +212,25 @@ export function enrollInProgram(
   if (!protagonist || !protagonist.isAlive) {
     return { ok: false, state, messageTH: 'ตัวละครหลักเสียชีวิตแล้ว' };
   }
+  if (state.education.medicalResidency) {
+    return { ok: false, state, messageTH: 'ต้องจบหรือออกจากการฝึกแพทย์ประจำบ้านก่อนสมัครหลักสูตรใหม่' };
+  }
   const program = EDUCATION_PROGRAM_BY_ID.get(programId);
   if (!program) {
     return { ok: false, state, messageTH: 'ไม่พบหลักสูตรการศึกษาที่เลือก' };
   }
 
-  const returnBlock = getEducationReturnBlockTH(state, program);
-  if (returnBlock) {
-    return { ok: false, state, messageTH: returnBlock };
+  const isUniversityLevel = program.level === 'bachelor' || program.level === 'master' || program.level === 'doctorate';
+  const selectedUni = isUniversityLevel && options.universityId ? THAI_UNIVERSITY_BY_ID.get(options.universityId) : undefined;
+  if (!matchesMedicalProgramUniversity(program.id, options.universityId) ||
+      (isUniversityLevel && options.universityId &&
+      (!selectedUni || !universityOffersProgram(selectedUni, program)))) {
+    return { ok: false, state, messageTH: 'มหาวิทยาลัยที่เลือกไม่มีสาขานี้ในเกม' };
   }
-  if (protagonist.age < program.minAge) {
-    return { ok: false, state, messageTH: `อายุต้องไม่ต่ำกว่า ${program.minAge} ปี` };
-  }
-  if (program.maxAge !== null && program.maxAge !== undefined && protagonist.age > program.maxAge) {
-    return { ok: false, state, messageTH: `อายุเกินเกณฑ์ของหลักสูตร (${program.maxAge} ปี)` };
+
+  const ageBlock = getEducationAdmissionAgeBlockTH(state, program, options.universityId);
+  if (ageBlock) {
+    return { ok: false, state, messageTH: ageBlock };
   }
 
   const completedLevels = getCompletedEducationLevels(state);
@@ -449,8 +479,6 @@ export function enrollInProgram(
   };
   nextState = setEduProgressMap(nextState, progressMap);
 
-  const isUniversityLevel = program.level === 'bachelor' || program.level === 'master' || program.level === 'doctorate';
-  const selectedUni = isUniversityLevel && options.universityId ? THAI_UNIVERSITY_BY_ID.get(options.universityId) : undefined;
   if (selectedUni) {
     const prevMap = (nextState.world.flags.enrolledUniversityByProgramId as Record<string, string> | undefined) ?? {};
     nextState = {
@@ -513,12 +541,13 @@ export function performSchoolAction(
   }
 
   const targetProgramId = programId ?? state.education.enrolledProgramIds[0];
-  if (!targetProgramId) {
+  if (!targetProgramId || !state.education.enrolledProgramIds.includes(targetProgramId)) {
     return { ok: false, state, messageTH: 'ยังไม่ได้ลงทะเบียนเรียนในหลักสูตรใด' };
   }
 
   const progressMap = { ...getEduProgressMap(state) };
-  const prog = progressMap[targetProgramId] ?? {
+  const savedProgress = progressMap[targetProgramId];
+  const prog = savedProgress ? { ...savedProgress } : {
     programId: targetProgramId,
     enrolledYearCE: state.meta.calendarYearCE,
     yearsCompleted: 0,
@@ -655,20 +684,26 @@ export function performSchoolAction(
   }
   nextState = setEduProgressMap(nextState, progressMap);
 
+  nextState = {
+    ...nextState,
+    people: { ...nextState.people, [protagonist.id]: nextProtagonist },
+    education: {
+      ...nextState.education,
+      enrolledProgramIds: nextEnrolled,
+      clubIds: nextClubIds,
+    },
+  };
+  const primarySkill = EDUCATION_PROGRAM_BY_ID.get(targetProgramId)?.primarySkillGains[0];
+  if (actionType === 'study_hard' && !prog.onLeave && primarySkill) {
+    const practice = practiceSkill(nextState, primarySkill.skillCode, primarySkill.annualBaseGain / 4);
+    if (practice.ok) {
+      return { ok: true, state: practice.state, messageTH: practice.messageTH };
+    }
+  }
+
   return {
     ok: true,
-    state: {
-      ...nextState,
-      people: {
-        ...nextState.people,
-        [protagonist.id]: nextProtagonist,
-      },
-      education: {
-        ...nextState.education,
-        enrolledProgramIds: nextEnrolled,
-        clubIds: nextClubIds,
-      },
-    },
+    state: nextState,
     messageTH: `ดำเนินการกิจกรรมทางการศึกษา (${actionType}) เรียบร้อยแล้ว`,
   };
 }
@@ -773,6 +808,12 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
       };
       remainingEnrolled.push(programId);
       continue;
+    }
+
+    // Passing the year earns curriculum skills independently of voluntary practice.
+    const learningMultiplier = 0.75 + termPerformance / 200;
+    for (const { skillCode, annualBaseGain } of program.primarySkillGains) {
+      nextState = gainSkillFromEducation(nextState, skillCode, annualBaseGain * learningMultiplier, yearCE);
     }
 
     const nextYears = prog.yearsCompleted + 1;
@@ -935,7 +976,7 @@ export function getPendingEducationMilestone(
 ): EducationMilestonePrompt | null {
   const prot = state.people[state.protagonistId];
   if (!prot || !prot.isAlive) return null;
-  if (state.education.enrolledProgramIds.length > 0) return null;
+  if (state.education.enrolledProgramIds.length > 0 || state.education.medicalResidency) return null;
 
   const completed = getCompletedEducationLevels(state);
   const age = prot.age;
@@ -1070,7 +1111,7 @@ export function getPendingEducationMilestone(
     return {
       milestoneId: 'higher_education',
       titleTH: '🏛️ เลือกคณะ/สาขามหาวิทยาลัย หรือ ปวส. ได้อย่างอิสระ',
-      subtitleTH: 'เลือกได้ครบทุกคณะ (22 สาขา ป.ตรี + 4 สาขา ปวส.) รองรับผู้ปกครองช่วยจ่ายหรือขอทุน + กู้ กยศ. และย้ายคณะได้ภายหลัง',
+      subtitleTH: 'เลือกหลักสูตรมหาวิทยาลัยหรือ ปวส. รองรับผู้ปกครองช่วยจ่ายหรือขอทุน + กู้ กยศ. และย้ายคณะได้ภายหลัง',
       allowSkip: true,
       skipLabelTH: 'ไม่เรียนต่อ — ออกหางานประจำทำเลย',
       options: higherOptions,
@@ -1079,6 +1120,7 @@ export function getPendingEducationMilestone(
 
   if (
     completed.has('bachelor') &&
+    !hasMedicalDegree(state) &&
     !completed.has('master') &&
     !dismissedIds.has('graduate_master') &&
     !getEducationReturnBlockTH(state, { level: 'master' })

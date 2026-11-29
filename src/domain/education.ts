@@ -82,6 +82,7 @@ export const CredentialSchema = z.object({
   holderPersonId: NonEmptyIdSchema,
   credentialType: z.enum([
     'academic_degree',
+    'medical_residency',
     'professional_license',
     'civil_service_exam_pass',
     'driver_license',

@@ -18,14 +18,15 @@ import {
   EDUCATION_PROGRAM_BY_ID,
   EDUCATION_UI_CATEGORY_LABELS,
   THAI_UNIVERSITIES,
-  THAI_UNIVERSITY_BY_ID,
+  universityOffersProgram,
   UNIVERSITY_TIER_LABELS,
   type UniversityTierId,
   getEducationProgramCategory,
   SKILL_META_BY_CODE,
 } from '../data/education/index.ts';
-import { evaluateHardRequirements } from '../engine/career/index.ts';
-import { getEducationReturnBlockTH } from '../engine/education/index.ts';
+import { evaluateHardRequirements, getSalaryRaiseBlockTH } from '../engine/career/index.ts';
+import { MedicalTrainingPanel } from './MedicalTrainingPanel.tsx';
+import { getEducationAdmissionAgeBlockTH, getEducationReturnBlockTH } from '../engine/education/index.ts';
 import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
 import { ALL_MINIGAME_TYPES, evaluateAchievements } from '../engine/meta/index.ts';
 import { generateOfflineNpcDialogue } from '../engine/world/index.ts';
@@ -804,14 +805,17 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
     );
 
     const isTransferMode = isEnrolled && showTransferPicker;
-    const canBrowseEducation = age >= 3 && (!isEnrolled || isTransferMode);
+    const canBrowseEducation = age >= 3 && !state.education.medicalResidency && (!isEnrolled || isTransferMode);
     const returnBlockTH = age >= 3 && !isEnrolled ? getEducationReturnBlockTH(state) : null;
     const eligiblePrograms = canBrowseEducation
       ? ALL_EDUCATION_PROGRAMS.filter((p) => {
           if (state.education.enrolledProgramIds.includes(p.id)) return false;
-          if (age < p.minAge) return false;
-          if (getEducationReturnBlockTH(state, p)) return false;
-          if (p.maxAge != null && age > p.maxAge) return false;
+          if (
+            getEducationAdmissionAgeBlockTH(state, p) &&
+            !THAI_UNIVERSITIES.some((u) =>
+              u.tier === 'open' && !getEducationAdmissionAgeBlockTH(state, p, u.id),
+            )
+          ) return false;
           // Allow second bachelor's / different track; only skip exact same program already completed,
           // and skip lower compulsory levels once completed
           if (completedProgramIds.has(p.id)) return false;
@@ -835,7 +839,17 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
       (p) => p.level !== 'bachelor' && p.level !== 'master' && p.level !== 'doctorate',
     );
     const isEduVocationalMode = hasUniEligiblePrograms && hasNonUniEligiblePrograms && eduUniTier === 'vocational';
-    const pickedUni = hasUniEligiblePrograms && !isEduVocationalMode ? THAI_UNIVERSITY_BY_ID.get(eduUniId) : undefined;
+    const availableUniversities = hasUniEligiblePrograms
+      ? THAI_UNIVERSITIES.filter((u) => eligiblePrograms.some((p) =>
+          (p.level === 'bachelor' || p.level === 'master' || p.level === 'doctorate') &&
+          universityOffersProgram(u, p) &&
+          !getEducationAdmissionAgeBlockTH(state, p, u.id),
+        ))
+      : [];
+    const universitiesInTier = availableUniversities.filter((u) => u.tier === eduUniTier);
+    const selectableUniversities = universitiesInTier.length ? universitiesInTier : availableUniversities;
+    const pickedUni = isEduVocationalMode ? undefined :
+      selectableUniversities.find((u) => u.id === eduUniId) ?? selectableUniversities[0];
 
     const scopedEligiblePrograms = eligiblePrograms.filter((p) => {
       if (!hasUniEligiblePrograms) return true;
@@ -843,7 +857,8 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
       if (isEduVocationalMode) return !isUniProg;
       if (!isUniProg) return false;
       if (pickedUni) {
-        return p.majorId != null && pickedUni.majors.includes(p.majorId);
+        return universityOffersProgram(pickedUni, p) &&
+          !getEducationAdmissionAgeBlockTH(state, p, pickedUni.id);
       }
       return true;
     });
@@ -964,6 +979,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                 เกรดเฉลี่ย (GPA): {state.education.currentGPA !== null ? state.education.currentGPA.toFixed(2) : '-'} · วุฒิการศึกษา:{' '}
                 {academicCredentials.length} รายการ
               </div>
+              {enrolledPrograms.map((program) => program.primarySkillGains.length > 0 && (
+                <p key={program.id} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  เมื่อผ่านปีการศึกษา จะเพิ่มทักษะตามผลการเรียน ({program.primarySkillGains
+                    .map(({ skillCode, annualBaseGain }) => `${SKILL_META_BY_CODE.get(skillCode)?.nameTH ?? skillCode} +${annualBaseGain} พื้นฐาน`)
+                    .join(' · ')})
+                </p>
+              ))}
               {academicCredentials.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {academicCredentials.map((cred) => (
@@ -1041,9 +1063,22 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               </div>
             )}
 
-            {returnBlockTH && (
+            <MedicalTrainingPanel
+              state={state}
+              onAction={onAction}
+              onBrowseJob={(occupationId) => {
+                setCareerSubTab('jobs');
+                setCareerGroup('C10');
+                setCareerSearch(occupationId);
+                setCareerEligibilityFilter('all');
+              }}
+            />
+
+            {returnBlockTH && !state.education.medicalResidency && (
               <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                🎓 {returnBlockTH}
+                🎓 {availableUniversities.some((u) => u.tier === 'open')
+                  ? 'ยังสมัครหลักสูตรของมหาวิทยาลัยเปิดที่มีคุณสมบัติครบได้ โดยไม่จำกัดอายุสูงสุด'
+                  : returnBlockTH}
               </p>
             )}
             {canBrowseEducation && eligiblePrograms.length > 0 && (
@@ -1120,10 +1155,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <button
                           key={tid}
                           type="button"
+                          disabled={!availableUniversities.some((u) => u.tier === tid)}
                           onClick={() => {
                             setEduUniTier(tid);
                             setEduCategory('all');
-                            const first = THAI_UNIVERSITIES.find((u) => u.tier === tid);
+                            const first = availableUniversities.find((u) => u.tier === tid);
                             if (first) setEduUniId(first.id);
                           }}
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -1151,14 +1187,14 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     {!isEduVocationalMode && (
                       <select
                         aria-label="เลือกมหาวิทยาลัยที่ต้องการสมัคร"
-                        value={eduUniId}
+                        value={pickedUni?.id ?? ''}
                         onChange={(e) => {
                           setEduUniId(e.target.value);
                           setEduCategory('all');
                         }}
                         className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-indigo-700 dark:bg-slate-900 dark:text-white"
                       >
-                        {(eduUniTier === 'all' ? THAI_UNIVERSITIES : THAI_UNIVERSITIES.filter((u) => u.tier === eduUniTier)).map((u) => (
+                        {selectableUniversities.map((u) => (
                           <option key={u.id} value={u.id}>
                             {u.nameTH} ({u.provinceTH} · เปิด {u.majors.length} คณะ)
                           </option>
@@ -1308,6 +1344,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
             <div className="mb-3 space-y-2">
               {activeContracts.map((c) => {
                 const occName = getOccupationById(c.occupationId)?.nameTH ?? c.occupationId;
+                const raiseBlock = getSalaryRaiseBlockTH(c, state.meta.calendarYearCE);
                 return (
                   <div
                     key={c.id}
@@ -1336,10 +1373,11 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       </button>
                       <button
                         type="button"
+                        disabled={raiseBlock !== null}
                         onClick={() => onAction('career', 'request_raise', 1, { contractId: c.id })}
                         className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-amber-700 disabled:opacity-40"
                       >
-                        ขอขึ้นเงินเดือน
+                        {raiseBlock ?? 'ขอขึ้นเงินเดือน'}
                       </button>
                       <button
                         type="button"
@@ -1625,6 +1663,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         <div className="mt-2 grid max-h-52 gap-1.5 overflow-y-auto sm:grid-cols-2">
                           {LICENSE_CATALOG.map((lic) => {
                             const owned = activeLicenseCodes.has(lic.code);
+                            if (lic.code === 'LIC_MEDICAL_SPEC' && !owned) return null;
                             return (
                               <button
                                 key={lic.code}

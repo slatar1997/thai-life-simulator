@@ -11,11 +11,11 @@ export type SocioeconomicTier =
   | 'wealthy'
   | 'billionaire_heir';
 
+const SKILL_PRACTICE_MULTIPLIERS = [1, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2, 0.1];
+export const MAX_SKILL_PRACTICES_PER_YEAR = SKILL_PRACTICE_MULTIPLIERS.length;
+
 export function getRepeatDiminishingMultiplier(priorCountThisYear: number): number {
-  if (priorCountThisYear <= 0) return 1.0;
-  if (priorCountThisYear === 1) return 0.6;
-  if (priorCountThisYear === 2) return 0.3;
-  return 0.1;
+  return SKILL_PRACTICE_MULTIPLIERS[Math.max(0, priorCountThisYear)] ?? 0;
 }
 
 export function computeSkillGain(params: {

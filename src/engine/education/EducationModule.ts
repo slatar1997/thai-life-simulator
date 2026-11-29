@@ -8,6 +8,7 @@ import {
   ValidationIssue,
 } from '../../domain/index.ts';
 import { spendTimePoints } from '../core/index.ts';
+import { advanceMedicalResidency, startMedicalResidency } from './medicalResidency.ts';
 import {
   enrollInProgram,
   performSchoolAction,
@@ -25,6 +26,7 @@ export class EducationModule implements SimulationModule {
 
   public onYearEnd(state: GameState, ctx: TurnContext): GameState {
     let nextState = processAnnualEducationProgression(state, ctx.yearCE);
+    nextState = advanceMedicalResidency(nextState, ctx.yearCE);
     nextState = applyAnnualSkillDecay(nextState, ctx.yearCE);
     return nextState;
   }
@@ -63,6 +65,22 @@ export class EducationModule implements SimulationModule {
               }
             : state;
         return { ok: res.ok, state: res.ok ? res.state : failedState, messageTH: res.messageTH };
+      }
+
+      case 'start_medical_residency': {
+        const result = startMedicalResidency(workingState, String(payload.specialtyId ?? ''), String(payload.institutionId ?? ''));
+        return { ...result, state: result.ok ? result.state : state };
+      }
+
+      case 'leave_medical_residency': {
+        if (!workingState.education.medicalResidency) {
+          return { ok: false, state, messageTH: 'ไม่มีหลักสูตรแพทย์ประจำบ้านที่กำลังฝึก' };
+        }
+        return {
+          ok: true,
+          state: { ...workingState, education: { ...workingState.education, medicalResidency: null } },
+          messageTH: 'ออกจากการฝึกแพทย์ประจำบ้านแล้ว',
+        };
       }
 
       case 'school_action': {

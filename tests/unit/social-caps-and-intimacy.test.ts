@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { GameController } from '../../src/game/GameController.ts';
+import { MAX_SKILL_PRACTICES_PER_YEAR } from '../../src/engine/core/index.ts';
 
 describe('Give money, annual anti-spam caps, adult-only intimacy, and infidelity', () => {
-  it('has no yearly cap on skill practice', () => {
+  it('caps practice per skill even when the action costs no time points', () => {
     const gc = new GameController();
     let s = gc.newGame({ lifeSeed: 'cap_test', birthYearCE: 2000 });
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < MAX_SKILL_PRACTICES_PER_YEAR; i++) {
       const r = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
       expect(r.ok).toBe(true);
       s = r.state;
     }
-    for (let i = 0; i < 10; i++) {
-      const r = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
-      expect(r.ok).toBe(true);
-      s = r.state;
-    }
+    const repeat = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'communication' });
+    expect(repeat.ok).toBe(false);
+    expect(repeat.state).toEqual(s);
+    const otherSkill = gc.dispatchAction(s, 'education', 'practice_skill', 0, { skillCode: 'computing' });
+    expect(otherSkill.ok).toBe(true);
   });
 
   it('allows giving money to a parent/guardian and records it in ledger', () => {

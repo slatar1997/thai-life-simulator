@@ -22,13 +22,13 @@ import {
 } from '../../src/data/careers/index.ts';
 
 describe('M4 F19 Careers Dataset Audit', () => {
-  it('contains exactly 330 unique approved occupations across 29 groups (C01..C29)', () => {
-    expect(OCCUPATIONS).toHaveLength(330);
+  it('preserves all 330 core occupations across 29 groups and validates extensions', () => {
+    expect(OCCUPATIONS.filter((occupation) => !occupation.id.startsWith('EXT-'))).toHaveLength(330);
     expect(Object.keys(CAREER_GROUPS)).toHaveLength(29);
     expect(Object.keys(OCCUPATIONS_BY_GROUP)).toHaveLength(29);
 
     const uniqueIds = new Set(OCCUPATIONS.map((o) => o.id));
-    expect(uniqueIds.size).toBe(330);
+    expect(uniqueIds.size).toBe(OCCUPATIONS.length);
 
     for (const occ of OCCUPATIONS) {
       expect(isCatalogRecordApproved(occ)).toBe(true);

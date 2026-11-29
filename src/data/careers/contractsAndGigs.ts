@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MEDICAL_LICENSE_CODE, MEDICAL_SPECIALTIES } from '../education/medicalTraining.ts';
 import {
   DatasetStatusSchema,
   EducationLevelSchema,
@@ -120,7 +121,29 @@ export const ILLEGAL_JOBS: IllegalJobDef[] = RAW_ILLEGAL_JOBS.map((ill) =>
   IllegalJobDefSchema.parse(ill),
 );
 
+const MEDICAL_BOARD_LICENSES: LicenseDef[] = MEDICAL_SPECIALTIES.map((specialty) => ({
+  code: specialty.boardCode,
+  version: 1,
+  status: 'approved',
+  nameTH: `วุฒิบัตร สาขา${specialty.nameTH}`,
+  nameEN: `Specialty Board: ${specialty.jobEN}`,
+  issuingInstitutionTH: 'แพทยสภาจำลอง',
+  credentialType: 'professional_license',
+  minAge: 23,
+  requiredEducationLevels: ['bachelor'],
+  acceptedMajorIds: ['medicine'],
+  prerequisiteLicenseCodes: [MEDICAL_LICENSE_CODE, specialty.trainingCode],
+  examPassScore: 75,
+  minPracticeOrFlightHours: 0,
+  requiresMedicalCheck: false,
+  requiresCleanCriminalRecord: true,
+  validityYears: null,
+  renewalFeeTHB: 0,
+  retrainingPathHintTH: `ต้องผ่านการฝึกแพทย์ประจำบ้านสาขา${specialty.nameTH} และมีใบประกอบวิชาชีพเวชกรรม`,
+}));
+
 const RAW_LICENSES: LicenseDef[] = [
+  ...MEDICAL_BOARD_LICENSES,
   { code: 'LIC_MEDICAL_MD', version: 1, status: 'approved', nameTH: 'ใบประกอบวิชาชีพเวชกรรม', nameEN: 'Medical License (MD)', issuingInstitutionTH: 'แพทยสภาจำลอง', credentialType: 'professional_license', minAge: 23, requiredEducationLevels: ['bachelor'], acceptedMajorIds: ['medicine'], prerequisiteLicenseCodes: [], examPassScore: 70, minPracticeOrFlightHours: 200, requiresMedicalCheck: true, requiresCleanCriminalRecord: true, validityYears: 5, renewalFeeTHB: 3000, retrainingPathHintTH: 'จบแพทยศาสตรบัณฑิตและสอบผ่านใบประกอบวิชาชีพเวชกรรม' },
   { code: 'LIC_MEDICAL_SPEC', version: 1, status: 'approved', nameTH: 'วุฒิบัตรแพทย์เฉพาะทาง', nameEN: 'Medical Specialty Board', issuingInstitutionTH: 'แพทยสภาจำลอง', credentialType: 'professional_license', minAge: 26, requiredEducationLevels: ['bachelor'], acceptedMajorIds: ['medicine'], prerequisiteLicenseCodes: ['LIC_MEDICAL_MD'], examPassScore: 75, minPracticeOrFlightHours: 500, requiresMedicalCheck: true, requiresCleanCriminalRecord: true, validityYears: 5, renewalFeeTHB: 4000, retrainingPathHintTH: 'ต้องมีใบประกอบวิชาชีพเวชกรรมและผ่านการฝึกอบรมแพทย์เฉพาะทาง' },
   { code: 'LIC_DENTAL', version: 1, status: 'approved', nameTH: 'ใบประกอบวิชาชีพทันตกรรม', nameEN: 'Dental License', issuingInstitutionTH: 'ทันตแพทยสภาจำลอง', credentialType: 'professional_license', minAge: 23, requiredEducationLevels: ['bachelor'], acceptedMajorIds: ['dentistry'], prerequisiteLicenseCodes: [], examPassScore: 70, minPracticeOrFlightHours: 150, requiresMedicalCheck: true, requiresCleanCriminalRecord: true, validityYears: 5, renewalFeeTHB: 2500, retrainingPathHintTH: 'จบหลักสูตรทันตแพทยศาสตร์และสอบผ่านทันตแพทยสภา' },

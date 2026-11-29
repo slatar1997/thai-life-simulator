@@ -75,10 +75,8 @@ describe('Core Engine: Character Creation, Stats, Calendar & Turn Loop (F05, F06
   it('clamps stats [0,100], computes diminishing returns, and maps age brackets + CE/พ.ศ. formatting', () => {
     expect(clampStat(500)).toBe(100);
     expect(clampStat(-50)).toBe(0);
-    expect(getRepeatDiminishingMultiplier(0)).toBe(1.0);
-    expect(getRepeatDiminishingMultiplier(1)).toBe(0.6);
-    expect(getRepeatDiminishingMultiplier(2)).toBe(0.3);
-    expect(getRepeatDiminishingMultiplier(3)).toBe(0.1);
+    expect(Array.from({ length: 9 }, (_, count) => getRepeatDiminishingMultiplier(count)))
+      .toEqual([1, 0.85, 0.7, 0.55, 0.4, 0.3, 0.2, 0.1, 0]);
 
     expect(getAgeBracket(0)).toBe('infant');
     expect(getAgeBracket(2)).toBe('infant');

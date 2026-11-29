@@ -1,4 +1,6 @@
-import type { EducationMajorId } from '../../domain/index.ts';
+import type { EducationMajorId, EducationProgram } from '../../domain/index.ts';
+
+import { matchesMedicalProgramUniversity } from './medicalTraining.ts';
 
 export type UniversityTierId = 'top_public' | 'regional_public' | 'rajabhat_rmut' | 'private' | 'open';
 
@@ -61,7 +63,7 @@ export const THAI_UNIVERSITIES: readonly ThaiUniversityDef[] = [
     tierLabelTH: UNIVERSITY_TIER_LABELS.top_public,
     provinceTH: 'นครปฐม / กทม.',
     tuitionMultiplier: 1.15,
-    majors: ['medicine', 'dentistry', 'pharmacy', 'nursing', 'public_health', 'allied_health', 'veterinary_medicine', 'natural_sciences', 'engineering', 'computer_science', 'information_technology', 'business_admin', 'foreign_languages', 'communication_media'],
+    majors: ['dentistry', 'pharmacy', 'nursing', 'public_health', 'allied_health', 'veterinary_medicine', 'natural_sciences', 'engineering', 'computer_science', 'information_technology', 'business_admin', 'foreign_languages', 'communication_media'],
   },
   {
     id: 'uni_ku',
@@ -71,7 +73,7 @@ export const THAI_UNIVERSITIES: readonly ThaiUniversityDef[] = [
     tierLabelTH: UNIVERSITY_TIER_LABELS.top_public,
     provinceTH: 'กรุงเทพมหานคร',
     tuitionMultiplier: 1.0,
-    majors: ['agriculture_fisheries', 'veterinary_medicine', 'engineering', 'computer_science', 'information_technology', 'architecture', 'business_admin', 'accounting', 'natural_sciences', 'education_teaching', 'foreign_languages', 'political_science', 'hospitality_culinary'],
+    majors: ['medicine', 'agriculture_fisheries', 'veterinary_medicine', 'engineering', 'computer_science', 'information_technology', 'architecture', 'business_admin', 'accounting', 'natural_sciences', 'education_teaching', 'foreign_languages', 'political_science', 'hospitality_culinary'],
   },
   {
     id: 'uni_kmitl',
@@ -310,6 +312,27 @@ export const THAI_UNIVERSITIES: readonly ThaiUniversityDef[] = [
     majors: ['business_admin', 'accounting', 'communication_media', 'fine_applied_arts', 'engineering', 'computer_science', 'information_technology', 'law', 'political_science', 'hospitality_culinary', 'public_health', 'foreign_languages'],
   },
 
+  ...([
+    ['uni_mu_siriraj', 'มหาวิทยาลัยมหิดล (ศิริราชพยาบาล)', 'ศิริราช', 'top_public', 'กรุงเทพมหานคร'],
+    ['uni_mu_rama', 'มหาวิทยาลัยมหิดล (โรงพยาบาลรามาธิบดี)', 'รามาธิบดี', 'top_public', 'กรุงเทพมหานคร'],
+    ['uni_pcm', 'วิทยาลัยแพทยศาสตร์พระมงกุฎเกล้า', 'พระมงกุฎเกล้า', 'top_public', 'กรุงเทพมหานคร'],
+    ['uni_nmu', 'มหาวิทยาลัยนวมินทราธิราช (วชิรพยาบาล)', 'วชิรพยาบาล', 'top_public', 'กรุงเทพมหานคร'],
+    ['uni_msu', 'มหาวิทยาลัยมหาสารคาม', 'มมส.', 'regional_public', 'มหาสารคาม'],
+    ['uni_wu', 'มหาวิทยาลัยวลัยลักษณ์', 'มวล.', 'regional_public', 'นครศรีธรรมราช'],
+    ['uni_up', 'มหาวิทยาลัยพะเยา', 'มพ.', 'regional_public', 'พะเยา'],
+    ['uni_ubu', 'มหาวิทยาลัยอุบลราชธานี', 'ม.อุบลฯ', 'regional_public', 'อุบลราชธานี'],
+    ['uni_pnu', 'มหาวิทยาลัยนราธิวาสราชนครินทร์', 'มนร.', 'regional_public', 'นราธิวาส'],
+    ['uni_pi', 'สถาบันพระบรมราชชนก', 'สบช.', 'regional_public', 'นนทบุรี'],
+    ['uni_cra', 'ราชวิทยาลัยจุฬาภรณ์', 'รจภ.', 'top_public', 'กรุงเทพมหานคร'],
+    ['uni_siam', 'มหาวิทยาลัยสยาม', 'ม.สยาม', 'private', 'กรุงเทพมหานคร'],
+    ['uni_western', 'มหาวิทยาลัยเวสเทิร์น', 'ม.เวสเทิร์น', 'private', 'กาญจนบุรี'],
+  ] as const).map(([id, nameTH, shortTH, tier, provinceTH]): ThaiUniversityDef => ({
+    id, nameTH, shortTH, tier, provinceTH,
+    tierLabelTH: UNIVERSITY_TIER_LABELS[tier],
+    tuitionMultiplier: tier === 'private' ? 1.5 : 1,
+    majors: ['medicine'],
+  })),
+
   // 5. ม.เปิด (Open Universities)
   {
     id: 'uni_ru',
@@ -340,4 +363,9 @@ export const THAI_UNIVERSITY_BY_ID: ReadonlyMap<string, ThaiUniversityDef> = new
 export function getUniversitiesForMajor(majorId: EducationMajorId | null | undefined): ThaiUniversityDef[] {
   if (!majorId) return [...THAI_UNIVERSITIES];
   return THAI_UNIVERSITIES.filter((u) => u.majors.includes(majorId));
+}
+
+export function universityOffersProgram(university: ThaiUniversityDef, program: EducationProgram): boolean {
+  return program.majorId != null && university.majors.includes(program.majorId) &&
+    matchesMedicalProgramUniversity(program.id, university.id);
 }

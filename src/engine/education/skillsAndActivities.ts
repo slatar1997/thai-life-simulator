@@ -10,7 +10,7 @@ import {
 import { ACTIVITY_BY_ID } from '../../data/activities/index.ts';
 import { SKILL_META_BY_CODE } from '../../data/education/index.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
-import { computeSkillGain } from '../core/index.ts';
+import { computeSkillGain, MAX_SKILL_PRACTICES_PER_YEAR } from '../core/index.ts';
 import { postLedgerTransaction } from '../finance/index.ts';
 
 export function getOrInitSkill(state: GameState, skillCode: SkillCode): Skill {
@@ -50,6 +50,28 @@ export function practiceSkill(
     return { ok: false, state, gain: 0, messageTH: 'ตัวละครหลักเสียชีวิตแล้ว' };
   }
 
+  const skill = getOrInitSkill(state, skillCode);
+  const priorCount = skill.lastPracticedYearCE === state.meta.calendarYearCE ? skill.practiceCountCurrentYear : 0;
+  if (skill.level >= 100) {
+    return { ok: false, state, gain: 0, messageTH: 'ทักษะนี้อยู่ที่ระดับสูงสุดแล้ว' };
+  }
+  if (priorCount >= MAX_SKILL_PRACTICES_PER_YEAR) {
+    return { ok: false, state, gain: 0, messageTH: `ฝึกทักษะนี้ครบ ${MAX_SKILL_PRACTICES_PER_YEAR} ครั้งแล้ว ต้องรอปีถัดไป` };
+  }
+  const aptitudeScore = skill.linkedAptitudeKey ? protagonist.aptitudes[skill.linkedAptitudeKey] : 50;
+  const potentialGain = computeSkillGain({
+    baseGain,
+    aptitudeScore,
+    health: protagonist.stats.health,
+    energy: protagonist.secondaryStats.energy,
+    stress: protagonist.secondaryStats.stress,
+    priorCountThisYear: priorCount,
+  });
+  const gain = Math.round(Math.min(potentialGain, 100 - skill.level) * 100) / 100;
+  if (!Number.isFinite(potentialGain) || gain <= 0) {
+    return { ok: false, state, gain: 0, messageTH: 'การฝึกรอบนี้ไม่เพิ่มทักษะ' };
+  }
+
   let nextState = state;
   if (costTHB > 0) {
     const scope = nextState.finance.bankBalanceTHB >= costTHB ? 'bank_deposit' : 'personal_cash';
@@ -69,51 +91,46 @@ export function practiceSkill(
     nextState = led.state;
   }
 
-  const skill = getOrInitSkill(nextState, skillCode);
-  const aptitudeScore = skill.linkedAptitudeKey
-    ? protagonist.aptitudes[skill.linkedAptitudeKey]
-    : 50;
-
-  const gain = computeSkillGain({
-    baseGain,
-    aptitudeScore,
-    health: protagonist.stats.health,
-    energy: protagonist.secondaryStats.energy,
-    stress: protagonist.secondaryStats.stress,
-    priorCountThisYear: skill.practiceCountCurrentYear,
-  });
-
   const updatedSkill: Skill = {
     ...skill,
     status: 'active',
     level: clampStat(skill.level + gain),
-    practiceCountCurrentYear: skill.practiceCountCurrentYear + 1,
+    practiceCountCurrentYear: priorCount + 1,
     lastPracticedYearCE: nextState.meta.calendarYearCE,
   };
-
-  const nextSkillIds = protagonist.skillIds.includes(updatedSkill.id)
-    ? protagonist.skillIds
-    : [...protagonist.skillIds, updatedSkill.id];
 
   return {
     ok: true,
     gain,
-    state: {
-      ...nextState,
-      people: {
-        ...nextState.people,
-        [protagonist.id]: {
-          ...protagonist,
-          skillIds: nextSkillIds,
-        },
-      },
-      skills: {
-        ...nextState.skills,
-        [updatedSkill.id]: updatedSkill,
-      },
-    },
+    state: recordSkill(nextState, updatedSkill),
     messageTH: `ฝึกทักษะ ${updatedSkill.nameTH} เพิ่มขึ้น +${gain} (ระดับปัจจุบัน ${updatedSkill.level})`,
   };
+}
+
+function recordSkill(state: GameState, skill: Skill): GameState {
+  const protagonist = state.people[state.protagonistId]!;
+  return {
+    ...state,
+    people: {
+      ...state.people,
+      [protagonist.id]: {
+        ...protagonist,
+        skillIds: protagonist.skillIds.includes(skill.id) ? protagonist.skillIds : [...protagonist.skillIds, skill.id],
+      },
+    },
+    skills: { ...state.skills, [skill.id]: skill },
+  };
+}
+
+export function gainSkillFromEducation(state: GameState, skillCode: SkillCode, gain: number, yearCE: number): GameState {
+  const skill = getOrInitSkill(state, skillCode);
+  return recordSkill(state, {
+    ...skill,
+    status: 'active',
+    level: clampStat(skill.level + gain),
+    practiceCountCurrentYear: skill.lastPracticedYearCE === yearCE ? skill.practiceCountCurrentYear : 0,
+    lastPracticedYearCE: yearCE,
+  });
 }
 
 export function applyAnnualSkillDecay(state: GameState, currentYearCE: number): GameState {

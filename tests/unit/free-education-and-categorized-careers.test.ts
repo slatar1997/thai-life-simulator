@@ -66,6 +66,28 @@ function withCredential(
 }
 
 describe('Free High School & University Choice + Categorized Careers', () => {
+  it('allows lifelong enrollment only for a supported open university program', () => {
+    const state = withCredential(createNewLife({ lifeSeed: 'open-university', birthYearCE: 2000 }), {
+      age: 67,
+      level: 'upper_secondary',
+    });
+    state.education.credentials.cred_upper_secondary!.startDate.year = 2018;
+
+    for (const universityId of ['uni_ru', 'uni_stou']) {
+      const enrollment = enrollInProgram(state, 'edu_bachelor_law', { universityId, familySupport: false });
+      expect(enrollment.ok).toBe(true);
+      expect(enrollment.state.education.enrolledProgramIds).toEqual(['edu_bachelor_law']);
+      expect(enrollment.state.world.flags.enrolledUniversityByProgramId).toMatchObject({
+        edu_bachelor_law: universityId,
+      });
+    }
+
+    expect(enrollInProgram(state, 'edu_bachelor_law', { universityId: 'uni_cu' }).ok).toBe(false);
+    expect(enrollInProgram(state, 'edu_bachelor_medicine', { universityId: 'uni_ru' }).ok).toBe(false);
+    const noPrerequisites = { ...state, education: { ...state.education, credentials: {} } };
+    expect(enrollInProgram(noPrerequisites, 'edu_bachelor_law', { universityId: 'uni_ru' }).ok).toBe(false);
+  });
+
   it('exposes all high school, PWC, and NFE tracks freely at age 15 and allows track transfer', () => {
     const base = createNewLife({ lifeSeed: 'free-hs', birthYearCE: 2000 });
     const teen = withCredential(base, { age: 15, level: 'lower_secondary' });
@@ -107,7 +129,8 @@ describe('Free High School & University Choice + Categorized Careers', () => {
 
     const prompt = getPendingEducationMilestone(gradM6, new Set());
     expect(prompt?.milestoneId).toBe('higher_education');
-    expect(prompt?.options.length).toBe(26); // 22 bachelor + 4 PWS
+    expect(prompt?.options.filter((option) => !option.programId.startsWith('edu_medicine_'))).toHaveLength(26);
+    expect(prompt?.options.some((option) => option.programId === 'edu_medicine_cra')).toBe(true);
 
     // Freely enroll in Medicine, Dentistry, Pharmacy, or Veterinary even with modest stats/GPA
     for (const progId of [

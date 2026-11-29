@@ -49,7 +49,7 @@ export function issueOrRenewLicense(
   const activeCodes = getActiveCredentialCodes(state, yearCE);
   for (const pre of def.prerequisiteLicenseCodes) {
     if (!activeCodes.has(pre)) {
-      return { ok: false, state, messageTH: `ต้องมีใบอนุญาตพื้นฐาน ${pre} ก่อน` };
+      return { ok: false, state, messageTH: pre.startsWith('TRAIN_MEDICAL_') ? def.retrainingPathHintTH : `ต้องมีใบอนุญาตพื้นฐาน ${pre} ก่อน` };
     }
   }
 
@@ -61,6 +61,12 @@ export function issueOrRenewLicense(
   }
 
   const existing = Object.values(state.education.credentials).find((c) => c.code === licenseCode);
+  if (licenseCode === 'LIC_MEDICAL_SPEC' && !existing) {
+    return { ok: false, state, messageTH: 'กรุณาเลือกสอบวุฒิบัตรตามสาขาที่ฝึกอบรม' };
+  }
+  if (licenseCode.startsWith('LIC_MEDICAL_SPEC_') && existing?.status === 'active' && !existing.endDate) {
+    return { ok: true, state, credential: existing, messageTH: `มี ${def.nameTH} อยู่แล้ว` };
+  }
   let nextState = state;
 
   if (existing) {

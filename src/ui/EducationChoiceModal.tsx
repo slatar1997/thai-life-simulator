@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   EDUCATION_PROGRAM_BY_ID,
   THAI_UNIVERSITIES,
+  universityOffersProgram,
   THAI_UNIVERSITY_BY_ID,
   UNIVERSITY_TIER_LABELS,
   type UniversityTierId,
@@ -65,7 +66,7 @@ export function EducationChoiceModal({
       const prog = EDUCATION_PROGRAM_BY_ID.get(opt.programId);
       if (!prog) return false;
       if (prog.level !== 'bachelor' && prog.level !== 'master' && prog.level !== 'doctorate') return false;
-      return prog.majorId != null && selectedUni.majors.includes(prog.majorId);
+      return universityOffersProgram(selectedUni, prog);
     });
   }, [prompt.options, isUniversityMilestone, isVocationalMode, selectedUni]);
 

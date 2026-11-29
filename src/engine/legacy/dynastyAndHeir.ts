@@ -176,6 +176,7 @@ export function takeoverAsLivingHeir(
       education: {
         ...settledState.education,
         enrolledProgramIds: [],
+        medicalResidency: null,
         credentialIds: heirCredentialIds,
         credentials: heirCredentials,
         currentGPA: null,
