@@ -182,7 +182,7 @@ export function EducationChoiceModal({
           </div>
         )}
 
-        {hasPaidOption && (
+        {hasPaidOption && prompt.milestoneId !== 'preschool' && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
             <div className="mb-1.5 font-semibold text-slate-700 dark:text-slate-300">
               วิธีชำระค่าเล่าเรียน (เงินสดคุณ: ฿{cashTHB.toLocaleString()})

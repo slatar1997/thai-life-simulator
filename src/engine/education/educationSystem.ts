@@ -37,6 +37,7 @@ export interface EducationProgressRecord {
   coOpCompleted: boolean;
   thesisCompleted: boolean;
   onLeave: boolean;
+  privatePreschoolLastChargedYearCE?: number;
 }
 
 function getEduProgressMap(state: GameState): Record<string, EducationProgressRecord> {
@@ -126,7 +127,7 @@ const MEDICAL_MAJORS = new Set<string>([
  * - สายการแพทย์/สาธารณสุข ขยายได้ถึงอายุ 30 ปี
  * - กรณีย้ายคณะ/เปลี่ยนสาขา เลื่อนเกณฑ์เพิ่ม +2 ปีต่อครั้ง (สูงสุด +6 ปี)
  * - กรณีเพิ่งเรียนจบไม่เกิน 2 ปี (จบช้า) สามารถสมัครเรียนต่อระดับถัดไปได้
- * - กำลังเรียน ป.โท/ป.เอก อยู่ สามารถเรียนต่อหรือเปลี่ยนสาขาได้เสมอ
+ * - หลักสูตร ป.โท/ป.เอก ไม่ใช้เพดานอายุกลับไปเรียน
  */
 export function getEducationReturnBlockTH(
   state: GameState,
@@ -134,6 +135,7 @@ export function getEducationReturnBlockTH(
 ): string | null {
   const prot = state.people[state.protagonistId];
   if (!prot) return null;
+  if (target?.level === 'master' || target?.level === 'doctorate') return null;
 
   const inGraduate = state.education.enrolledProgramIds.some((id) => {
     const lvl = EDUCATION_PROGRAM_BY_ID.get(id)?.level;
@@ -164,7 +166,7 @@ export function getEducationReturnBlockTH(
   if (prot.age < effectiveLimit) return null;
 
   // กรณีเพิ่งจบการศึกษาระดับก่อนหน้าภายใน 2 ปี (เช่น จบช้า) ให้ต่อระดับถัดไปได้
-  if (target?.level === 'bachelor' || target?.level === 'master' || target?.level === 'doctorate') {
+  if (target?.level === 'bachelor') {
     const recentGrad = Object.values(state.education.credentials).some(
       (c) =>
         c.status === 'active' &&
@@ -174,7 +176,7 @@ export function getEducationReturnBlockTH(
     if (recentGrad) return null;
   }
 
-  return `อายุ ${effectiveLimit} ปีขึ้นไปไม่สามารถกลับไปเรียนได้อีก (สายการแพทย์เรียนได้ถึง 30 ปี · ย้ายคณะขยายเกณฑ์ได้ · หรือกำลังเรียน ป.โท/ป.เอก อยู่)`;
+  return `อายุ ${effectiveLimit} ปีขึ้นไปเกินเกณฑ์สำหรับหลักสูตรที่ใช้เพดานอายุในเกม`;
 }
 
 export function getEducationAdmissionAgeBlockTH(
@@ -195,6 +197,49 @@ export function getEducationAdmissionAgeBlockTH(
     }
   }
   return age < program.minAge ? `อายุต้องไม่ต่ำกว่า ${program.minAge} ปี` : null;
+}
+
+const PRIVATE_PRESCHOOL_ID = 'edu_preschool_private';
+const PUBLIC_PRESCHOOL_ID = 'edu_preschool_public';
+const FAMILY_TUITION_CAP: Readonly<Record<string, number>> = {
+  destitute: 3500,
+  low_income: 5000,
+  working_class: 15000,
+  middle_class: 35000,
+  upper_middle: 85000,
+  wealthy: 200000,
+  ultra_wealthy: 500000,
+};
+
+function getFamilyTuitionCap(state: GameState): number {
+  const householdId = state.people[state.protagonistId]?.householdId;
+  const tier = householdId ? state.households[householdId]?.wealthTier : undefined;
+  return FAMILY_TUITION_CAP[tier ?? 'working_class'] ?? 15000;
+}
+
+function payPrivatePreschoolTuition(state: GameState, perTerm: number, terms: number) {
+  const child = state.people[state.protagonistId]!;
+  const payers = [...new Set([...child.guardianIds, ...child.biologicalParentIds, ...child.adoptiveParentIds])]
+    .flatMap((id) => {
+      const person = state.people[id];
+      const funds = person?.npcAutonomy;
+      return person?.isAlive && funds && funds.cashTHB > 0 ? [{ person, funds }] : [];
+    });
+  const due = perTerm * terms;
+  if (perTerm > getFamilyTuitionCap(state) ||
+      roundTHB(payers.reduce((sum, { funds }) => sum + funds.cashTHB, 0)) < due) {
+    return null;
+  }
+
+  const people = { ...state.people };
+  let remaining = due;
+  for (const { person, funds } of payers) {
+    if (remaining <= 0) break;
+    const contribution = Math.min(funds.cashTHB, remaining);
+    people[person.id] = { ...person, npcAutonomy: { ...funds, cashTHB: roundTHB(funds.cashTHB - contribution) } };
+    remaining = roundTHB(remaining - contribution);
+  }
+  return { ...state, people };
 }
 
 export function enrollInProgram(
@@ -228,6 +273,13 @@ export function enrollInProgram(
     return { ok: false, state, messageTH: 'มหาวิทยาลัยที่เลือกไม่มีสาขานี้ในเกม' };
   }
 
+  if (programId === PRIVATE_PRESCHOOL_ID && state.education.enrolledProgramIds.includes(programId)) {
+    return { ok: false, state, messageTH: 'กำลังเรียนอนุบาลเอกชนอยู่แล้ว' };
+  }
+  if (!options.isTransfer && program.level === 'preschool' &&
+      state.education.enrolledProgramIds.some((id) => EDUCATION_PROGRAM_BY_ID.get(id)?.level === 'preschool')) {
+    return { ok: false, state, messageTH: 'กำลังเรียนอนุบาลอยู่แล้ว' };
+  }
   const ageBlock = getEducationAdmissionAgeBlockTH(state, program, options.universityId);
   if (ageBlock) {
     return { ok: false, state, messageTH: ageBlock };
@@ -311,9 +363,9 @@ export function enrollInProgram(
   // Check if transferring within same term (prevent double-charge!)
   const progressMap = { ...getEduProgressMap(nextState) };
   const currentTermKey = `${yearCE}_T${state.meta.subMonth <= 6 ? 1 : 2}`;
-  const alreadyPaidThisTerm = Object.values(progressMap).some(
-    (p) => p.lastChargedTermKey === currentTermKey,
-  );
+  const alreadyPaidThisTerm = programId === PRIVATE_PRESCHOOL_ID
+    ? progressMap[programId]?.lastChargedTermKey === currentTermKey
+    : Object.values(progressMap).some((p) => p.lastChargedTermKey === currentTermKey);
 
   const tuitionDue = alreadyPaidThisTerm
     ? 0
@@ -327,7 +379,14 @@ export function enrollInProgram(
       );
 
   let fundingNoteTH = '';
-  if (tuitionDue > 0) {
+  if (tuitionDue > 0 && programId === PRIVATE_PRESCHOOL_ID) {
+    const paid = payPrivatePreschoolTuition(nextState, tuitionDue, 1);
+    if (!paid) {
+      return { ok: false, state, messageTH: `ผู้ปกครองจ่ายค่าเทอม ฿${tuitionDue.toLocaleString('th-TH')} ไม่ไหว สามารถเลือกอนุบาลโรงเรียนรัฐที่เรียนฟรีได้` };
+    }
+    nextState = paid;
+    fundingNoteTH = ' (พ่อแม่หรือผู้ปกครองจ่ายค่าเทอม)';
+  } else if (tuitionDue > 0) {
     const isBasicPublicSubsidized =
       (program.level === 'preschool' ||
         program.level === 'primary' ||
@@ -341,17 +400,7 @@ export function enrollInProgram(
       .map((gid) => nextState.people[gid])
       .filter((g): g is NonNullable<typeof g> => Boolean(g && g.isAlive));
 
-    const hh = protagonist.householdId ? nextState.households[protagonist.householdId] : undefined;
-    const wealthCapMap: Record<string, number> = {
-      destitute: 3500,
-      low_income: 5000,
-      working_class: 15000,
-      middle_class: 35000,
-      upper_middle: 85000,
-      wealthy: 200000,
-      ultra_wealthy: 500000,
-    };
-    const familyCap = wealthCapMap[hh?.wealthTier ?? 'working_class'] ?? 15000;
+    const familyCap = getFamilyTuitionCap(nextState);
     const shouldTryFamily =
       options.familySupport === true ||
       (options.familySupport !== false &&
@@ -777,14 +826,45 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
   const nextCredIds = [...nextState.education.credentialIds];
   let latestGPA = nextState.education.currentGPA;
 
-  for (const programId of nextState.education.enrolledProgramIds) {
-    const program = EDUCATION_PROGRAM_BY_ID.get(programId);
-    const prog = progressMap[programId];
+  for (const enrolledId of nextState.education.enrolledProgramIds) {
+    let programId = enrolledId;
+    let program = EDUCATION_PROGRAM_BY_ID.get(programId);
+    let prog = progressMap[programId];
     if (!program || !prog) continue;
 
     if (prog.onLeave) {
       remainingEnrolled.push(programId);
       continue;
+    }
+
+    if (programId === PRIVATE_PRESCHOOL_ID && prog.privatePreschoolLastChargedYearCE !== yearCE) {
+      const firstTermCredit = prog.privatePreschoolLastChargedYearCE === undefined ? 1 : 0;
+      const paid = payPrivatePreschoolTuition(nextState, program.tuitionPerTermTHB, program.termsPerYear - firstTermCredit);
+      if (paid) {
+        nextState = paid;
+        prog = { ...prog, privatePreschoolLastChargedYearCE: yearCE };
+        progressMap[programId] = prog;
+      } else {
+        delete progressMap[programId];
+        programId = PUBLIC_PRESCHOOL_ID;
+        program = EDUCATION_PROGRAM_BY_ID.get(programId)!;
+        prog = { ...prog, programId };
+        progressMap[programId] = prog;
+        nextState = {
+          ...nextState,
+          dynasty: {
+            ...nextState.dynasty,
+            lifeLog: [...nextState.dynasty.lifeLog, {
+              id: `log_preschool_transfer_${yearCE}`,
+              yearCE,
+              subMonth: state.meta.subMonth,
+              age: protagonist.age,
+              category: 'education',
+              textTH: 'ครอบครัวจ่ายค่าเทอมอนุบาลเอกชนไม่ไหว จึงย้ายไปเรียนอนุบาลโรงเรียนรัฐและเรียนต่อจากปีเดิม',
+            }],
+          },
+        };
+      }
     }
 
     const { termPerformance, termGPA } = computeTermPerformanceAndGPA({
@@ -985,21 +1065,12 @@ export function getPendingEducationMilestone(
     return {
       milestoneId: 'preschool',
       titleTH: '🎒 ถึงวัยเข้าเรียนอนุบาลแล้ว!',
-      subtitleTH: `ตอนนี้อายุ ${age} ปี เลือกเส้นทางปฐมวัยของคุณ`,
+      subtitleTH: `ตอนนี้อายุ ${age} ปี เลือกโรงเรียนรัฐที่เรียนฟรี หรือโรงเรียนเอกชนที่ผู้ปกครองจ่ายค่าเทอมเมื่อมีกำลังพอ`,
       allowSkip: true,
       skipLabelTH: 'อยู่บ้านให้ครอบครัวดูแลไปก่อน',
-      options: [
-        {
-          programId: 'edu_preschool_public',
-          labelTH: 'เข้าเรียนอนุบาล (โรงเรียนรัฐ)',
-          descriptionTH: 'เรียนฟรี ฝึกทักษะพื้นฐานและเจอเพื่อนวัยเดียวกัน',
-          tuitionTHB: 0,
-          supportsLoan: false,
-          durationYears: 3,
-          categoryId: 'basic',
-          categoryLabelTH: EDUCATION_UI_CATEGORY_LABELS.basic,
-        },
-      ],
+      options: [PUBLIC_PRESCHOOL_ID, PRIVATE_PRESCHOOL_ID]
+        .map(buildMilestoneOptionFromProgram)
+        .filter((option): option is EducationMilestoneOption => option !== null),
     };
   }
 
@@ -1123,7 +1194,13 @@ export function getPendingEducationMilestone(
     !hasMedicalDegree(state) &&
     !completed.has('master') &&
     !dismissedIds.has('graduate_master') &&
-    !getEducationReturnBlockTH(state, { level: 'master' })
+    (age < EDUCATION_RETURN_AGE_LIMIT || Object.values(state.education.credentials).some((credential) =>
+      credential.status === 'active' &&
+      credential.credentialType === 'academic_degree' &&
+      credential.educationLevel === 'bachelor' &&
+      credential.startDate.year >= state.meta.calendarYearCE - 2 &&
+      credential.startDate.year <= state.meta.calendarYearCE
+    ))
   ) {
     const masterOptions = ALL_EDUCATION_PROGRAMS.filter((p) => p.level === 'master')
       .map((p) => buildMilestoneOptionFromProgram(p.id))
@@ -1132,7 +1209,7 @@ export function getPendingEducationMilestone(
     return {
       milestoneId: 'graduate_master',
       titleTH: '🎓 เรียนจบ ป.ตรี แล้ว! ต้องการเรียนต่อ ป.โท หรือไม่?',
-      subtitleTH: 'เลือกสาขาปริญญาโทได้เลยตอนนี้ก่อนอายุเกินเกณฑ์ หรือข้ามไปทำงานก่อนก็ได้',
+      subtitleTH: 'เลือกเรียนปริญญาโทตอนนี้ หรือข้ามไปทำงานก่อนแล้วค่อยสมัครจากเมนูเรียน/อาชีพ',
       allowSkip: true,
       skipLabelTH: 'ยังไม่เรียนต่อ (ทำงานก่อน)',
       options: masterOptions,

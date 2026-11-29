@@ -12,12 +12,53 @@ import {
   EducationModule,
   enrollInProgram,
   executeActivity,
+  getPendingEducationMilestone,
   performSchoolAction,
   practiceSkill,
   processAnnualEducationProgression,
 } from '../../../src/engine/education/index.ts';
 
 describe('F15: Thai Education System, Decayable Skills & Age-Bracket Activities', () => {
+  it('offers private preschool, charges the guardians by term, and switches to free school if support runs out', () => {
+    const state = createNewLife({ lifeSeed: 'private-preschool', birthYearCE: 2000 });
+    const child = state.people[state.protagonistId]!;
+    child.age = 3;
+    child.lifeStage = 'child';
+    child.stats.smarts = 90;
+    state.meta.calendarYearCE = 2003;
+    state.households[child.householdId!]!.wealthTier = 'middle_class';
+    const guardianId = child.guardianIds[0]!;
+    const guardian = state.people[guardianId]!;
+    for (const person of Object.values(state.people)) {
+      if (person.npcAutonomy) person.npcAutonomy.cashTHB = 0;
+    }
+    guardian.npcAutonomy!.cashTHB = 50000;
+    const options = getPendingEducationMilestone(state, new Set())?.options.map((option) => option.programId);
+    expect(options).toEqual(['edu_preschool_public', 'edu_preschool_private']);
+
+    const enrollment = enrollInProgram(state, 'edu_preschool_private', { familySupport: false });
+    expect(enrollment.ok).toBe(true);
+    expect(enrollment.state.people[guardianId]?.npcAutonomy?.cashTHB).toBe(38000);
+    expect(enrollment.state.finance).toEqual(state.finance);
+    const yearOne = processAnnualEducationProgression(enrollment.state, 2004);
+    expect(yearOne.people[guardianId]?.npcAutonomy?.cashTHB).toBe(26000);
+    const yearTwo = processAnnualEducationProgression(yearOne, 2005);
+    expect(yearTwo.people[guardianId]?.npcAutonomy?.cashTHB).toBe(2000);
+    const yearThree = processAnnualEducationProgression(yearTwo, 2006);
+    expect(yearThree.people[guardianId]?.npcAutonomy?.cashTHB).toBe(2000);
+    expect(yearThree.dynasty.lifeLog.some((entry) => entry.id === 'log_preschool_transfer_2006')).toBe(true);
+    expect(Object.values(yearThree.education.credentials).some((credential) =>
+      credential.programId === 'edu_preschool_public',
+    )).toBe(true);
+
+    guardian.npcAutonomy!.cashTHB = 1000;
+    expect(enrollInProgram(state, 'edu_preschool_private').ok).toBe(false);
+    expect(enrollInProgram(state, 'edu_preschool_public').ok).toBe(true);
+    guardian.npcAutonomy!.cashTHB = 50000;
+    state.households[child.householdId!]!.wealthTier = 'low_income';
+    expect(enrollInProgram(state, 'edu_preschool_private').ok).toBe(false);
+  });
+
   it('provides approved Thai education dataset covering all 10 levels, 4 tracks, 7 institution types, and >=16 majors', () => {
     expect(ALL_EDUCATION_PROGRAMS.every((p) => p.status === 'approved')).toBe(true);
     const levels = new Set(ALL_EDUCATION_PROGRAMS.map((p) => p.level));

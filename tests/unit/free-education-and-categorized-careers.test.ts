@@ -3,11 +3,14 @@ import {
   ALL_EDUCATION_PROGRAMS,
   BACHELOR_PROGRAMS,
   GRADUATE_PROGRAMS,
+  THAI_UNIVERSITIES,
+  universityOffersProgram,
 } from '../../src/data/education/index.ts';
 import { CAREER_GROUPS, OCCUPATIONS } from '../../src/data/careers/index.ts';
 import { createNewLife } from '../../src/engine/core/index.ts';
 import {
   enrollInProgram,
+  getEducationAdmissionAgeBlockTH,
   getPendingEducationMilestone,
 } from '../../src/engine/education/index.ts';
 import { generateAnnualVacancies } from '../../src/engine/career/index.ts';
@@ -243,6 +246,37 @@ describe('age-25 education cutoff and expanded graduate catalog', () => {
     expect(ALL_EDUCATION_PROGRAMS.filter((p) => p.level === 'doctorate').length).toBeGreaterThanOrEqual(25);
     expect(new Set(ALL_EDUCATION_PROGRAMS.map((p) => p.id)).size).toBe(ALL_EDUCATION_PROGRAMS.length);
   });
+  it('allows an older graduate to apply for graduate study at regular universities', () => {
+    const state = withCredential(createNewLife({ lifeSeed: 'older-graduate', birthYearCE: 2000 }), {
+      age: 45,
+      level: 'bachelor',
+      majorId: 'computer_science',
+    });
+    state.education.credentials.cred_bachelor!.startDate.year = 2020;
+
+    for (const level of ['master', 'doctorate']) {
+      const availableUniversities = THAI_UNIVERSITIES.filter((university) =>
+        GRADUATE_PROGRAMS.some((program) =>
+          program.level === level &&
+          universityOffersProgram(university, program) &&
+          !getEducationAdmissionAgeBlockTH(state, program, university.id),
+        ),
+      );
+      expect(availableUniversities.length).toBeGreaterThan(2);
+    }
+
+    for (const [programId, universityId] of [
+      ['edu_master_mba', 'uni_cu'],
+      ['edu_phd_research', 'uni_cmu'],
+    ] as const) {
+      expect(enrollInProgram(state, programId, { universityId }).ok).toBe(true);
+    }
+    expect(getEducationAdmissionAgeBlockTH(state, BACHELOR_PROGRAMS.find((p) =>
+      p.majorId === 'business_admin',
+    )!, 'uni_cu')).not.toBeNull();
+    expect(getPendingEducationMilestone(state, new Set())).toBeNull();
+  });
+
   it('blocks enrolling at age 25+ unless in graduate study', async () => {
     const { getEducationReturnBlockTH } = await import('../../src/engine/education/index.ts');
     const { GameController } = await import('../../src/game/GameController.ts');
