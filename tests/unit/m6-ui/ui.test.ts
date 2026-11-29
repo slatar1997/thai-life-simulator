@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
+import { NewLifeModal } from '../../../src/ui/NewLifeModal.tsx';
 import { ThaiLifeApp } from '../../../src/ui/ThaiLifeApp.tsx';
 import { PoliticsPanel } from '../../../src/ui/GddExtraPanels.tsx';
 import { getUltimateData, processUltimateAnnualTick, withUltimateData } from '../../../src/ui/ultimateState.ts';
@@ -109,5 +110,26 @@ it.each([false, true])('resolves the fictional coup event and applies its conseq
   }
   view.rerender(renderPanel());
   expect(screen.queryByRole('button', { name })).toBeNull();
+  view.unmount();
+});
+
+it('passes the sandbox starting controls and selected challenge to character creation', () => {
+  const onStart = vi.fn();
+  const view = render(React.createElement(NewLifeModal, { onStart }));
+  const mode = screen.getByLabelText('โหมดการเล่น');
+  fireEvent.change(mode, { target: { value: 'sandbox' } });
+  fireEvent.change(screen.getByLabelText('เงินสดเริ่มต้น (บาท)'), { target: { value: '25000' } });
+  fireEvent.change(screen.getByLabelText('สุขภาพ (0–100)'), { target: { value: '82' } });
+  fireEvent.click(screen.getByRole('button', { name: 'เริ่มชีวิตใหม่' }));
+  expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({
+    mode: 'sandbox', sandboxOverrides: { startingCashTHB: 25000, stats: { health: 82 } },
+  }));
+
+  fireEvent.change(mode, { target: { value: 'challenge' } });
+  fireEvent.change(screen.getByRole('combobox', { name: /เลือกโจทย์ท้าทาย/ }), { target: { value: 'first_degree' } });
+  fireEvent.click(screen.getByRole('button', { name: 'เริ่มชีวิตใหม่' }));
+  expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({
+    mode: 'challenge', challengeId: 'first_degree', sandboxOverrides: undefined,
+  }));
   view.unmount();
 });

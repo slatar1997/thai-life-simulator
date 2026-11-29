@@ -3,7 +3,7 @@ import type { EventInstance, GameState, MinigameType } from '../domain/index.ts'
 import { OCCUPATIONS_BY_ID } from '../data/careers/index.ts';
 import { EDUCATION_PROGRAM_BY_ID } from '../data/education/index.ts';
 import { getLocationById } from '../data/locations/index.ts';
-import { getThaiProvinceOrDefault, type CreateNewLifeOptions } from '../engine/core/index.ts';
+import { getLifeChallengeProgress, getThaiProvinceOrDefault, SCENARIO_LABELS, type CreateNewLifeOptions } from '../engine/core/index.ts';
 import { getPendingEducationMilestone } from '../engine/education/index.ts';
 import { GameController } from '../game/GameController.ts';
 import {
@@ -124,6 +124,11 @@ export function ThaiLifeApp() {
   const heirloomLastYearCE = ultData.heirloomLastYearCE;
 
   const prot = state.people[state.protagonistId];
+  const lifeChallenge = getLifeChallengeProgress(state);
+  const scenarioLabel = state.meta.mode === 'scenario'
+    ? Object.entries(SCENARIO_LABELS).find(([id]) => id === state.meta.scenarioId)?.[1]
+    : undefined;
+
   const currentLoc = getLocationById(state.world.currentLocationId);
   const locationNameTH = currentLoc
     ? currentLoc.isThailand
@@ -235,6 +240,7 @@ export function ThaiLifeApp() {
   };
 
   const handleTimeMachine = () => {
+    if (state.meta.mode === 'challenge') return;
     if (history.length === 0) {
       setNotice('⏪ ยังไม่มีประวัติย้อนหลังให้ย้อนเวลา (ลองกด +1 ปีก่อน)');
       return;
@@ -256,7 +262,7 @@ export function ThaiLifeApp() {
     addBankTHB: number;
     logTextTH: string;
   }) => {
-    if (!prot) return;
+    if (!prot || state.meta.mode === 'challenge') return;
     setState((prev) => {
       const p = prev.people[prev.protagonistId];
       if (!p) return prev;
@@ -394,6 +400,13 @@ export function ThaiLifeApp() {
     if (res.ok) autoSave(res.state, 'player_action');
     setNotice(res.ok && moduleId === 'career' && actionId === 'work_assignment'
       ? null : res.messageTH ?? (res.ok ? 'ดำเนินการสำเร็จ' : 'ไม่สามารถดำเนินการได้'));
+  };
+
+  const completeLifeChallenge = () => {
+    if (!lifeChallenge?.canComplete || activeEvent || specialRoleEvent) return;
+    const next = { ...state, meta: { ...state.meta, challengeCompleted: true } };
+    setState(next);
+    autoSave(next, 'player_action');
   };
 
   const handleStartNewLife = (opts: CreateNewLifeOptions) => {
@@ -650,19 +663,21 @@ export function ThaiLifeApp() {
                 <div className="mb-1 flex items-center gap-1">
                   <button
                     type="button"
+                    disabled={!!lifeChallenge}
                     onClick={handleTimeMachine}
                     title={`Time Machine (ย้อนเวลา 1 ปี · เหลือ ${history.length} ปี)`}
                     aria-label="Time Machine"
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25 disabled:opacity-40"
                   >
                     ⏪
                   </button>
                   <button
                     type="button"
+                    disabled={!!lifeChallenge}
                     onClick={() => setShowGodMode(true)}
                     title="God Mode (ปรับแต่งตัวละคร/สร้างใหม่)"
                     aria-label="God Mode"
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-xs transition hover:bg-white/25 disabled:opacity-40"
                   >
                     ✨
                   </button>
@@ -740,6 +755,27 @@ export function ThaiLifeApp() {
 
           {/* LIFE LOG TIMELINE */}
           <main className="flex-1 space-y-3 overflow-y-auto scroll-smooth px-3.5 py-3">
+            {lifeChallenge ? (
+              <section aria-label="โจทย์ท้าทายของชีวิตนี้"
+                className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+                <h2 className="font-bold">ท้าทาย · {lifeChallenge.titleTH}</h2>
+                <p>{lifeChallenge.goalTH}</p>
+                {lifeChallenge.completed ? <p role="status">ทำโจทย์สำเร็จแล้ว</p> :
+                  lifeChallenge.expired ? <p role="status">หมดเวลาทำโจทย์</p> :
+                    <p>{lifeChallenge.detailTH}</p>}
+                {lifeChallenge.canComplete && (
+                  <button type="button" onClick={completeLifeChallenge} disabled={!!activeEvent || !!specialRoleEvent}
+                    className="rounded-lg bg-amber-800 px-3 py-2 font-semibold text-white disabled:opacity-50">
+                    ยืนยันว่าทำโจทย์สำเร็จ
+                  </button>
+                )}
+              </section>
+            ) : (scenarioLabel || state.meta.mode === 'sandbox') && (
+              <p className="rounded-xl border border-slate-300 px-3 py-2 text-xs dark:border-slate-600">
+                {scenarioLabel ? `สถานการณ์ · ${scenarioLabel}` : 'แซนด์บ็อกซ์ · เซฟนี้ไม่นับความสำเร็จมาตรฐาน'}
+              </p>
+            )}
+
             {notice && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
                 <span>{notice}</span>
@@ -1173,7 +1209,7 @@ export function ThaiLifeApp() {
               onClose={() => setShowProfile(false)}
             />
           )}
-          {showGodMode && (
+          {showGodMode && !lifeChallenge && (
             <GodModeModal
               state={state}
               onApply={handleApplyGodMode}

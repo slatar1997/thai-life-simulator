@@ -93,6 +93,7 @@ export const GameStateSchema = z.object({
       .default('random'),
     scenarioId: z.string().nullable().optional(),
     challengeId: z.string().nullable().optional(),
+    challengeCompleted: z.boolean().optional(),
     fantasyEnabled: z.boolean(),
     outdoorEnabled: z.boolean(),
     isSandboxTagged: z.boolean().default(false),

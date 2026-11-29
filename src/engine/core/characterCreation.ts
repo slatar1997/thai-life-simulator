@@ -10,7 +10,7 @@ import {
   WealthTier,
 } from '../../domain/index.ts';
 import { SeededRNGEngine } from '../../rng/index.ts';
-import { resolveCreationMethod } from './modes.ts';
+import { getLifeChallenge, resolveCreationMethod } from './modes.ts';
 import { FAMILY_OCCUPATIONS_BY_TIER, formatTHBShort } from '../../data/familyBackgrounds.ts';
 import { rollBirthAttributes, SocioeconomicTier } from './statsAndPersonality.ts';
 import {
@@ -163,6 +163,8 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       'birth_socio',
       SOCIO_TIER_WEIGHTS.map((s) => ({ item: s.tier, eligible: true, baseWeight: s.weight })),
     ).selected ?? 'working_class');
+
+  if (mode === 'challenge') socioTier = 'poor';
 
   if (mode === 'scenario' && options.scenarioId) {
     if (options.scenarioId === 'poverty') socioTier = 'poor';
@@ -549,7 +551,7 @@ export function createNewLife(options: CreateNewLifeOptions = {}): GameState {
       mode,
       creationMethod,
       scenarioId: options.scenarioId ?? null,
-      challengeId: options.challengeId ?? null,
+      challengeId: mode === 'challenge' ? getLifeChallenge(options.challengeId).id : null,
       fantasyEnabled: options.fantasyEnabled ?? false,
       outdoorEnabled: options.outdoorEnabled ?? false,
       isSandboxTagged: mode === 'sandbox',

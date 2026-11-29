@@ -7,6 +7,7 @@ import {
   formatCalendarYear,
   getAgeBracket,
   getLegalAgeThreshold,
+  getLifeChallengeProgress,
   getRepeatDiminishingMultiplier,
   getThaiTitle,
   isStandardAchievementEligible,
@@ -18,6 +19,20 @@ import {
 } from '../../../src/engine/core/index.ts';
 
 describe('Core Engine: Character Creation, Stats, Calendar & Turn Loop (F05, F06)', () => {
+  it('starts a challenge in poverty and enforces its age deadline', () => {
+    const state = createNewLife({ mode: 'challenge', challengeId: 'first_savings', socioTierOverride: 'wealthy' });
+    expect(Object.values(state.households)[0]?.wealthTier).toBe('low_income');
+    expect(getLifeChallengeProgress(state)?.canComplete).toBe(false);
+    state.finance.bankBalanceTHB = 100_000;
+    const person = state.people[state.protagonistId]!;
+    person.age = 30;
+    expect(getLifeChallengeProgress(state)?.canComplete).toBe(true);
+    person.age = 31;
+    expect(getLifeChallengeProgress(state)).toMatchObject({ expired: true, canComplete: false });
+    state.meta.challengeCompleted = true;
+    expect(getLifeChallengeProgress(GameStateSchema.parse(state))).toMatchObject({ completed: true, expired: false });
+  });
+
   it('supports all 77 Thai provinces and creation modes with Sandbox isolation (F05)', () => {
     expect(THAI_PROVINCES_77).toHaveLength(77);
     const ids = new Set(THAI_PROVINCES_77.map((p) => p.id));

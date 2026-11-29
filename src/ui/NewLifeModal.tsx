@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { GameMode } from '../domain/index.ts';
 import type { CreateNewLifeOptions } from '../engine/core/index.ts';
-import { THAI_PROVINCES_77 } from '../engine/core/index.ts';
+import { LIFE_CHALLENGES, SCENARIO_LABELS, THAI_PROVINCES_77 } from '../engine/core/index.ts';
 
 interface NewLifeModalProps {
   onStart: (options: CreateNewLifeOptions) => void;
@@ -18,11 +18,12 @@ const THAI_REGION_TH: Record<string, string> = {
   south: 'ภาคใต้',
 };
 
-const SCENARIO_PRESETS: readonly { id: 'poverty' | 'homeless_start' | 'billionaire_heir'; label: string }[] = [
-  { id: 'poverty', label: 'เริ่มต้นจากความยากจน (ฐานะลำบาก)' },
-  { id: 'homeless_start', label: 'เริ่มต้นไร้บ้าน (สู้ชีวิตจากศูนย์)' },
-  { id: 'billionaire_heir', label: 'ทายาทมหาเศรษฐี (เกิดบนกองเงินกองทอง)' },
-];
+const SANDBOX_STATS = [
+  ['happiness', 'ความสุข'],
+  ['health', 'สุขภาพ'],
+  ['smarts', 'ความฉลาด'],
+  ['looks', 'หน้าตา'],
+] as const;
 
 export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
   const [firstNameTH, setFirstNameTH] = useState('');
@@ -31,6 +32,9 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
   const [provinceId, setProvinceId] = useState('TH-10');
   const [mode, setMode] = useState<GameMode>('normal');
   const [scenarioId, setScenarioId] = useState<'poverty' | 'homeless_start' | 'billionaire_heir'>('poverty');
+  const [challengeId, setChallengeId] = useState<string>(LIFE_CHALLENGES[0].id);
+  const [sandboxCash, setSandboxCash] = useState('');
+  const [sandboxStats, setSandboxStats] = useState<Partial<Record<(typeof SANDBOX_STATS)[number][0], string>>>({});
   const [lifeSeed, setLifeSeed] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -42,6 +46,12 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
       birthProvinceId: provinceId,
       mode,
       scenarioId: mode === 'scenario' ? scenarioId : null,
+      challengeId: mode === 'challenge' ? challengeId : null,
+      sandboxOverrides: mode === 'sandbox' ? {
+        startingCashTHB: sandboxCash === '' ? undefined : Number(sandboxCash),
+        stats: Object.fromEntries(Object.entries(sandboxStats).filter(([, value]) => value !== '')
+          .map(([stat, value]) => [stat, Number(value)])),
+      } : undefined,
       lifeSeed: lifeSeed.trim() || undefined,
     });
   };
@@ -50,7 +60,7 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-teal-800 dark:text-teal-300">เริ่มต้นชีวิตใหม่ในประเทศไทย</h2>
@@ -115,12 +125,41 @@ export function NewLifeModal({ onStart, onClose }: NewLifeModalProps) {
               onChange={(e) => setScenarioId(e.target.value as 'poverty' | 'homeless_start' | 'billionaire_heir')}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              {SCENARIO_PRESETS.map((sc) => (
-                <option key={sc.id} value={sc.id}>
-                  {sc.label}
+              {Object.entries(SCENARIO_LABELS).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
                 </option>
               ))}
             </select>
+          </label>
+        )}
+        {mode === 'sandbox' && (
+          <fieldset className="grid grid-cols-2 gap-2 text-xs">
+            <legend className="font-semibold">ตั้งค่าเริ่มต้น (เว้นว่างเพื่อใช้ค่าปกติ)</legend>
+            <label className="col-span-2">เงินสดเริ่มต้น (บาท)
+              <input type="number" min={0} max={1_000_000_000} step={1} value={sandboxCash}
+                onChange={(e) => setSandboxCash(e.target.value)}
+                className="mt-1 block w-full rounded border border-slate-400 bg-transparent p-2" />
+            </label>
+            {SANDBOX_STATS.map(([stat, label]) => (
+              <label key={stat}>{label} (0–100)
+                <input type="number" min={0} max={100} step={1} value={sandboxStats[stat] ?? ''}
+                  onChange={(e) => setSandboxStats({ ...sandboxStats, [stat]: e.target.value })}
+                  className="mt-1 block w-full rounded border border-slate-400 bg-transparent p-2" />
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {mode === 'challenge' && (
+          <label className="block text-xs">
+            เลือกโจทย์ท้าทาย
+            <select value={challengeId} onChange={(e) => setChallengeId(e.target.value)}
+              className="mt-1 block w-full rounded border border-slate-400 bg-transparent p-2">
+              {LIFE_CHALLENGES.map((challenge) => (
+                <option key={challenge.id} value={challenge.id}>{challenge.titleTH} · {challenge.goalTH}</option>
+              ))}
+            </select>
+            <span className="mt-1 block">เริ่มจากครอบครัวยากจน ปิด God Mode และการย้อนเวลา</span>
           </label>
         )}
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
