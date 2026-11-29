@@ -108,7 +108,7 @@ export function ThaiLifeApp() {
   const [activeMinigame, setActiveMinigame] = useState<{ id: MinigameType; nameTH: string } | null>(null);
   const [slotId, setSlotId] = useState<SaveSlotId>('slot1');
   const [startupSlots, setStartupSlots] = useState<SaveSlotSummary[] | null>(null);
-  const [loadingStartupSlot, setLoadingStartupSlot] = useState(false);
+  const [busyStartupSlot, setBusyStartupSlot] = useState(false);
   const [sheetView, setSheetView] = useState<SheetView>('life');
   const [dark, setDark] = useState(false);
   const [showNewLife, setShowNewLife] = useState(false);
@@ -461,6 +461,26 @@ export function ThaiLifeApp() {
     return false;
   };
 
+  const deleteStartupSave = async (slot: SaveSlotSummary) => {
+    const label = `Slot ${slot.slotId.slice(-1)} · ${slot.protagonistFullNameTH}`;
+    if (!window.confirm(`ลบเซฟ ${label} หรือไม่? เมื่อลบแล้วจะกู้คืนไม่ได้`)) return;
+
+    setBusyStartupSlot(true);
+    setNotice(null);
+    try {
+      const result = await saveManager.deleteSlot(slot.slotId, { confirmed: true });
+      if (!result.ok) {
+        setNotice(`ไม่สามารถลบเซฟ ${label} ได้`);
+        return;
+      }
+      setStartupSlots((slots) => slots?.filter((saved) => saved.slotId !== slot.slotId) ?? []);
+    } catch {
+      setNotice(`ไม่สามารถลบเซฟ ${label} ได้`);
+    } finally {
+      setBusyStartupSlot(false);
+    }
+  };
+
   const handleLoad = () => void loadSavedLife(slotId);
 
   const handleExportJson = () => {
@@ -536,28 +556,37 @@ export function ThaiLifeApp() {
             <h1 id="resume-title" className="text-lg font-bold">เล่นต่อจากเซฟเดิมไหม?</h1>
             <ul className="space-y-2">
               {startupSlots.map((slot) => (
-                <li key={slot.slotId}>
+                <li key={slot.slotId} className="flex items-stretch gap-2">
                   <button
                     type="button"
-                    disabled={loadingStartupSlot}
+                    disabled={busyStartupSlot}
                     onClick={async () => {
                       const target = SAVE_SLOT_IDS.find((id) => id === slot.slotId);
                       if (!target) return;
-                      setLoadingStartupSlot(true);
+                      setBusyStartupSlot(true);
                       if (await loadSavedLife(target)) setStartupSlots([]);
-                      setLoadingStartupSlot(false);
+                      setBusyStartupSlot(false);
                     }}
-                    className="w-full rounded-lg bg-emerald-700 p-3 text-left text-white disabled:opacity-50"
+                    className="min-w-0 flex-1 rounded-lg bg-emerald-700 p-3 text-left text-white disabled:opacity-50"
                   >
                     <span className="block font-semibold">เล่นต่อ Slot {slot.slotId.slice(-1)} · {slot.protagonistFullNameTH}</span>
                     <span className="text-xs">อายุ {slot.age} ปี · พ.ศ. {slot.yearBE}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyStartupSlot}
+                    aria-label={`ลบเซฟ Slot ${slot.slotId.slice(-1)} · ${slot.protagonistFullNameTH}`}
+                    onClick={() => void deleteStartupSave(slot)}
+                    className="shrink-0 rounded-lg border border-rose-200 px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                  >
+                    ลบเซฟ
                   </button>
                 </li>
               ))}
             </ul>
             <button
               type="button"
-              disabled={loadingStartupSlot}
+              disabled={busyStartupSlot}
               onClick={() => {
                 const emptySlot = SAVE_SLOT_IDS.find((id) => !startupSlots.some((slot) => slot.slotId === id));
                 if (emptySlot) setSlotId(emptySlot);

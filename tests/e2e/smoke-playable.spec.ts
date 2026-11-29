@@ -90,5 +90,18 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
   await expect(resumePrompt).toBeHidden();
   await expect(page.getByText('โหลดเกมจาก Slot 1 เรียบร้อยแล้ว')).toBeVisible();
 
+  await page.reload();
+  const deleteButton = resumePrompt.getByRole('button', { name: /ลบเซฟ Slot 1/ });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await deleteButton.click();
+  await expect(deleteButton).toBeVisible();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await deleteButton.click();
+  await expect(resumePrompt).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '+1 ปี (อายุถัดไป)' })).toBeVisible();
+  await expect(resumePrompt).toBeHidden();
+
   expect(errors).toEqual([]);
 });
