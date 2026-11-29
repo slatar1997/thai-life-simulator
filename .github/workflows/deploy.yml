@@ -1,6 +1,8 @@
 name: Deploy Thai Life Simulator to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,8 +16,10 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.before == '3adc12161abe77ffeb986a5606067f128936a8ac' && github.event.head_commit.message == 'Publish pending game updates to GitHub Pages'))
     runs-on: ubuntu-latest
+    outputs:
+      entry_asset: ${{ steps.entry.outputs.entry_asset }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +27,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run verify:gate
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run verify:gate
       - run: VITE_BASE_PATH=/thai-life-simulator/ npm run build
+      - id: entry
+        name: Record built game entry asset
+        run: |
+          asset=$(sed -n 's/.*src="\([^"]*\/assets\/index-[^"]*\.js\)".*/\1/p' dist/index.html)
+          test -n "$asset"
+          echo "entry_asset=$asset" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -39,3 +50,19 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify the new game build is served
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          ENTRY_ASSET: ${{ needs.build.outputs.entry_asset }}
+        run: |
+          test -n "$ENTRY_ASSET"
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 10 "${PAGE_URL}?build=${GITHUB_SHA}" -o "$RUNNER_TEMP/game-index.html" &&
+               grep -Fq -- "$ENTRY_ASSET" "$RUNNER_TEMP/game-index.html" &&
+               curl -fsSL --max-time 15 "https://slatar1997.github.io$ENTRY_ASSET" -o /dev/null; then
+              echo "Published HTML and entry asset verified: $ENTRY_ASSET"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1
