@@ -99,6 +99,28 @@ function withPrimaryContract(occupationId: string, rankId: string) {
 }
 
 describe('M4 F20 Workplace, Performance, Actions & Side-Jobs', () => {
+  it('only advances a service rank after a qualifying promotion exam', () => {
+    const request = { actionId: 'request_promotion', domain: 'career', timePointsCost: 1, payload: {} };
+    const state = withPrimaryContract('C15-01', 'RANK-C15-01-1');
+    const contract = state.career.contracts['CTR-PRIMARY-1']!;
+    const person = state.people[state.protagonistId]!;
+    contract.totalMonthsCompleted = 12;
+    expect(executeWorkplaceAction(state, 'request_promotion', request).ok).toBe(false);
+
+    contract.totalMonthsCompleted = 24;
+    person.stats.smarts = 0;
+    const failed = executeWorkplaceAction(state, 'request_promotion', request);
+    expect(failed.state.career.contracts[contract.id]?.rankId).toBe(contract.rankId);
+    expect(executeWorkplaceAction(failed.state, 'request_promotion', request).ok).toBe(false);
+
+    person.stats.smarts = 100;
+    contract.currentPerformance = 100;
+    const promoted = executeWorkplaceAction(state, 'request_promotion', request);
+    expect(promoted.state.career.contracts[contract.id]).toMatchObject({
+      rankId: 'RANK-C15-01-2', serviceRankStartedAtMonths: 24,
+    });
+  });
+
   it('records one raise request per contract and year even when the request is denied', () => {
     const request = { actionId: 'request_raise', domain: 'career', timePointsCost: 1, payload: {} };
     const outcomes = new Set<boolean>();

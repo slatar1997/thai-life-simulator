@@ -963,6 +963,19 @@ export function acceptJobOffer(
   const contractId = `CTR-${yearCE}-${subMonth}-${occupation.id}-${Object.keys(state.career.contracts).length + 1}`;
   const person = getProtagonist(state);
 
+  const academyTrack = occupation.civilServiceSubTrack === 'police' ? 'POLICE'
+    : occupation.id === 'C15-05' ? 'ARMY' : null;
+  const offeredRank = getRankById(app.rankId);
+  const credentials = academyTrack && offeredRank?.tierIndex === 1 && app.jobOffer.payUnit === 'monthly'
+    ? getActiveCredentialCodes(state, yearCE) : null;
+  const academyTier = credentials?.has(`CRED_SERVICE_${academyTrack}_OFFICER`) ? 4
+    : credentials?.has(`CRED_SERVICE_${academyTrack}_NCO`) ? 2 : null;
+  const entryRank = academyTier === null ? undefined : getRankById(`RANK-${occupation.id}-${academyTier}`);
+  const employer = state.career.employers[app.employerId];
+  const entryPayTHB = entryRank && employer
+    ? computeSimulatedMonthlySalary({ state, occupation, rank: entryRank, employer })
+    : app.jobOffer.offeredPayTHB;
+
   // Close existing primary contract if replacing
   const updatedContracts: Record<string, EmploymentContract> = {};
   for (const [cid, c] of Object.entries(state.career.contracts)) {
@@ -988,13 +1001,13 @@ export function acceptJobOffer(
     employeePersonId: state.protagonistId,
     employerId: app.employerId,
     occupationId: occupation.id,
-    rankId: app.rankId,
+    rankId: entryRank?.id ?? app.rankId,
     slotType: 'primary',
     contractKind: vacancy.contractKind,
     gigCatalogId: null,
     workLocationId: vacancy.locationId,
     isRemote: vacancy.isRemoteAllowed,
-    payRateTHB: app.jobOffer.offeredPayTHB,
+    payRateTHB: entryPayTHB,
     payUnit: app.jobOffer.payUnit,
     weeklyHours: app.jobOffer.weeklyHours,
     annualTimePointsCommitted: occupation.workloadProfile.annualTimePointsQuota,

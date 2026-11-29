@@ -420,6 +420,57 @@ export function executeWorkplaceAction(
       };
     }
 
+    const isUniformed = currentRank.ladderFamily === 'police_rank' || currentRank.ladderFamily === 'military_rank';
+    let promotionContract = contract;
+    if (isUniformed) {
+      if (!person.isAlive || state.law.isIncarcerated || contract.employeePersonId !== person.id) {
+        return { ok: false, state, messageTH: 'ไม่สามารถขอเลื่อนยศในสถานะนี้' };
+      }
+      const monthsInRank = contract.totalMonthsCompleted - (contract.serviceRankStartedAtMonths ?? 0);
+      if (monthsInRank < targetRank.promotionGate.minYearsInRank * 12) {
+        return { ok: false, state, messageTH: `ต้องดำรงยศเดิมอย่างน้อย ${targetRank.promotionGate.minYearsInRank} ปี` };
+      }
+
+      const assignment = request.payload?.serviceAssignment;
+      const isAssignment = assignment === 'community' || assignment === 'fast_track';
+      const attemptField = isAssignment ? 'lastServiceAssignmentYearCE' : 'lastServiceExamYearCE';
+      if (contract[attemptField] === yearCE) {
+        return { ok: false, state, messageTH: 'ใช้สิทธิ์ในช่องทางนี้แล้ว ลองอีกครั้งได้ปีหน้า' };
+      }
+      const rng = createCareerRng(nextState);
+      const score = Math.round(person.stats.smarts * 0.35 + contract.currentPerformance * 0.45 +
+        getSkillLevel(state, 'tactical_rescue') * 0.2 +
+        rng.nextInt('outcome', yearCE, `service-promotion-${contractId}-${attemptField}`, -12, 16));
+      const fastTrack = assignment === 'fast_track';
+      const passed = score >= (targetRank.promotionGate.examPassScore ?? 60) +
+        (assignment === 'community' ? 8 : fastTrack ? -8 : 0);
+      nextState = persistCareerRng(nextState, rng, yearCE);
+      promotionContract = { ...contract, [attemptField]: yearCE };
+      if (fastTrack) {
+        nextState = updateProtagonist(nextState, (current) => ({
+          ...current,
+          secondaryStats: {
+            ...current.secondaryStats,
+            conduct: clampStat(current.secondaryStats.conduct - (passed ? 5 : 15)),
+          },
+        }));
+      }
+      if (!passed) {
+        const failedContract = fastTrack
+          ? {
+            ...promotionContract,
+            currentPerformance: clampStat(contract.currentPerformance - 15),
+            disciplinaryState: { ...contract.disciplinaryState, warnings: contract.disciplinaryState.warnings + 1 },
+          }
+          : promotionContract;
+        const messageTH = fastTrack ? 'ถูกสอบวินัยจากการเร่งประเมินโดยลัดขั้นตอน ผลงานและความประพฤติลดลง'
+          : isAssignment ? 'ผลงานบริการชุมชนยังไม่ถึงเกณฑ์เลื่อนยศ' : `สอบเลื่อนยศไม่ผ่าน ได้ ${score} คะแนน`;
+        nextState = { ...nextState, career: { ...nextState.career, contracts: { ...nextState.career.contracts, [contractId]: failedContract } } };
+        return { ok: true, state: appendLifeLog(nextState, 'career', messageTH), messageTH };
+      }
+      promotionContract = { ...promotionContract, serviceRankStartedAtMonths: contract.totalMonthsCompleted };
+    }
+
     const newPay = roundTHB(
       Math.min(
         targetRank.monthlySalaryCeilingTHB || contract.payRateTHB * 1.35,
@@ -427,7 +478,7 @@ export function executeWorkplaceAction(
       ),
     );
     const updatedContract: EmploymentContract = {
-      ...contract,
+      ...promotionContract,
       rankId: targetRank.id,
       payRateTHB: newPay,
     };

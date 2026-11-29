@@ -1012,7 +1012,10 @@ export function ThaiLifeApp() {
                   ) : sheetView === 'mafia' ? (
                     <MafiaPanel state={state} onUpdateState={handleUltimateUpdate} />
                   ) : sheetView === 'politics' ? (
-                    <PoliticsPanel state={state} onUpdateState={handleUltimateUpdate} />
+                    <PoliticsPanel state={state} onUpdateState={(next, message) => {
+                      handleUltimateUpdate(next, message);
+                      if (next !== state) autoSave(next, 'player_action');
+                    }} />
                   ) : sheetView === 'monastic' ? (
                     <MonasticPanel state={state} onUpdateState={handleUltimateUpdate} />
                   ) : sheetView === 'market' ? (
@@ -1037,6 +1040,7 @@ export function ThaiLifeApp() {
                       tab={sheetView}
                       state={state}
                       onAction={handleAction}
+                      onOpenPolitics={() => setSheetView('politics')}
                       onOpenMinigame={(id, nameTH) => setActiveMinigame({ id, nameTH })}
                     />
                   )}

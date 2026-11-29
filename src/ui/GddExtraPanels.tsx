@@ -1,4 +1,5 @@
-import { clampStat, type GameState } from '../domain/index.ts';
+import { clampStat, type EmploymentContract, type GameState } from '../domain/index.ts';
+import { getRankById } from '../data/careers/index.ts';
 import {
   addToBank,
   getUltimateData,
@@ -310,39 +311,134 @@ export function PoliticsPanel({ state, onUpdateState }: PanelProps) {
   const age = prot?.age ?? 0;
   const currentOffice = data.politics.officeIndex >= 0 ? POLITICS_OFFICES[data.politics.officeIndex] : null;
 
-  const runForOffice = (idx: number) => {
-    const target = POLITICS_OFFICES[idx];
-    if (!target) return;
-    if (age < target.minAge) {
-      onUpdateState(state, `ต้องอายุอย่างน้อย ${target.minAge} ปี จึงจะลงสมัคร ${target.titleTH} ได้`);
-      return;
+  const { campaign, lastElectionYearCE } = data.politics;
+  const target = campaign ? POLITICS_OFFICES[campaign.officeIndex] : undefined;
+  const year = state.meta.calendarYearCE;
+  const canParticipate = !!prot?.isAlive && !state.law.isIncarcerated;
+  const hasVotedThisYear = lastElectionYearCE === year;
+  const interimGovernment = data.politics.interimGovernmentUntilYearCE !== null &&
+    year < data.politics.interimGovernmentUntilYearCE;
+  const hasSeniorCommand = Object.values(state.career.contracts).some((contract) => {
+    if (contract.employeePersonId !== state.protagonistId || contract.status !== 'active' || !contract.rankId) return false;
+    const rank = getRankById(contract.rankId);
+    return (rank?.ladderFamily === 'police_rank' && rank.tierIndex === 6) ||
+      (rank?.ladderFamily === 'military_rank' && rank.tierIndex === 7);
+  });
+  const canAttemptCoup = canParticipate && hasSeniorCommand &&
+    !interimGovernment && data.politics.lastCoupYearCE !== year;
+
+  const confidenceCrisis = data.politics.officeIndex >= 2 && data.politics.approval <= 30;
+  const updatePolitics = (next: GameState, changes: Partial<typeof data.politics>, msg: string) => {
+    onUpdateState(withUltimateData(next, { ...data, politics: { ...data.politics, ...changes } }, msg, 'career'), msg);
+  };
+
+  const registrationBlock = (officeIndex: number) => {
+    const office = POLITICS_OFFICES[officeIndex];
+    if (!office || !canParticipate || hasVotedThisYear || interimGovernment) return 'ลงสมัคร';
+    if (officeIndex === data.politics.officeIndex) return 'ดำรงตำแหน่ง';
+    if (age < office.minAge) return `ต้องอายุ ${office.minAge} ปี`;
+    if (officeIndex === 3 && data.politics.primeMinisterYears >= 8) return 'ครบเพดาน 8 ปี';
+    if (officeIndex >= 2 && !data.politics.electedToParliament && data.politics.officeIndex < 1) {
+      return 'ต้องเคยได้รับเลือกเป็น ส.ส.';
     }
-    const paid = payFromBankFirst(state, target.campaignCostTHB, `งบหาเสียงเลือกตั้ง ${target.titleTH}`);
+    return null;
+  };
+
+  const register = (officeIndex: number) => {
+    const office = POLITICS_OFFICES[officeIndex];
+    if (!office || campaign || registrationBlock(officeIndex)) return;
+    updatePolitics(state, { campaign: { officeIndex, metVoters: false, heldForum: false } },
+      `ลงสมัคร ${office.titleTH} แล้ว เริ่มหาเสียงได้`);
+  };
+
+  const campaignForOffice = (activity: 'metVoters' | 'heldForum') => {
+    if (!target || !campaign || !canParticipate || campaign[activity]) return;
+    const isForum = activity === 'heldForum';
+    const paid = isForum
+      ? payFromBankFirst(state, target.campaignCostTHB, `จัดเวทีหาเสียง ${target.titleTH}`)
+      : { ok: true, state };
     if (!paid.ok) {
-      onUpdateState(state, `เงินไม่พองบหาเสียง (ต้องการ ฿${target.campaignCostTHB.toLocaleString()})`);
+      onUpdateState(state, 'เงินไม่พอสำหรับจัดเวทีหาเสียง');
       return;
     }
-    const smarts = prot?.stats.smarts ?? 50;
-    const fame = prot?.secondaryStats.fame ?? 0;
-    const conduct = prot?.secondaryStats.conduct ?? 50;
-    const winProb = Math.min(0.88, Math.max(0.2, 0.25 + smarts / 350 + fame / 250 + conduct / 400 - idx * 0.08));
-    if (rollChance(winProb)) {
-      const next = patchStats(paid.state, { fame: 15, happiness: 12 });
-      const msg = `🏛️ ชนะการเลือกตั้ง! คุณได้รับตำแหน่ง ${target.titleTH} (เงินเดือน ฿${target.salaryTHB.toLocaleString()}/ปี)`;
-      onUpdateState(
-        withUltimateData(
-          next,
-          { ...data, politics: { officeIndex: idx, approval: Math.min(95, 55 + Math.round(fame / 4)), termsServed: data.politics.termsServed + 1 } },
-          msg,
-          'career',
-        ),
-        msg,
-      );
+    updatePolitics(paid.state, { campaign: { ...campaign, [activity]: true } },
+      isForum ? 'จัดเวทีแถลงนโยบายแล้ว' : 'ลงพื้นที่พบประชาชนและรับฟังปัญหาแล้ว');
+  };
+
+  const holdElection = () => {
+    if (!target || !campaign || !prot || registrationBlock(campaign.officeIndex) ||
+        (!campaign.metVoters && !campaign.heldForum)) return;
+    const smarts = prot.stats.smarts;
+    const fame = prot.secondaryStats.fame;
+    const conduct = prot.secondaryStats.conduct;
+    const support = 34 + smarts / 10 + fame / 10 + conduct / 12 +
+      (campaign.metVoters ? 7 : 0) + (campaign.heldForum ? 8 : 0) - campaign.officeIndex * 4;
+    const voteShare = Math.max(10, Math.min(90, Math.round(support + randInt(-25, 25))));
+    const won = voteShare > 50;
+    const message = won
+      ? `🏛️ ได้รับเลือกเป็น ${target.titleTH} ด้วยคะแนน ${voteShare}%`
+      : `🗳️ ไม่ได้รับเลือกเป็น ${target.titleTH} ได้คะแนน ${voteShare}%`;
+    const result = { campaign: null, lastElectionYearCE: year, lastElectionResultTH: message };
+    if (won) {
+      updatePolitics(patchStats(state, { fame: 15, happiness: 12 }), {
+        ...result,
+        officeIndex: campaign.officeIndex,
+        electedToParliament: campaign.officeIndex === 1 || data.politics.electedToParliament,
+        termEndsYearCE: year + (campaign.officeIndex === 3 ? Math.min(4, 8 - data.politics.primeMinisterYears) : 4),
+        approval: Math.min(95, 55 + Math.round(fame / 4)),
+        termsServed: data.politics.termsServed + 1,
+      }, message);
     } else {
-      const next = patchStats(paid.state, { happiness: -8, fame: 4 });
-      const msg = `🗳️ พ่ายแพ้การเลือกตั้งตำแหน่ง ${target.titleTH} (แต่ชื่อเสียงเพิ่มขึ้น)`;
-      onUpdateState(withUltimateData(next, data, msg, 'career'), msg);
+      updatePolitics(patchStats(state, { happiness: -8, fame: 4 }), result, message);
     }
+  };
+
+  const attemptCoup = () => {
+    if (!canAttemptCoup || !prot ||
+        !window.confirm('ยืนยันเหตุการณ์รัฐประหารในเกม? หากล้มเหลวจะถูกจำคุก 30 ปีและยึดทรัพย์')) return;
+
+    const politics = {
+      ...data.politics, campaign: null, officeIndex: -1,
+      termEndsYearCE: null, lastCoupYearCE: year,
+    };
+    if (rollChance(0.15)) {
+      const message = 'รัฐประหารสำเร็จในเหตุการณ์จำลอง มีรัฐบาลชั่วคราวจนถึงปีถัดไป';
+      updatePolitics(state, { ...politics, interimGovernmentUntilYearCE: year + 1, lastElectionResultTH: message }, message);
+      return;
+    }
+
+    const endDate = { year, subMonth: state.meta.subMonth };
+    const contracts = Object.fromEntries(Object.entries(state.career.contracts).map(([id, contract]) => {
+      const ended: EmploymentContract = contract.employeePersonId === prot.id &&
+        (contract.status === 'active' || contract.status === 'probation' || contract.status === 'on_leave')
+        ? { ...contract, status: 'terminated', exitReason: 'incarcerated', endDate }
+        : contract;
+      return [id, ended];
+    }));
+    const assets = Object.fromEntries(Object.entries(state.finance.assets).map(([id, asset]) => [
+      id,
+      asset.ownerId === prot.id && (asset.status === 'owned' || asset.status === 'mortgaged' || asset.status === 'listed_for_sale')
+        ? { ...asset, status: 'repossessed' as const, endDate, isRentedOut: false, monthlyRentalIncomeTHB: 0 }
+        : asset,
+    ]));
+    const message = 'รัฐประหารล้มเหลว ถูกจับ จำคุก 30 ปี และถูกยึดเงินและทรัพย์สินส่วนตัว';
+    const seized = payFromBankFirst(state,
+      Math.max(0, state.finance.cashTHB) + Math.max(0, state.finance.bankBalanceTHB),
+      'ศาลสั่งริบเงินในคดีรัฐประหาร');
+    const next: GameState = {
+      ...state,
+      people: { ...state.people, [prot.id]: { ...prot, primaryContractId: null, employmentStatus: 'terminated' } },
+      career: { ...state.career, contracts },
+      finance: { ...seized.state.finance, assets },
+      law: {
+        ...state.law, isIncarcerated: true, paroleActive: false,
+        criminalRecordCodes: [...state.law.criminalRecordCodes, 'COUP_ATTEMPT'],
+      },
+    };
+    onUpdateState(withUltimateData(next, {
+      ...data, prisonYearsLeft: 30, portfolio: {},
+      politics: { ...politics, lastElectionResultTH: message },
+    }, message, 'law'), message);
   };
 
   const enactPolicy = (nameTH: string, approvalDelta: number, conductDelta: number) => {
@@ -363,6 +459,21 @@ export function PoliticsPanel({ state, onUpdateState }: PanelProps) {
             </div>
           </div>
 
+          {data.politics.termEndsYearCE !== null && (
+            <p>ครบวาระ พ.ศ. {data.politics.termEndsYearCE + 543}</p>
+          )}
+          {confidenceCrisis && (
+            <div className="space-y-2 rounded-lg border border-amber-500 p-3">
+              <p>เกิดการชุมนุมเรียกร้องทั่วประเทศและสภาขอลงมติไม่ไว้วางใจ</p>
+              <button type="button" className="rounded-lg bg-amber-700 px-3 py-2 text-white"
+                onClick={() => updatePolitics(state, {
+                  officeIndex: -1, termEndsYearCE: null, lastElectionYearCE: year,
+                  lastElectionResultTH: 'สภาลงมติไม่ไว้วางใจ รัฐบาลพ้นจากตำแหน่ง',
+                }, 'สภาลงมติไม่ไว้วางใจ รัฐบาลพ้นจากตำแหน่ง')}>
+                รับผลการลงมติไม่ไว้วางใจ
+              </button>
+            </div>
+          )}
           <div className="font-bold text-slate-600 dark:text-slate-300">ออกนโยบายบริหารประเทศ</div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -426,31 +537,69 @@ export function PoliticsPanel({ state, onUpdateState }: PanelProps) {
       ) : (
         <div className="rounded-2xl bg-sky-50 p-3 dark:bg-sky-950/40">
           <div className="font-bold text-sky-800 dark:text-sky-200">🏛️ เส้นทางการเมืองและการบริหารประเทศ</div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400">ลงสมัครเลือกตั้งไต่เต้าจากท้องถิ่นสู่ ส.ส., รัฐมนตรี จนถึงนายกรัฐมนตรี</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400">เลือกตำแหน่งที่จะลงสมัคร แล้วหาเสียงก่อนเปิดลงคะแนน</div>
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <div className="font-bold text-slate-600 dark:text-slate-300">ลงสมัครเลือกตั้งตำแหน่ง</div>
-        {POLITICS_OFFICES.map((off, idx) => (
-          <div key={off.titleTH} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800">
-            <div>
-              <div className="font-bold">🏛️ {off.titleTH}</div>
-              <div className="text-[11px] text-slate-500">
-                งบหาเสียง ฿{off.campaignCostTHB.toLocaleString()} · เงินเดือน ฿{off.salaryTHB.toLocaleString()}/ปี (อายุ {off.minAge}+)
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={data.politics.officeIndex === idx}
-              onClick={() => runForOffice(idx)}
-              className="shrink-0 rounded-lg bg-sky-600 px-3 py-1.5 font-bold text-white hover:bg-sky-700 disabled:opacity-40"
-            >
-              {data.politics.officeIndex === idx ? 'ดำรงตำแหน่ง' : 'ลงสมัคร'}
+      {interimGovernment && <p>รัฐบาลชั่วคราวจะสิ้นสุดในปีถัดไป</p>}
+      {canAttemptCoup && (
+        <button type="button" onClick={attemptCoup}
+          className="w-full rounded-lg border border-rose-500 p-3 text-left font-bold text-rose-700 dark:text-rose-300">
+          รัฐประหาร (เหตุการณ์จำลอง · ความเสี่ยงสูง)
+        </button>
+      )}
+      {!canParticipate && <p>ต้องพ้นโทษและยังมีชีวิตอยู่จึงจะเข้าร่วมการเลือกตั้งได้</p>}
+      {data.politics.lastElectionResultTH && <p role="status">{data.politics.lastElectionResultTH}</p>}
+      {hasVotedThisYear && <p>ลงคะแนนรอบปีนี้แล้ว สมัครอีกครั้งได้ในปีถัดไป</p>}
+      {campaign && target ? (
+        <section className="space-y-2 rounded-xl border border-sky-300 p-3" aria-label="การหาเสียง">
+          <h3 className="font-bold">หาเสียงสำหรับตำแหน่ง {target.titleTH}</h3>
+          <p>ทำกิจกรรมหาเสียงอย่างน้อยหนึ่งอย่างก่อนเปิดลงคะแนน แต่ละกิจกรรมทำได้หนึ่งครั้งต่อการสมัคร</p>
+          <div className="grid gap-2">
+            <button type="button" disabled={!canParticipate || campaign.metVoters}
+              onClick={() => campaignForOffice('metVoters')}
+              className="rounded-lg border border-sky-400 p-2 text-left font-semibold disabled:opacity-50">
+              {campaign.metVoters ? 'พบประชาชนแล้ว' : 'ลงพื้นที่พบประชาชน (ฟรี)'}
+            </button>
+            <button type="button" disabled={!canParticipate || campaign.heldForum}
+              onClick={() => campaignForOffice('heldForum')}
+              className="rounded-lg border border-sky-400 p-2 text-left font-semibold disabled:opacity-50">
+              {campaign.heldForum ? 'จัดเวทีแล้ว' : `จัดเวทีแถลงนโยบาย ฿${target.campaignCostTHB.toLocaleString()}`}
+            </button>
+            <button type="button" disabled={registrationBlock(campaign.officeIndex) !== null || (!campaign.metVoters && !campaign.heldForum)}
+              onClick={holdElection}
+              className="rounded-lg bg-sky-700 p-2 font-bold text-white disabled:opacity-50">
+              {campaign.officeIndex >= 2 ? 'เปิดลงมติในสภา (จำลอง)' : 'เปิดลงคะแนนเลือกตั้ง'}
+            </button>
+            <button type="button" onClick={() => updatePolitics(state, { campaign: null }, 'ถอนตัวจากการสมัครแล้ว')}
+              className="rounded-lg border border-slate-400 p-2">
+              ถอนตัวจากการสมัคร
             </button>
           </div>
-        ))}
-      </div>
+        </section>
+      ) : (
+        <div className="space-y-1.5">
+          <div className="font-bold text-slate-600 dark:text-slate-300">ลงสมัครรับตำแหน่ง</div>
+          {POLITICS_OFFICES.map((off, idx) => (
+            <div key={off.titleTH} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-800">
+              <div>
+                <div className="font-bold">🏛️ {off.titleTH}</div>
+                <div className="text-[11px] text-slate-500">
+                  ค่าเวทีหาเสียง ฿{off.campaignCostTHB.toLocaleString()} · เงินเดือน ฿{off.salaryTHB.toLocaleString()}/ปี (อายุ {off.minAge}+)
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={registrationBlock(idx) !== null}
+                onClick={() => register(idx)}
+                className="shrink-0 rounded-lg bg-sky-600 px-3 py-1.5 font-bold text-white hover:bg-sky-700 disabled:opacity-40"
+              >
+                {registrationBlock(idx) ?? 'ลงสมัคร'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

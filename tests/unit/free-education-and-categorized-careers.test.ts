@@ -3,6 +3,7 @@ import {
   ALL_EDUCATION_PROGRAMS,
   BACHELOR_PROGRAMS,
   GRADUATE_PROGRAMS,
+  SERVICE_ACADEMY_PROGRAMS,
   THAI_UNIVERSITIES,
   universityOffersProgram,
 } from '../../src/data/education/index.ts';
@@ -12,6 +13,7 @@ import {
   enrollInProgram,
   getEducationAdmissionAgeBlockTH,
   getPendingEducationMilestone,
+  processAnnualEducationProgression,
 } from '../../src/engine/education/index.ts';
 import { generateAnnualVacancies } from '../../src/engine/career/index.ts';
 import { GameController } from '../../src/game/GameController.ts';
@@ -122,7 +124,28 @@ describe('Free High School & University Choice + Categorized Careers', () => {
     expect(transferred.state.finance.cashTHB).toBe(cashAfter);
   });
 
-  it('exposes all 22 bachelor majors + 4 PWS diplomas freely at age 18 and 8 graduate programs after bachelor', () => {
+  it('offers four service academies with admission requirements and a graduation credential', () => {
+    const base = createNewLife({ lifeSeed: 'service-academy', birthYearCE: 2000 });
+    const state = withCredential(base, { age: 18, level: 'upper_secondary' });
+    const person = state.people[state.protagonistId]!;
+    person.secondaryStats.fitness = 49;
+    expect(enrollInProgram(state, 'edu_service_army_nco').messageTH).toContain('สมรรถภาพ');
+    person.secondaryStats.fitness = 75;
+    person.stats.smarts = 100;
+    person.aptitudes.academics = 100;
+    state.education.currentGPA = 4;
+    expect(SERVICE_ACADEMY_PROGRAMS).toHaveLength(4);
+    for (const program of SERVICE_ACADEMY_PROGRAMS) {
+      expect(enrollInProgram(state, program.id).ok).toBe(true);
+    }
+    const training = enrollInProgram(state, 'edu_service_army_nco').state;
+    const graduated = processAnnualEducationProgression(training, state.meta.calendarYearCE + 1);
+    expect(Object.values(graduated.education.credentials)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'CRED_SERVICE_ARMY_NCO' }),
+    ]));
+  });
+
+  it('exposes all 22 bachelor majors, 4 PWS diplomas and 4 service academies at age 18 and 8 graduate programs after bachelor', () => {
     expect(BACHELOR_PROGRAMS.length).toBe(22);
     expect(GRADUATE_PROGRAMS.length).toBe(8);
     expect(ALL_EDUCATION_PROGRAMS.every((p) => p.status === 'approved')).toBe(true);
@@ -132,7 +155,7 @@ describe('Free High School & University Choice + Categorized Careers', () => {
 
     const prompt = getPendingEducationMilestone(gradM6, new Set());
     expect(prompt?.milestoneId).toBe('higher_education');
-    expect(prompt?.options.filter((option) => !option.programId.startsWith('edu_medicine_'))).toHaveLength(26);
+    expect(prompt?.options.filter((option) => !option.programId.startsWith('edu_medicine_'))).toHaveLength(30);
     expect(prompt?.options.some((option) => option.programId === 'edu_medicine_cra')).toBe(true);
 
     // Freely enroll in Medicine, Dentistry, Pharmacy, or Veterinary even with modest stats/GPA

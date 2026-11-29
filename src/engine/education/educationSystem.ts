@@ -285,6 +285,11 @@ export function enrollInProgram(
     return { ok: false, state, messageTH: ageBlock };
   }
 
+  if (program.id.startsWith('edu_service_') &&
+      (state.law.isIncarcerated || protagonist.secondaryStats.fitness < 50)) {
+    return { ok: false, state, messageTH: 'ต้องไม่อยู่ระหว่างจำคุกและมีสมรรถภาพร่างกายอย่างน้อย 50 เพื่อเข้าโรงเรียนนายสิบหรือนายร้อย' };
+  }
+
   const completedLevels = getCompletedEducationLevels(state);
   if (program.prerequisiteLevels.length > 0) {
     const hasPrereq = program.prerequisiteLevels.some((lvl) => completedLevels.has(lvl));
@@ -312,7 +317,9 @@ export function enrollInProgram(
 
   let nextState = state;
   const yearCE = state.meta.calendarYearCE;
-  const examLabelTH = getThaiEntranceExamLabelByEra(yearCE);
+  const examLabelTH = program.id.startsWith('edu_service_')
+    ? program.entranceExam.examSystemLabelByEraTH
+    : getThaiEntranceExamLabelByEra(yearCE);
 
   // Entrance exam check (compulsory public ม.1 is guaranteed placement under Thai compulsory education)
   if (program.entranceExam.required && !isCompulsoryPublicM1) {
@@ -925,7 +932,8 @@ export function processAnnualEducationProgression(state: GameState, yearCE: numb
           honorsSmarts = 2;
         }
       }
-      const instNameTH = uniDef ? uniDef.nameTH : `สถาบันการศึกษา (${program.institutionType})`;
+      const instNameTH = uniDef?.nameTH ?? (program.id.startsWith('edu_service_')
+        ? program.nameTH : `สถาบันการศึกษา (${program.institutionType})`);
       const cred: Credential = {
         id: credId,
         version: 1,

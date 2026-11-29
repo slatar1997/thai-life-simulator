@@ -1099,7 +1099,38 @@ const SPECIAL_MEDICAL_PROGRAMS: readonly EducationProgram[] = [
   },
 ];
 
+export const SERVICE_ACADEMY_PROGRAMS = ([
+  ['army_nco', 'โรงเรียนนายสิบทหารบก', 'Army NCO School', 'ARMY_NCO', false],
+  ['army_officer', 'โรงเรียนนายร้อยพระจุลจอมเกล้า', 'Army Officer Academy', 'ARMY_OFFICER', true],
+  ['police_nco', 'โรงเรียนนายสิบตำรวจ', 'Police NCO School', 'POLICE_NCO', false],
+  ['police_officer', 'โรงเรียนนายร้อยตำรวจ', 'Police Officer Academy', 'POLICE_OFFICER', true],
+] as const).map(([id, nameTH, nameEN, credential, officer]) => makeProgram({
+  id: `edu_service_${id}`, nameTH, nameEN,
+  level: 'vocational_diploma_pws',
+  track: 'vocational_technical',
+  institutionType: 'vocational_college',
+  majorId: null,
+  durationYears: officer ? 4 : 1,
+  termsPerYear: 2,
+  tuitionPerTermTHB: 0,
+  minAge: 18,
+  maxAge: 24,
+  prerequisiteLevels: ['upper_secondary', 'vocational_cert_pwc'],
+  minPriorGPA: 0,
+  entranceExam: { required: true, minScoreCutoff: officer ? 60 : 48, seatCapacity: 100, examSystemLabelByEraTH: 'สอบคัดเลือกโรงเรียนวิชาชีพ (จำลอง)' },
+  scholarshipSupported: false,
+  studentLoanSupported: false,
+  includesCoOpOrInternship: true,
+  includesThesisResearch: false,
+  grantedCredentialCode: `CRED_SERVICE_${credential}`,
+  primarySkillGains: [
+    { skillCode: 'tactical_rescue', annualBaseGain: 8 },
+    { skillCode: 'management', annualBaseGain: 5 },
+  ],
+}));
+
 export const ALL_EDUCATION_PROGRAMS: readonly EducationProgram[] = [
+  ...SERVICE_ACADEMY_PROGRAMS,
   ...EDUCATION_PROGRAMS_CATALOG,
   ...BACHELOR_PROGRAMS,
   ...SPECIAL_MEDICAL_PROGRAMS,
@@ -1114,6 +1145,7 @@ export type EducationUiCategoryId =
   | 'vocational_pwc'
   | 'nfe'
   | 'vocational_pws'
+  | 'service_academy'
   | 'uni_stem'
   | 'uni_health'
   | 'uni_biz_law'
@@ -1126,6 +1158,7 @@ export const EDUCATION_UI_CATEGORY_LABELS: Record<EducationUiCategoryId, string>
   vocational_pwc: 'อาชีวะ (ปวช.)',
   nfe: 'กศน. / GED',
   vocational_pws: 'อาชีวะขั้นสูง (ปวส.)',
+  service_academy: 'โรงเรียนนายสิบ / นายร้อย',
   uni_stem: 'ป.ตรี วิทย์-เทค-วิศวะ',
   uni_health: 'ป.ตรี แพทย์-สุขภาพ',
   uni_biz_law: 'ป.ตรี ธุรกิจ-กฎหมาย-รัฐศาสตร์',
@@ -1140,6 +1173,7 @@ export function getEducationProgramCategory(program: EducationProgram): Educatio
   if (program.level === 'upper_secondary') return 'upper_sec';
   if (program.level === 'vocational_cert_pwc') return 'vocational_pwc';
   if (program.level === 'non_formal_nfe') return 'nfe';
+  if (program.id.startsWith('edu_service_')) return 'service_academy';
   if (program.level === 'vocational_diploma_pws') return 'vocational_pws';
   if (program.level === 'master' || program.level === 'doctorate') return 'graduate';
   switch (program.majorId) {

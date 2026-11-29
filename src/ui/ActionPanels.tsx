@@ -7,6 +7,7 @@ import {
   CAREER_GROUPS,
   FREELANCE_SERVICES,
   getOccupationById,
+  getRankById,
   LICENSE_CATALOG,
   OCCUPATIONS,
   OCCUPATIONS_BY_GROUP,
@@ -37,6 +38,7 @@ interface ActionPanelsProps {
   tab: TabId;
   state: GameState;
   onAction: (moduleId: string, actionId: string, cost: number, payload?: Record<string, unknown>) => void;
+  onOpenPolitics?: () => void;
   onOpenMinigame: (minigameId: MinigameType, nameTH: string) => void;
 }
 
@@ -143,7 +145,7 @@ const PRACTICE_SKILLS: readonly { code: string; label: string }[] = CORE_DECAYAB
 
 const CAREER_GROUP_LIST = Object.values(CAREER_GROUPS);
 
-export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPanelsProps) {
+export function ActionPanels({ tab, state, onAction, onOpenMinigame, onOpenPolitics }: ActionPanelsProps) {
   const [relFilter, setRelFilter] = useState<'all' | 'family' | 'friends' | 'workplace' | 'romantic' | 'inactive'>('all');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState('communication');
@@ -1347,6 +1349,8 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
               {activeContracts.map((c) => {
                 const occName = getOccupationById(c.occupationId)?.nameTH ?? c.occupationId;
                 const raiseBlock = getSalaryRaiseBlockTH(c, state.meta.calendarYearCE);
+                const rank = c.rankId ? getRankById(c.rankId) : undefined;
+                const serviceRank = rank?.ladderFamily === 'police_rank' || rank?.ladderFamily === 'military_rank';
                 return (
                   <div
                     key={c.id}
@@ -1355,7 +1359,7 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                     <div>
                       <div className="font-semibold">{occName}</div>
                       <div className="text-xs text-slate-600 dark:text-slate-400">
-                        รายได้ ฿{c.payRateTHB.toLocaleString()} · ผลงาน {c.currentPerformance ?? c.lastYearPerformance}%
+                        {serviceRank && rank ? `${rank.titleTH} · ` : ''}รายได้ ฿{c.payRateTHB.toLocaleString()} · ผลงาน {c.currentPerformance ?? c.lastYearPerformance}%
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1371,8 +1375,22 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                         onClick={() => onAction('career', 'request_promotion', 1, { contractId: c.id })}
                         className="rounded-lg bg-sky-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-sky-700 disabled:opacity-40"
                       >
-                        ขอเลื่อนตำแหน่ง
+                        {serviceRank ? 'สอบเลื่อนยศ' : 'ขอเลื่อนตำแหน่ง'}
                       </button>
+                      {serviceRank && !!rank?.nextRankIds.length && (
+                        <>
+                          <button type="button"
+                            onClick={() => onAction('career', 'request_promotion', 1, { contractId: c.id, serviceAssignment: 'community' })}
+                            className="rounded-lg border border-emerald-600 px-3 py-2 text-[13px]">
+                            ผลงานบริการชุมชน (เสี่ยงต่ำ)
+                          </button>
+                          <button type="button"
+                            onClick={() => onAction('career', 'request_promotion', 1, { contractId: c.id, serviceAssignment: 'fast_track' })}
+                            className="rounded-lg border border-rose-600 px-3 py-2 text-[13px]">
+                            ลัดขั้นตอนประเมิน (เสี่ยงสอบวินัย)
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         disabled={raiseBlock !== null}
@@ -1764,17 +1782,13 @@ export function ActionPanels({ tab, state, onAction, onOpenMinigame }: ActionPan
                       >
                         🚀 ภารกิจอวกาศ/วิจัย
                       </button>
-                      {age >= 25 && (
+                      {age >= 25 && onOpenPolitics && (
                         <button
                           type="button"
-                          onClick={() =>
-                            onAction('specialCareers', 'run_political_election', 2, {
-                              officeTier: 'local_politician',
-                            })
-                          }
+                          onClick={onOpenPolitics}
                           className="rounded-lg bg-amber-600 px-3 py-2 text-[13px] text-white hover:bg-amber-700 disabled:opacity-40"
                         >
-                          🏛️ ลงเลือกตั้งท้องถิ่น (฿50,000)
+                          🏛️ เปิดเมนูการเมือง
                         </button>
                       )}
                     </div>

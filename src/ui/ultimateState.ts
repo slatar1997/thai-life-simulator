@@ -90,6 +90,14 @@ export interface PoliticsState {
   officeIndex: number; // -1 none, 0 ส.ท./ส.จ., 1 ส.ส., 2 รัฐมนตรี, 3 นายกรัฐมนตรี
   approval: number; // 0..100
   termsServed: number;
+  campaign: { officeIndex: number; metVoters: boolean; heldForum: boolean } | null;
+  lastElectionYearCE: number | null;
+  lastElectionResultTH: string | null;
+  termEndsYearCE: number | null;
+  primeMinisterYears: number;
+  electedToParliament: boolean;
+  lastCoupYearCE: number | null;
+  interimGovernmentUntilYearCE: number | null;
 }
 
 export interface MonasticState {
@@ -158,7 +166,7 @@ export function getDefaultUltimateData(): UltimateData {
     prisonYearsLeft: 0,
     escapedPrison: false,
     mafia: { active: false, gangNameTH: '', rankIndex: 0, notoriety: 0 },
-    politics: { officeIndex: -1, approval: 50, termsServed: 0 },
+    politics: { officeIndex: -1, approval: 50, termsServed: 0, campaign: null, lastElectionYearCE: null, lastElectionResultTH: null, termEndsYearCE: null, primeMinisterYears: 0, electedToParliament: false, lastCoupYearCE: null, interimGovernmentUntilYearCE: null },
     monastic: { isOrdained: false, vassa: 0, rankIndex: 0 },
   };
 }
@@ -293,12 +301,29 @@ export function processUltimateAnnualTick(state: GameState): GameState {
     passiveIncome += rev;
     notes.push(`ส่วนแบ่งแก๊งมาเฟีย +฿${rev.toLocaleString()}`);
   }
-  if (data.politics.officeIndex >= 0 && !state.law.isIncarcerated) {
-    const office = POLITICS_OFFICES[data.politics.officeIndex];
-    if (office) {
-      passiveIncome += office.salaryTHB;
-      notes.push(`เงินเดือน${office.titleTH} +฿${office.salaryTHB.toLocaleString()}`);
+  let nextPolitics = data.politics;
+  if (nextPolitics.interimGovernmentUntilYearCE !== null &&
+      state.meta.calendarYearCE >= nextPolitics.interimGovernmentUntilYearCE) {
+    const result = 'รัฐบาลชั่วคราวสิ้นสุดลง เปิดทางให้มีการเลือกตั้งตามระบบปกติ';
+    notes.push(result);
+    nextPolitics = { ...nextPolitics, interimGovernmentUntilYearCE: null, lastElectionResultTH: result };
+  }
+
+  const office = POLITICS_OFFICES[nextPolitics.officeIndex];
+  if (office && !state.law.isIncarcerated) {
+    passiveIncome += office.salaryTHB;
+    notes.push(`เงินเดือน${office.titleTH} +฿${office.salaryTHB.toLocaleString()}`);
+    if (nextPolitics.officeIndex === 3) {
+      nextPolitics = { ...nextPolitics, primeMinisterYears: nextPolitics.primeMinisterYears + 1 };
     }
+  }
+  if (office && (state.law.isIncarcerated || nextPolitics.termEndsYearCE === null ||
+      state.meta.calendarYearCE >= nextPolitics.termEndsYearCE ||
+      (nextPolitics.officeIndex === 3 && nextPolitics.primeMinisterYears >= 8))) {
+    const reason = state.law.isIncarcerated ? 'พ้นตำแหน่งระหว่างรับโทษ' : 'สิ้นสุดวาระ';
+    const result = `${reason} ${office.titleTH}`;
+    notes.push(result);
+    nextPolitics = { ...nextPolitics, officeIndex: -1, termEndsYearCE: null, lastElectionResultTH: result };
   }
 
   let nextState = state;
@@ -341,6 +366,7 @@ export function processUltimateAnnualTick(state: GameState): GameState {
   const nextData: UltimateData = {
     ...data,
     marketPrices: nextPrices,
+    politics: nextPolitics,
     prisonYearsLeft: nextPrisonYears,
     monastic: nextMonastic,
   };
