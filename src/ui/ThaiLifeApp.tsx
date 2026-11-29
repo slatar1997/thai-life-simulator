@@ -14,6 +14,7 @@ import {
   serializeEnvelopeForExport,
   type CheckpointReason,
   type SaveEnvelope,
+  type SaveSlotSummary,
 } from '../persistence/index.ts';
 import { ActionPanels, type TabId } from './ActionPanels.tsx';
 import {
@@ -91,6 +92,9 @@ function getSheetHeaderStyle(view: SheetView): { title: string; icon: string; gr
   }
 }
 
+const SAVE_SLOT_IDS = ['slot1', 'slot2', 'slot3'] as const;
+type SaveSlotId = (typeof SAVE_SLOT_IDS)[number];
+
 export function ThaiLifeApp() {
   const controller = useMemo(() => new GameController(), []);
   const saveManager = useMemo(() => new SaveManager(), []);
@@ -102,7 +106,9 @@ export function ThaiLifeApp() {
   const [specialRoleEvent, setSpecialRoleEvent] = useState<SpecialRoleEvent | null>(null);
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
   const [activeMinigame, setActiveMinigame] = useState<{ id: MinigameType; nameTH: string } | null>(null);
-  const [slotId, setSlotId] = useState<'slot1' | 'slot2' | 'slot3'>('slot1');
+  const [slotId, setSlotId] = useState<SaveSlotId>('slot1');
+  const [startupSlots, setStartupSlots] = useState<SaveSlotSummary[] | null>(null);
+  const [loadingStartupSlot, setLoadingStartupSlot] = useState(false);
   const [sheetView, setSheetView] = useState<SheetView>('life');
   const [dark, setDark] = useState(false);
   const [showNewLife, setShowNewLife] = useState(false);
@@ -178,17 +184,18 @@ export function ThaiLifeApp() {
 
   useEffect(() => {
     let cancelled = false;
-    void saveManager.loadAndRecoverSlot('slot1').then((res) => {
+    void saveManager.listSlots().then((slots) => {
       if (cancelled) return;
-      if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
-        applyLoadedState(res.state);
-        setNotice('📂 โหลดเซฟล่าสุดอัตโนมัติ (Slot 1) เรียบร้อย');
-      }
-    }).catch(() => undefined);
+      setStartupSlots(slots.filter((slot) => SAVE_SLOT_IDS.some((id) => id === slot.slotId)));
+    }).catch(() => {
+      if (cancelled) return;
+      setNotice('ไม่สามารถตรวจสอบเซฟในเบราว์เซอร์ได้');
+      setStartupSlots([]);
+    });
     return () => {
       cancelled = true;
     };
-  }, [applyLoadedState, saveManager]);
+  }, [saveManager]);
 
   const autoSave = (nextState: GameState, reason: CheckpointReason) => {
     if (!autoSaveEnabled) return;
@@ -435,16 +442,26 @@ export function ThaiLifeApp() {
     setNotice(`บันทึกเกมลง Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
   };
 
-  const handleLoad = async () => {
-    const res = await saveManager.loadAndRecoverSlot(slotId);
-    if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
-      applyLoadedState(res.state);
-      setMenuOpen(false);
-      setNotice(`โหลดเกมจาก Slot ${slotId.slice(-1)} เรียบร้อยแล้ว`);
-    } else {
-      setNotice(`ไม่พบข้อมูลเซฟใน Slot ${slotId.slice(-1)}`);
+  const loadSavedLife = async (targetSlotId: SaveSlotId) => {
+    try {
+      const res = await saveManager.loadAndRecoverSlot(targetSlotId);
+      if (res.status === 'ok' || res.status === 'migrated' || res.status === 'recovered_from_backup') {
+        applyLoadedState(res.state);
+        setSlotId(targetSlotId);
+        setMenuOpen(false);
+        setNotice(res.status === 'recovered_from_backup'
+          ? res.warningThai
+          : `โหลดเกมจาก Slot ${targetSlotId.slice(-1)} เรียบร้อยแล้ว`);
+        return true;
+      }
+      setNotice('errorThai' in res ? res.errorThai : `ไม่พบข้อมูลเซฟใน Slot ${targetSlotId.slice(-1)}`);
+    } catch {
+      setNotice(`ไม่สามารถโหลดเกมจาก Slot ${targetSlotId.slice(-1)} ได้`);
     }
+    return false;
   };
+
+  const handleLoad = () => void loadSavedLife(slotId);
 
   const handleExportJson = () => {
     const clonedState = structuredClone(state);
@@ -508,6 +525,56 @@ export function ThaiLifeApp() {
     setState(next);
     if (msg) setNotice(msg);
   };
+
+  if (startupSlots === null || startupSlots.length > 0) {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-slate-200 p-4 text-slate-900">
+        {startupSlots === null ? (
+          <p role="status">กำลังตรวจสอบเซฟ…</p>
+        ) : (
+          <section role="dialog" aria-modal="true" aria-labelledby="resume-title" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+            <h1 id="resume-title" className="text-lg font-bold">เล่นต่อจากเซฟเดิมไหม?</h1>
+            <ul className="space-y-2">
+              {startupSlots.map((slot) => (
+                <li key={slot.slotId}>
+                  <button
+                    type="button"
+                    disabled={loadingStartupSlot}
+                    onClick={async () => {
+                      const target = SAVE_SLOT_IDS.find((id) => id === slot.slotId);
+                      if (!target) return;
+                      setLoadingStartupSlot(true);
+                      if (await loadSavedLife(target)) setStartupSlots([]);
+                      setLoadingStartupSlot(false);
+                    }}
+                    className="w-full rounded-lg bg-emerald-700 p-3 text-left text-white disabled:opacity-50"
+                  >
+                    <span className="block font-semibold">เล่นต่อ Slot {slot.slotId.slice(-1)} · {slot.protagonistFullNameTH}</span>
+                    <span className="text-xs">อายุ {slot.age} ปี · พ.ศ. {slot.yearBE}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              disabled={loadingStartupSlot}
+              onClick={() => {
+                const emptySlot = SAVE_SLOT_IDS.find((id) => !startupSlots.some((slot) => slot.slotId === id));
+                if (emptySlot) setSlotId(emptySlot);
+                setNotice(null);
+                setStartupSlots([]);
+                setShowNewLife(true);
+              }}
+              className="w-full rounded-lg border border-slate-300 p-3 font-semibold disabled:opacity-50"
+            >
+              เริ่มชีวิตใหม่
+            </button>
+            {notice && <p role="status" className="text-sm text-rose-700">{notice}</p>}
+          </section>
+        )}
+      </main>
+    );
+  }
 
   return (
     <div className={dark ? 'dark' : ''}>
@@ -974,7 +1041,7 @@ export function ThaiLifeApp() {
                     <select
                       aria-label="เลือกสล็อตเซฟ"
                       value={slotId}
-                      onChange={(e) => setSlotId(e.target.value as 'slot1' | 'slot2' | 'slot3')}
+                      onChange={(e) => setSlotId(e.target.value as SaveSlotId)}
                       className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:bg-slate-700 dark:text-white"
                     >
                       <option value="slot1">Slot 1</option>

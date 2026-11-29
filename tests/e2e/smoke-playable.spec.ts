@@ -14,7 +14,6 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
   await expect(page.getByText(/คุณพ่อ|คุณแม่|พ่อบุญธรรม|แม่บุญธรรม|ผู้ปกครอง/).first()).toBeVisible();
   await page.getByRole('button', { name: 'ปิด', exact: true }).click();
 
-  let resolvedEvents = 0;
   let sawEducationModal = false;
   const advanceYears = async (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -29,7 +28,6 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
           await schoolBtn.click();
         } else {
           await dialog.locator('button:not([disabled])').first().click();
-          resolvedEvents++;
         }
       }
     }
@@ -37,7 +35,7 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
 
   await advanceYears(4);
   expect(sawEducationModal).toBe(true);
-  expect(resolvedEvents).toBeGreaterThan(0);
+  await expect(page.getByRole('banner').getByText(/พ\.ศ\. 2547/)).toBeVisible();
 
   // Check Time Machine button
   await page.getByRole('button', { name: 'Time Machine' }).click();
@@ -81,6 +79,15 @@ test('playable BitLife UI: birth, family, age up, school modal, career/politics/
   await expect(page.getByText('บันทึกเกมลง Slot 1 เรียบร้อยแล้ว')).toBeVisible();
   await page.getByRole('button', { name: 'เมนู', exact: true }).click();
   await page.getByRole('button', { name: /โหลด/ }).first().click();
+  await expect(page.getByText('โหลดเกมจาก Slot 1 เรียบร้อยแล้ว')).toBeVisible();
+
+  // Reload prompts before resuming a saved life.
+  await page.reload();
+  const resumePrompt = page.getByRole('dialog', { name: 'เล่นต่อจากเซฟเดิมไหม?' });
+  await expect(resumePrompt).toBeVisible();
+  await expect(page.getByRole('button', { name: '+1 ปี (อายุถัดไป)' })).toHaveCount(0);
+  await resumePrompt.getByRole('button', { name: /เล่นต่อ Slot 1/ }).click();
+  await expect(resumePrompt).toBeHidden();
   await expect(page.getByText('โหลดเกมจาก Slot 1 เรียบร้อยแล้ว')).toBeVisible();
 
   expect(errors).toEqual([]);

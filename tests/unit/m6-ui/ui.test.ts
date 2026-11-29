@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { ThaiLifeApp } from '../../../src/ui/ThaiLifeApp.tsx';
 
 describe('Milestone 6 Playable Thai UI', () => {
-  it('renders ThaiLifeApp successfully with mobile-first layout and all tabs', () => {
-    const html = renderToStaticMarkup(React.createElement(ThaiLifeApp));
+  it('shows the playable game after checking an empty save store', async () => {
+    const { container } = render(React.createElement(ThaiLifeApp));
+    expect(await screen.findByRole('button', { name: '+1 ปี (อายุถัดไป)' })).toBeTruthy();
+    const html = container.innerHTML;
     expect(html).toContain('พ.ศ.');
     expect(html).toContain('บันทึกชีวิต (Life Log)');
     expect(html).toContain('+1 ปี (อายุถัดไป)');

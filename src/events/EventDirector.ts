@@ -11,13 +11,12 @@ import { BASELINE_APPROVED_TEMPLATES, FallbackEngine } from './FallbackEngine.ts
 
 const DEFAULT_CATALOG: readonly EventTemplate[] = [...BASELINE_APPROVED_TEMPLATES, ...APPROVED_EVENT_CATALOG];
 
-// Routine mood and energy changes can be described in the timeline. Costs,
-// lasting effects, and substantial stat changes still need a player decision.
+// Optional time alone does not make routine events worth interrupting play.
+// Keep monetary decisions, lasting changes, and significant stat effects interactive.
 function needsPlayerChoice(choices: EventInstance['choices']): boolean {
   return choices.some((choice) =>
     !choice.isDisabled && (
       (choice.minCashTHB ?? 0) > 0 ||
-      choice.timePointsCost > 0 ||
       choice.outcomes.some((outcome) =>
         outcome.weight > 0 && (
           Boolean(outcome.followUpChainId) ||
@@ -26,7 +25,7 @@ function needsPlayerChoice(choices: EventInstance['choices']): boolean {
             effect.op !== 'add_stat' ||
             (effect.delayYears ?? 0) > 0 ||
             (effect.delayMonths ?? 0) > 0 ||
-            Math.abs(effect.amount ?? 0) >= 8,
+            Math.abs(effect.amount ?? 0) >= (effect.targetId === 'health' ? 8 : 15),
           )
         ),
       )
