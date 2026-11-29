@@ -55,6 +55,7 @@ describe('F14: Family, Romance, Children & Pets', () => {
   it('supports interpersonal actions with NPC consent/refusal, reconciliation preserving history, and annual neglect decay', () => {
     const state = makeAdultState();
     const rel = Object.values(state.relationships)[0]!;
+    rel.closeness = 65;
     const targetId = rel.personAId === state.protagonistId ? rel.personBId : rel.personAId;
 
     const talkRes = executeInterpersonalAction(state, 'talk_chat', targetId);
